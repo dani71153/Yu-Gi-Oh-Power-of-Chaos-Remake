@@ -28,6 +28,7 @@ const AssetPacks = preload("res://core/asset_packs.gd")
 var lang := "s"
 var _index := {}        # ruta relativa en minusculas -> ruta absoluta
 var _pack_paths := {}   # ruta absoluta -> true si proviene de un pack personalizado
+var _replaced := {}     # ruta absoluta de un pack con logical_size -> ruta del recurso al que sustituye
 var _textures := {}     # ruta absoluta -> Texture2D
 var _hd_lru: Array[String] = [] # cola LRU para texturas HD de packs (>256 px) para acotar RAM en Android
 var _layouts := {}      # ruta absoluta -> Layout
@@ -42,6 +43,7 @@ func _ready() -> void:
 func reindex() -> void:
 	_index.clear()
 	_pack_paths.clear()
+	_replaced.clear()
 	_textures.clear()
 	_hd_lru.clear()
 	_layouts.clear()
@@ -60,7 +62,7 @@ func reindex() -> void:
 	# Se escanean despues de data/ en orden de prioridad sin modificar los archivos importados.
 	if Paths.cmdline_value("no-packs") == "":
 		for pack_dir in AssetPacks.enabled_pack_dirs():
-			_scan(pack_dir, "", true)
+			_scan(pack_dir, "", true, AssetPacks.keeps_logical_size(pack_dir))
 	_voice_packs.clear()
 	var voices: Variant = read_json("voice_manifest.json")
 	if voices is Dictionary:
@@ -180,6 +182,10 @@ func texture(rel_path: String) -> Texture2D:
 		if is_hd and not image.has_mipmaps():
 			image.generate_mipmaps()
 		var tex := ImageTexture.create_from_image(image)
+		# El juego coloca y recorta estas imagenes con las medidas del original al que sustituyen.
+		if _replaced.has(path):
+			var original := Image.load_from_file(_replaced[path])
+			if original != null: tex.set_size_override(original.get_size())
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex
@@ -212,7 +218,7 @@ func read_json(rel_path: String) -> Variant:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
-func _scan(abs_dir: String, rel_dir: String, from_pack := false) -> void:
+func _scan(abs_dir: String, rel_dir: String, from_pack := false, keep_size := false) -> void:
 	var dir := DirAccess.open(abs_dir)
 	if dir == null:
 		return
@@ -223,12 +229,15 @@ func _scan(abs_dir: String, rel_dir: String, from_pack := false) -> void:
 		var rel := name if rel_dir == "" else rel_dir + "/" + name
 		if dir.current_is_dir():
 			if not name.begins_with("."):
-				_scan(abs_path, rel, from_pack)
+				_scan(abs_path, rel, from_pack, keep_size)
 		else:
 			var key := rel.to_lower()
 			if from_pack and key == AssetPacks.PACK_META_NAME:
 				name = dir.get_next()
 				continue
+			if keep_size:
+				var previous := _lookup(key)
+				if previous != "": _replaced[abs_path] = _replaced.get(previous, previous)
 			_index[key] = abs_path
 			if from_pack:
 				_pack_paths[abs_path] = true

@@ -7,6 +7,8 @@ extends RefCounted
 const ALLOWED_EXTENSIONS := ["png", "webp", "jpg", "jpeg", "wav", "ogg", "json", "txt"]
 const MANIFEST_NAME := "packs.json"
 const PACK_META_NAME := "pack.json"
+## Menus originales ampliados (tools/hd_textures.py); se activa en Configuracion > Texturas.
+const HD_MENUS_ID := "menus-hd"
 
 
 static func packs_dir() -> String:
@@ -83,6 +85,19 @@ static func enabled_pack_dirs() -> Array[String]:
 			if DirAccess.dir_exists_absolute(folder):
 				dirs.append(folder)
 	return dirs
+
+
+## Con "logical_size": "original" en pack.json, el juego mide las imagenes del pack como las
+## que sustituyen: se pueden ampliar sin recolocar nada.
+static func keeps_logical_size(folder: String) -> bool:
+	return str(_read_pack_meta(folder, "").get("logical_size", "")) == "original"
+
+
+## "missing", "off" u "on".
+static func state(id: String) -> String:
+	for pack in list_packs():
+		if str(pack["id"]) == id: return "on" if bool(pack.get("enabled", true)) else "off"
+	return "missing"
 
 
 static func save_manifest(packs: Array[Dictionary]) -> Error:

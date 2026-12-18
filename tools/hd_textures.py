@@ -1,0 +1,96 @@
+"""Genera el paquete "menus-hd": los menus originales ampliados y con los bordes afilados.
+
+Parte de los recursos ya importados por cada usuario y no los modifica; el resultado es un pack
+normal de PoC Data/packs (docs/CUSTOM_PACKS.md) que se activa en Configuracion > Texturas.
+
+    python tools/hd_textures.py <PoC Data/resources> <PoC Data/packs>
+
+Necesita numpy, opencv-python y Pillow.
+"""
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+PACK_ID = "menus-hd"
+SCALE = 3
+PAD = 12
+# El logo del selector se dibuja reducido desde su imagen: ampliarlo no aporta nada.
+GROUPS = [("yugi/title", {"yugi_logo"})]
+
+
+def shock(image, sigma, steps, blend):
+    """Filtro de choque coherente: contrae la transicion de cada borde siguiendo su direccion."""
+    for _ in range(steps):
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        eigen = cv2.cornerEigenValsAndVecs(gray, int(sigma * 2) | 1, 3).reshape(*gray.shape, 3, 2)
+        x, y = eigen[:, :, 1, 0], eigen[:, :, 1, 1]
+        smooth = cv2.GaussianBlur(gray, (0, 0), sigma)
+        gxx = cv2.Sobel(smooth, cv2.CV_32F, 2, 0, ksize=5)
+        gxy = cv2.Sobel(smooth, cv2.CV_32F, 1, 1, ksize=5)
+        gyy = cv2.Sobel(smooth, cv2.CV_32F, 0, 2, ksize=5)
+        bright = x * x * gxx + 2 * x * y * gxy + y * y * gyy < 0
+        target = cv2.erode(image, None)
+        target[bright] = cv2.dilate(image, None)[bright]
+        image = (image * (1 - blend) + target * blend).astype(np.uint8)
+    return image
+
+
+def unsharp(image, sigma, amount):
+    return cv2.addWeighted(image, 1 + amount, cv2.GaussianBlur(image, (0, 0), sigma), -amount, 0)
+
+
+def enlarge(picture, scale=SCALE):
+    pixels = np.array(picture.convert("RGBA"))
+    color, alpha = pixels[..., 2::-1].copy(), pixels[..., 3]
+    empty = (alpha == 0).astype(np.uint8)
+    if empty.any() and not empty.all():
+        color = cv2.inpaint(color, empty, 3, cv2.INPAINT_TELEA)  # sin restos del color clave
+    color = cv2.copyMakeBorder(color, PAD, PAD, PAD, PAD, cv2.BORDER_REPLICATE)
+    k = scale / 4
+    crisp = cv2.resize(color, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
+    crisp = cv2.GaussianBlur(shock(crisp, 2.2 * k, 4 if k >= 1 else 3, 0.5), (0, 0), 0.7 * k)
+    crisp = unsharp(crisp, 3 * k, 0.15)
+    texture = cv2.resize(cv2.bilateralFilter(color, 5, 22, 1.6), None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    texture = unsharp(texture, 2.5 * k, 0.5)
+    # Solo se afilan los bordes marcados (letras y marcos); papiro y piedra conservan su textura.
+    gray = cv2.cvtColor(cv2.GaussianBlur(texture, (0, 0), 3 * k), cv2.COLOR_BGR2GRAY).astype(np.float32)
+    edge = np.hypot(cv2.Sobel(gray, cv2.CV_32F, 1, 0), cv2.Sobel(gray, cv2.CV_32F, 0, 1)) * k
+    weight = np.clip((edge - 14) / 26, 0, 1)
+    weight = cv2.GaussianBlur(cv2.dilate(weight, np.ones((5, 5))), (0, 0), 2.5 * k)[..., None]
+    result = (crisp * weight + texture * (1 - weight)).clip(0, 255).astype(np.uint8)
+    result = result[PAD * scale:-PAD * scale, PAD * scale:-PAD * scale]
+    if alpha.min() == 255:
+        return Image.fromarray(result[..., ::-1])
+    if set(np.unique(alpha)) <= {0, 255}:
+        soft = cv2.resize(cv2.GaussianBlur(alpha, (0, 0), 0.6), None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        alpha = np.clip((soft.astype(np.float32) - 128) * 3 + 128, 0, 255).astype(np.uint8)
+    else:
+        alpha = cv2.resize(alpha, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    return Image.fromarray(np.dstack([result[..., ::-1], alpha]))
+
+
+def build(resources, packs):
+    target = packs / PACK_ID
+    count = 0
+    for folder, skipped in GROUPS:
+        for source in sorted((resources / folder).iterdir()):
+            if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped:
+                continue
+            output = target / folder / (source.stem + ".webp")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            enlarge(Image.open(source)).save(output, quality=93, method=4)
+            count += 1
+    # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "1", "logical_size": "original"}
+    (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return count
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    print(build(Path(sys.argv[1]), Path(sys.argv[2])), "imagenes")

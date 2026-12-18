@@ -20,12 +20,12 @@ const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
 const PANEL_SIZE := Vector2(540, 566)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
-const ROW_PITCH := 38.0
-const MOBILE_ROW_PITCH := 36.0      # una fila mas: control tactil
+const ROW_PITCH := 35.0
+const MOBILE_ROW_PITCH := 33.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones"]
+const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "textures"]
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
 const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
@@ -72,6 +72,8 @@ const EDITORS := {
 	"hand_style": preload("res://scenes/launcher/hand_editor.gd"),
 	"camera": preload("res://scenes/launcher/camera_editor.gd"),
 }
+const AssetPacks = preload("res://core/asset_packs.gd")
+var _textures := "missing"   # pack de menus HD: missing, off u on
 var _editor: Node2D = null   # el que este abierto
 var _save_choice := "reset"  # fila Partida: "reset" o "pack" (Importar .pck, solo Android)
 
@@ -334,7 +336,7 @@ func _input(event: InputEvent) -> void:
 				_focused_row = 0
 				_dragging = true
 				_set_volume_from(local_pos.x)
-			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones":
+			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "textures":
 				_focused_row = OPTION_KEYS.find(_hit(local_pos)) + 1
 				_cycle_option(_focused_row - 1, 1)
 			"panel":
@@ -454,6 +456,11 @@ func _cycle_option(row: int, step: int) -> void:
 		9:
 			LauncherSettings.manual_zones = not LauncherSettings.manual_zones
 		10:
+			if _textures == "missing": return
+			AssetPacks.set_enabled(AssetPacks.HD_MENUS_ID, _textures == "off")
+			_textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
+			Assets.reindex()
+		11:
 			pointer_mode = "hold" if pointer_mode == "menu" else "menu"
 			_save_pointer_mode()
 	LauncherSettings.save_preferences()
@@ -464,6 +471,7 @@ func _cycle_option(row: int, step: int) -> void:
 
 func _open_panel(open: bool) -> void:
 	panel_open = open
+	if open: _textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
 	_panel_title.visible = open
 	_keyboard_focus = false
 	_dragging = false
@@ -622,7 +630,7 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	var names := [Assets.port_label(2)]
-	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano", "Cámara", "Casillas"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand", "Camera", "Card zones"])
+	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano", "Cámara", "Casillas", "Texturas"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand", "Camera", "Card zones", "Textures"])
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
 			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
@@ -636,7 +644,9 @@ func _draw_panel() -> void:
 		("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
 		{"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
 		{"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
-		("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic")]
+		("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
+		{"on": "Mejoradas" if spanish else "Enhanced", "off": "Originales" if spanish else "Original",
+			"missing": "No instaladas" if spanish else "Not installed"}[_textures]]
 	var keys := ["slider"] + OPTION_KEYS
 	for row in OPTION_KEYS.size() + 1:
 		var line := _row_rect(row)

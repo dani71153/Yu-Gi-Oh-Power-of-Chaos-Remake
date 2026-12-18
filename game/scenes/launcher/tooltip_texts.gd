@@ -170,6 +170,14 @@ const COPY := {
 		"Duelli di Yugi: scegli la zona di ogni carta giocata dalla mano (clic destro per annullare) o usa la prima libera, come nell'originale.",
 		"遊戯のデュエル：手札から出すカードの置き場所を選択（右クリックで取消）。自動にするとオリジナル同様、最初の空きゾーンに置きます。",
 	],
+	"textures": [
+		"Menú principal y Opciones de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
+		"Yugi's main menu and Options with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
+		"Yugis Hauptmenü und Optionen mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
+		"Menu principal et Options de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
+		"Menu principale e Opzioni di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
+		"遊戯のメインメニューとオプションを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
+	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",
 		"Press and hold to right-click during a duel.",

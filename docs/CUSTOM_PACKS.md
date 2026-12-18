@@ -64,3 +64,5 @@ Place a `pack.json` at the root of the pack to give it a clean name in the launc
   "version": "1.0"
 }
 ```
+
+Add `"logical_size": "original"` if the pack holds enlarged copies of interface images (menus, buttons, number sheets): the game keeps laying them out with the size of the image they replace. `tools/hd_textures.py` builds such a pack from your own imported resources.
