@@ -26,6 +26,20 @@ GROUPS = [
     ("yugi/title", {"yugi_logo"}),
     ("yugi/deck_c", {"line_x", "line_y"}),
     ("common/cursor", {"cursor_pow"}),
+    ("yugi/list", {"null", "pap_line"}),
+    # El fondo de los cuadros perderia el grano de la piedra; el agua y los reflejos se mueven.
+    ("yugi/duel/dialog", {"back", "mask"}),
+    ("yugi/duel/list", set()),
+    ("yugi/duel/list_icon", set()),
+    ("yugi/duel/phase", set()),
+    ("yugi/duel/phase_name", set()),
+    # Las cifras de 8 a 12 pixeles se confunden al afilarlas (el 8 parece un 6).
+    ("yugi/duel/font", {"duel_fontl", "duel_fontm", "duel_fontm_b", "duel_fontm_k", "duel_fontm_r", "duel_fontm_y", "duel_fonts"}),
+    ("yugi/duel/life", {"lp_water", "lp_water2"}),
+    ("yugi/duel/detail", {"line"}),
+    ("yugi/duel/help", set()),
+    ("yugi/duel/match", set()),
+    ("yugi/duel/get", {"card_new_hikari", "card_new_rain", "you_get_ref1", "you_get_ref2"}),
 ]
 # Fondos tejidos: su trama tiene tanto contraste como un dibujo y no debe afilarse.
 WOVEN = {"kabegami_c"}
@@ -113,7 +127,7 @@ def build(resources, packs):
     count = card_thumbnails(resources, target)
     for folder, skipped in GROUPS:
         for source in sorted((resources / folder).rglob("*")):
-            if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped:
+            if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped or source.stem.endswith("_mask"):
                 continue
             output = (target / source.relative_to(resources)).with_suffix(".webp")
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -123,7 +137,7 @@ def build(resources, packs):
             big.save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
-    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "4", "logical_size": "original"}
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "5", "logical_size": "original"}
     (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return count
 

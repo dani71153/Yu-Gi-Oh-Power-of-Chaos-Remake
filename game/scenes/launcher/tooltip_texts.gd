@@ -171,12 +171,12 @@ const COPY := {
 		"遊戯のデュエル：手札から出すカードの置き場所を選択（右クリックで取消）。自動にするとオリジナル同様、最初の空きゾーンに置きます。",
 	],
 	"textures": [
-		"Menú principal, Opciones, constructor de decks, miniaturas de cartas y puntero de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
-		"Yugi's main menu, Options, deck builder, card thumbnails and pointer with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
-		"Yugis Hauptmenü, Optionen, Deckbau, Kartenminiaturen und Mauszeiger mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
-		"Menu principal, Options, éditeur de deck, miniatures des cartes et pointeur de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
-		"Menu principale, Opzioni, editor dei deck, miniature delle carte e puntatore di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
-		"遊戯のメインメニュー、オプション、デッキ構築、カードの縮小画像、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
+		"Menús, constructor de decks, lista y ventanas del duelo, miniaturas de cartas y puntero de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
+		"Yugi's menus, deck builder, card list, duel windows, card thumbnails and pointer with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
+		"Yugis Menüs, Deckbau, Kartenliste, Duellfenster, Kartenminiaturen und Mauszeiger mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
+		"Menus, éditeur de deck, liste de cartes, fenêtres du duel, miniatures des cartes et pointeur de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
+		"Menu, editor dei deck, lista carte, finestre del duello, miniature delle carte e puntatore di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
+		"遊戯のメニュー、デッキ構築、カードリスト、デュエル画面の枠、カードの縮小画像、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
 	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",

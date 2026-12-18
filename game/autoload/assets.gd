@@ -28,6 +28,7 @@ const AssetPacks = preload("res://core/asset_packs.gd")
 var lang := "s"
 var _index := {}        # ruta relativa en minusculas -> ruta absoluta
 var _pack_paths := {}   # ruta absoluta -> true si proviene de un pack personalizado
+var _original_pixels := {} # ruta del original -> Image
 var _replaced := {}     # ruta absoluta de un pack con logical_size -> ruta del recurso al que sustituye
 var _textures := {}     # ruta absoluta -> Texture2D
 var _hd_lru: Array[String] = [] # cola LRU para texturas HD de packs (>256 px) para acotar RAM en Android
@@ -44,6 +45,7 @@ func reindex() -> void:
 	_index.clear()
 	_pack_paths.clear()
 	_replaced.clear()
+	_original_pixels.clear()
 	_textures.clear()
 	_hd_lru.clear()
 	_layouts.clear()
@@ -187,7 +189,7 @@ func texture(rel_path: String) -> Texture2D:
 			var original := Image.load_from_file(_replaced[path])
 			if original != null:
 				tex.set_size_override(original.get_size())
-				if image.get_width() > original.get_width(): tex.set_meta("enlarged", true)
+				if image.get_width() > original.get_width(): tex.set_meta("enlarged", _replaced[path])
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex
@@ -200,6 +202,15 @@ func texture(rel_path: String) -> Texture2D:
 		_hd_lru.erase(path)
 		_hd_lru.append(path)
 	return _textures[path]
+
+
+## Pixeles con las medidas que usa el juego (mascaras del raton): si un pack amplia la imagen, los
+## del original al que sustituye.
+func pixels(tex: Texture2D) -> Image:
+	if not tex.has_meta("enlarged"): return tex.get_image()
+	var path: String = tex.get_meta("enlarged")
+	if not _original_pixels.has(path): _original_pixels[path] = Image.load_from_file(path)
+	return _original_pixels[path]
 
 
 func layout(rel_txt_path: String) -> Layout:
