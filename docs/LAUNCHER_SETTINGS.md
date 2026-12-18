@@ -34,7 +34,7 @@ esquina superior; el selector redundante del panel se ha retirado.
   Ver [fuentes y cobertura](CARD_TRANSLATIONS.md).
 
 - **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
-  1 a 5, la misma cantidad en duelo y en match.
+  1 a 5: esa cantidad por duelo y el doble por match.
 - **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder
   un duelo o un match completo. Rendirse no da cartas.
 - **Premios** (solo Yugi): Al azar, como el original, o Nuevas primero, que reparte

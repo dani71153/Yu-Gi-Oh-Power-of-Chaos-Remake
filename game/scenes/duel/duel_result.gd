@@ -75,7 +75,8 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 	if _offers_cards():
 		if game == "yugi":
 			# 0x434ba0 en match; los ajustes del launcher pueden dar otra cantidad.
-			var won := LauncherSettings.prize_cards if LauncherSettings.prize_cards > 0 else (3 if _match else 1)
+			# Con una cantidad elegida, el match paga el doble que el duelo.
+			var won := LauncherSettings.prize_cards * (2 if _match else 1) if LauncherSettings.prize_cards > 0 else (3 if _match else 1)
 			_cards = _choose_cards(_loss_cards if _loss_cards > 0 else won)
 			_fit_cards()
 	else:
@@ -403,11 +404,12 @@ func _step() -> void:
 					if game == "kaiba":
 						_cards = _choose_cards(3 if _match else 1) # 435280
 					_build_names()
-				_t += 8
+				var opening := _t == 0
+				_t += 16 if _cards.size() > 5 else 8   # con muchas cartas, al doble de velocidad
 				if game == "joey":
 					# 0x445a10: el premio común retiene T en (n+4)*256 hasta decidir.
 					_t = mini(_t, (_cards.size() + 4) * 0x100)
-				if _t == 8:
+				if opening:
 					Audio.play_music("%s/voice/stream/%s.wav" % [game, "j_get" if game == "yugi" else "m_get"], false)
 				for s in _sparks:
 					s["f"] += 0x10
@@ -522,20 +524,30 @@ func _joey_decide(limit: int) -> void:
 
 
 func _card_x(k: int) -> int:
+	if _cards.size() > 5:
+		var row := _row_size()
+		var in_row := mini(row, _cards.size() - k / row * row)
+		return 400 + (2 * (k % row) - in_row + 1) * 152 / 2
 	if _cards.size() > 3: return 400 + (2 * k - _cards.size() + 1) * (_card_w + 12) / 2
 	if _cards.size() == 2: return [280, 520][k]
 	return 400 if _cards.size() == 1 else [160, 400, 640][k]
 
 
+## Con mas de cinco cartas, dos filas.
+func _row_size() -> int:
+	return (_cards.size() + 1) / 2
+
+
 func _fit_cards() -> void:
 	if _cards.size() <= 3: return
-	var percent := 85 if _cards.size() == 4 else 70
+	var percent := 85 if _cards.size() == 4 else 70 if _cards.size() == 5 else 50
 	_card_w = CARD_W * percent / 100
 	_card_h = CARD_H * percent / 100
 
 
 ## Centros de la carta y del rótulo en duel/get/youget.txt.
-func _card_y() -> int:
+func _card_y(k := 0) -> int:
+	if _cards.size() > 5: return 322 if k < _row_size() else 512
 	return 380 if game == "joey" else 400
 
 
@@ -556,13 +568,13 @@ func _build_names() -> void:
 	# 4337f0/445a10 omiten el nombre para la instalación inglesa (selector 1).
 	if classic and Assets.lang == "e":
 		return
-	var name_center := _card_y() - _card_h / 2 - int({"joey": 17, "kaiba": 11}.get(game, 16))
 	for k in _cards.size():
+		var name_center := _card_y(k) - _card_h / 2 - int({"joey": 17, "kaiba": 11}.get(game, 16))
 		var label := Label.new()
 		# Antes del texto: si no, el ancho minimo sigue siendo el del nombre en una linea.
 		if _cards.size() > 3: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.text = CardDB.name_of(_cards[k]["id"])
-		label.add_theme_font_size_override("font_size", 14 if game == "joey" else 13)
+		label.add_theme_font_size_override("font_size", 14 if game == "joey" else 10 if _cards.size() > 5 else 13)
 		label.add_theme_color_override("font_color", Color.YELLOW if classic else Color.WHITE)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if classic:
@@ -573,8 +585,9 @@ func _build_names() -> void:
 			# Nombres en varias lineas, apoyados sobre su carta, para no pisar los de al lado.
 			label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			label.add_theme_constant_override("line_spacing", 0)
-			label.size = Vector2(_card_w + 8, 60)
-			label.position = Vector2(_card_x(k) - (_card_w + 8) / 2, name_center + 9 - 60)
+			var bottom := name_center + (14 if _cards.size() > 5 else 9)
+			label.size = Vector2(maxi(148, _card_w + 8), 60 if _cards.size() <= 5 else 36)
+			label.position = Vector2(_card_x(k) - label.size.x / 2, bottom - label.size.y)
 		label.visible = false
 		add_child(label)
 		if classic:
@@ -591,7 +604,7 @@ func _spawn_sparks() -> void:
 		if tc >= 0x280 and tc < 0x300 and (tc - 0x280) % 16 == 0:
 			# 0x433b63 (x) y 0x433b8e (y), en ese orden.
 			var x := _card_x(k) + UiRandom.draw_mod(_card_w) - _card_w / 2
-			_sparks.append({"pos": Vector2(x, _card_y() + UiRandom.draw_mod(_card_h) - _card_h / 2), "f": 0})
+			_sparks.append({"pos": Vector2(x, _card_y(k) + UiRandom.draw_mod(_card_h) - _card_h / 2), "f": 0})
 
 
 func _tex(name: String) -> Texture2D:
@@ -710,7 +723,7 @@ func _build_sprites() -> void:
 		s.centered = false
 		s.region_enabled = true
 		s.region_rect = Rect2(src_x, 0, w, mini(_card_h, ref2.get_height()))
-		s.position = Vector2(_card_x(k) - _card_w / 2 + left, _card_y() - _card_h / 2)
+		s.position = Vector2(_card_x(k) - _card_w / 2 + left, _card_y(k) - _card_h / 2)
 		var add := CanvasItemMaterial.new()
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		s.material = add
@@ -819,7 +832,7 @@ func _draw_card(k: int) -> void:
 	var cx := _card_x(k)
 	var back := Assets.texture("common/card/card_ura.png")
 	var face := CardDB.card_texture(_cards[k]["id"])
-	var rect := Rect2(cx - _card_w / 2, _card_y() - _card_h / 2, _card_w, _card_h)
+	var rect := Rect2(cx - _card_w / 2, _card_y(k) - _card_h / 2, _card_w, _card_h)
 	if ta <= 0x80:
 		return
 	if ta < 0x100:
@@ -854,7 +867,7 @@ func _new_rect(k: int, tc: int, label: Texture2D) -> Rect2:
 	if tc > 0x480:
 		# (u - 0x40) / 0x40: de 1x (u = 0x80) a casi 3x, sin salto.
 		size *= float((tc & 0xff) - 0x40) / 0x40
-	return Rect2(Vector2(_card_x(k), _card_y()) - size / 2, size)
+	return Rect2(Vector2(_card_x(k), _card_y(k)) - size / 2, size)
 
 
 func _draw_new(k: int, tc: int) -> void:

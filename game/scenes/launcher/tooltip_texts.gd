@@ -171,12 +171,12 @@ const COPY := {
 		"遊戯のデュエル：手札から出すカードの置き場所を選択（右クリックで取消）。自動にするとオリジナル同様、最初の空きゾーンに置きます。",
 	],
 	"prizes": [
-		"Yugi: cartas que ganas con cada victoria. Original: 1 por duelo y 3 por match. Con un número recibes esa cantidad en ambos.",
-		"Yugi: cards you get for each win. Original: 1 per duel and 3 per match. With a number you get that many in both.",
-		"Yugi: Karten pro Sieg. Original: 1 pro Duell und 3 pro Match. Mit einer Zahl erhältst du in beiden Fällen so viele.",
-		"Yugi : cartes gagnées à chaque victoire. Original : 1 par duel et 3 par match. Avec un nombre, vous en recevez autant dans les deux cas.",
-		"Yugi: carte ottenute a ogni vittoria. Originale: 1 per duello e 3 per match. Con un numero ne ricevi altrettante in entrambi.",
-		"遊戯：勝利ごとにもらえるカードの枚数。オリジナルはデュエル1枚・マッチ3枚。数字を選ぶと、どちらもその枚数になります。",
+		"Yugi: cartas que ganas con cada victoria. Original: 1 por duelo y 3 por match. Con un número recibes esa cantidad por duelo y el doble por match.",
+		"Yugi: cards you get for each win. Original: 1 per duel and 3 per match. With a number you get that many per duel and twice as many per match.",
+		"Yugi: Karten pro Sieg. Original: 1 pro Duell und 3 pro Match. Mit einer Zahl erhältst du so viele pro Duell und doppelt so viele pro Match.",
+		"Yugi : cartes gagnées à chaque victoire. Original : 1 par duel et 3 par match. Avec un nombre, vous en recevez autant par duel et le double par match.",
+		"Yugi: carte ottenute a ogni vittoria. Originale: 1 per duello e 3 per match. Con un numero ne ricevi altrettante per duello e il doppio per match.",
+		"遊戯：勝利ごとにもらえるカードの枚数。オリジナルはデュエル1枚・マッチ3枚。数字を選ぶと、デュエルはその枚数、マッチはその2倍になります。",
 	],
 	"loss_cards": [
 		"Yugi: cartas que recibes al perder un duelo o un match completo. El original no da ninguna. Si te rindes no recibes cartas.",
