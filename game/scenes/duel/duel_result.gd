@@ -24,6 +24,9 @@ var _state := 0
 var _banner := 0
 var _t := 0
 var _cards: Array = []  # [{id, new}]
+## Tamaño de las cartas del premio; con mas de tres se reducen para que quepan (_fit_cards).
+var _card_w := CARD_W
+var _card_h := CARD_H
 var _sparks: Array = []
 var _fade := 0
 var _clock := 0.0
@@ -35,6 +38,7 @@ var _names: Array[Label] = []
 var _match := false
 var _outcome := 0
 var _owns_banner := true
+var _loss_cards := 0   # cartas por perder (ajuste del launcher)
 var _board: Node2D = null
 var _replay_question: PocDialog
 static var _mask_shaders := {}
@@ -65,11 +69,15 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 	_pending_record_flags = duel_flags
 	_state = 2
 	_match = Game.duel_mode == 1
-	_owns_banner = winner == 1 or _match
 	_outcome = Game.match_outcome if Game.duel_mode in [0, 1, 3] else winner
+	_loss_cards = loss_cards(game, _outcome, duel_flags)
+	_owns_banner = winner == 1 or _match or _loss_cards > 0
 	if _offers_cards():
 		if game == "yugi":
-			_cards = _choose_cards(3 if _match else 1)   # 0x434ba0 en match
+			# 0x434ba0 en match; los ajustes del launcher pueden dar otra cantidad.
+			var won := LauncherSettings.prize_cards if LauncherSettings.prize_cards > 0 else (3 if _match else 1)
+			_cards = _choose_cards(_loss_cards if _loss_cards > 0 else won)
+			_fit_cards()
 	else:
 		_save_progress()
 	# 435410 estado1, DAT_a114b4 bit8. Joey 447000 estado1: tras rendirse (a54e5c & 0x40)
@@ -120,6 +128,7 @@ func _record(duel_flags := 0) -> void:
 func _choose_cards(n: int) -> Array:
 	var pool := CardDB.obtainable_in(game)
 	pool.sort_custom(func(a, b): return int(a["index"]) < int(b["index"]))
+	if game == "yugi" and LauncherSettings.prize_new_first: return _choose_new_first(pool, n)
 	var owned := 0
 	for card in pool:
 		if SaveData.card_count(int(card["internal_id"])) > 0:
@@ -139,6 +148,24 @@ func _choose_cards(n: int) -> Array:
 			pick.append({"id": id, "new": fresh})
 		if any_new:
 			break
+	return pick
+
+
+## Ajuste "Nuevas primero": al azar entre las que faltan y, si no alcanzan, entre todas.
+func _choose_new_first(pool: Array, n: int) -> Array:
+	var missing: Array = []
+	var owned: Array = []
+	for card in pool:
+		var id := int(card["internal_id"])
+		if SaveData.card_count(id) == 0: missing.append(id)
+		else: owned.append(id)
+	var pick: Array = []
+	while pick.size() < n and not (missing.is_empty() and owned.is_empty()):
+		var fresh := not missing.is_empty()
+		var source := missing if fresh else owned
+		var at := UiRandom.draw_mod(source.size())
+		pick.append({"id": source[at], "new": fresh})
+		source.remove_at(at)
 	return pick
 
 
@@ -319,9 +346,16 @@ func _after_replay() -> void:
 	_state = 6 if _offers_cards() else 7
 
 
+## Ajuste "Cartas por derrota" de Yugi: al perder el duelo suelto o el match entero, sin contar
+## las rendiciones (DAT_a114b4 bit8). El duelo lo consulta para ceder el cartel de derrota.
+static func loss_cards(game_id: String, outcome: int, duel_flags: int) -> int:
+	return LauncherSettings.loss_cards if game_id == "yugi" and outcome == 2 and (duel_flags & 0x100) == 0 else 0
+
+
 ## Joey 447000 estado 6: sin oferta de cartas en red (44b980, modo 3) ni tras rendirse
 ## (a54e5c & 0x40), aunque gane el jugador.
 func _offers_cards() -> bool:
+	if _loss_cards > 0: return true
 	return _outcome == 1 and not (game == "joey" and (Game.duel_mode == 3 or _surrendered))
 
 
@@ -488,7 +522,16 @@ func _joey_decide(limit: int) -> void:
 
 
 func _card_x(k: int) -> int:
+	if _cards.size() > 3: return 400 + (2 * k - _cards.size() + 1) * (_card_w + 12) / 2
+	if _cards.size() == 2: return [280, 520][k]
 	return 400 if _cards.size() == 1 else [160, 400, 640][k]
+
+
+func _fit_cards() -> void:
+	if _cards.size() <= 3: return
+	var percent := 85 if _cards.size() == 4 else 70
+	_card_w = CARD_W * percent / 100
+	_card_h = CARD_H * percent / 100
 
 
 ## Centros de la carta y del rótulo en duel/get/youget.txt.
@@ -513,9 +556,11 @@ func _build_names() -> void:
 	# 4337f0/445a10 omiten el nombre para la instalación inglesa (selector 1).
 	if classic and Assets.lang == "e":
 		return
-	var name_center := _card_y() - CARD_H / 2 - int({"joey": 17, "kaiba": 11}.get(game, 16))
+	var name_center := _card_y() - _card_h / 2 - int({"joey": 17, "kaiba": 11}.get(game, 16))
 	for k in _cards.size():
 		var label := Label.new()
+		# Antes del texto: si no, el ancho minimo sigue siendo el del nombre en una linea.
+		if _cards.size() > 3: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.text = CardDB.name_of(_cards[k]["id"])
 		label.add_theme_font_size_override("font_size", 14 if game == "joey" else 13)
 		label.add_theme_color_override("font_color", Color.YELLOW if classic else Color.WHITE)
@@ -524,6 +569,12 @@ func _build_names() -> void:
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.size = Vector2(0x10a, 18)
 		label.position = Vector2(_card_x(k) - 0x10a / 2, name_center - 9)
+		if _cards.size() > 3:
+			# Nombres en varias lineas, apoyados sobre su carta, para no pisar los de al lado.
+			label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			label.add_theme_constant_override("line_spacing", 0)
+			label.size = Vector2(_card_w + 8, 60)
+			label.position = Vector2(_card_x(k) - (_card_w + 8) / 2, name_center + 9 - 60)
 		label.visible = false
 		add_child(label)
 		if classic:
@@ -539,8 +590,8 @@ func _spawn_sparks() -> void:
 		var tc := _t - 0x100 * k
 		if tc >= 0x280 and tc < 0x300 and (tc - 0x280) % 16 == 0:
 			# 0x433b63 (x) y 0x433b8e (y), en ese orden.
-			var x := _card_x(k) + UiRandom.draw_mod(CARD_W) - CARD_W / 2
-			_sparks.append({"pos": Vector2(x, _card_y() + UiRandom.draw_mod(CARD_H) - CARD_H / 2), "f": 0})
+			var x := _card_x(k) + UiRandom.draw_mod(_card_w) - _card_w / 2
+			_sparks.append({"pos": Vector2(x, _card_y() + UiRandom.draw_mod(_card_h) - _card_h / 2), "f": 0})
 
 
 func _tex(name: String) -> Texture2D:
@@ -648,18 +699,18 @@ func _build_sprites() -> void:
 		var tb := _t - 0x100 * k
 		if ref2 == null or tb <= 0x200 or tb > 0x300:
 			continue
-		var x: float = _blend.at(["ref2", k], ((ref2.get_width() + CARD_W) * (tb - 0x200) / 256) - ref2.get_width())
+		var x: float = _blend.at(["ref2", k], ((ref2.get_width() + _card_w) * (tb - 0x200) / 256) - ref2.get_width())
 		var left := maxf(0, x)
 		var src_x := maxf(0, -x)
-		var w := minf(ref2.get_width() - src_x, CARD_W - left)
+		var w := minf(ref2.get_width() - src_x, _card_w - left)
 		if w <= 0:
 			continue
 		var s := Sprite2D.new()
 		s.texture = ref2
 		s.centered = false
 		s.region_enabled = true
-		s.region_rect = Rect2(src_x, 0, w, mini(CARD_H, ref2.get_height()))
-		s.position = Vector2(_card_x(k) - CARD_W / 2 + left, _card_y() - CARD_H / 2)
+		s.region_rect = Rect2(src_x, 0, w, mini(_card_h, ref2.get_height()))
+		s.position = Vector2(_card_x(k) - _card_w / 2 + left, _card_y() - _card_h / 2)
 		var add := CanvasItemMaterial.new()
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		s.material = add
@@ -768,7 +819,7 @@ func _draw_card(k: int) -> void:
 	var cx := _card_x(k)
 	var back := Assets.texture("common/card/card_ura.png")
 	var face := CardDB.card_texture(_cards[k]["id"])
-	var rect := Rect2(cx - CARD_W / 2, _card_y() - CARD_H / 2, CARD_W, CARD_H)
+	var rect := Rect2(cx - _card_w / 2, _card_y() - _card_h / 2, _card_w, _card_h)
 	if ta <= 0x80:
 		return
 	if ta < 0x100:
@@ -779,8 +830,8 @@ func _draw_card(k: int) -> void:
 		return
 	if tb <= 0x200:
 		var a := 2 * tb - 0x300
-		var w: float = _blend.at(["flip", k], absi((DuelVisualMath.cos_fx(a & 0x1ff) * CARD_W) >> 16))
-		draw_texture_rect(back if a < 0x80 else face, Rect2(cx - w / 2, rect.position.y, w, CARD_H), false)
+		var w: float = _blend.at(["flip", k], absi((DuelVisualMath.cos_fx(a & 0x1ff) * _card_w) >> 16))
+		draw_texture_rect(back if a < 0x80 else face, Rect2(cx - w / 2, rect.position.y, w, _card_h), false)
 		return
 	draw_texture_rect(face, rect, false)
 	if tb <= 0x300:
@@ -799,7 +850,7 @@ func _new_alpha(tc: int) -> int:
 
 
 func _new_rect(k: int, tc: int, label: Texture2D) -> Rect2:
-	var size := label.get_size()
+	var size := label.get_size() * float(_card_w) / CARD_W
 	if tc > 0x480:
 		# (u - 0x40) / 0x40: de 1x (u = 0x80) a casi 3x, sin salto.
 		size *= float((tc & 0xff) - 0x40) / 0x40

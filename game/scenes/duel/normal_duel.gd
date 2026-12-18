@@ -487,7 +487,7 @@ func _commit_result(winner: int) -> void:
 			return
 	# 0x435410: el cartel pasa a la escena de resultado (que lo encoge si gana; en match,
 	# siempre, junto al tablero).
-	if winner == 1 or Game.duel_mode == 1:
+	if winner == 1 or Game.duel_mode == 1 or DuelResult.loss_cards(game, winner, _duel.m.u32(0xa114b4)) > 0:
 		_visual.end_banner = ""
 		_visual._render()
 	_result = DuelResult.new()

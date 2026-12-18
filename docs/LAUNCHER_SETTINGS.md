@@ -33,6 +33,13 @@ esquina superior; el selector redundante del panel se ha retirado.
   falla, se usan los textos importados. Desactivarlo restaura esos textos.
   Ver [fuentes y cobertura](CARD_TRANSLATIONS.md).
 
+- **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
+  1 a 5, la misma cantidad en duelo y en match.
+- **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder
+  un duelo o un match completo. Rendirse no da cartas.
+- **Premios** (solo Yugi): Al azar, como el original, o Nuevas primero, que reparte
+  antes las cartas que faltan en la colección y completa con repetidas.
+
 Las preferencias se guardan en la sección `launcher` de `PoC Data/content.cfg`,
 conservando los otros ajustes, incluso antes de importar recursos. Valores iniciales:
 Overlay, Display, velocidad Normal, Juego rápido desactivado y traducciones Originales.

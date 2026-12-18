@@ -29,6 +29,13 @@ var camera_turn: float = DuelCamera.CUSTOM_PRESETS["deep"]["turn"]
 var camera_shadow := true   # sombra de la mano del rival de pie
 ## Duelo de Yugi en PC: el jugador elige la casilla de las cartas que juega desde la mano.
 var manual_zones := true
+## Yugi: cartas que se ganan por victoria; 0 = las del original (1 por duelo, 3 por match).
+const PRIZE_CARDS := [0, 1, 2, 3, 4, 5]
+var prize_cards := 0
+## Yugi: cartas que se reciben al perder; 0 = ninguna, como el original.
+var loss_cards := 0
+## Yugi: los premios salen antes de entre las cartas que faltan en la coleccion.
+var prize_new_first := false
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -63,6 +70,11 @@ func reload_preferences() -> void:
 	camera_turn = float(config.get_value("launcher", "camera_turn", DuelCamera.CUSTOM_PRESETS["deep"]["turn"]))
 	camera_shadow = bool(config.get_value("launcher", "camera_shadow", true))
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
+	prize_cards = int(config.get_value("launcher", "prize_cards", 0))
+	if prize_cards not in PRIZE_CARDS: prize_cards = 0
+	loss_cards = int(config.get_value("launcher", "loss_cards", 0))
+	if loss_cards not in PRIZE_CARDS: loss_cards = 0
+	prize_new_first = bool(config.get_value("launcher", "prize_new_first", false))
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -99,6 +111,9 @@ func save_preferences() -> void:
 	config.set_value("launcher", "camera_turn", camera_turn)
 	config.set_value("launcher", "camera_shadow", camera_shadow)
 	config.set_value("launcher", "manual_zones", manual_zones)
+	config.set_value("launcher", "prize_cards", prize_cards)
+	config.set_value("launcher", "loss_cards", loss_cards)
+	config.set_value("launcher", "prize_new_first", prize_new_first)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()
