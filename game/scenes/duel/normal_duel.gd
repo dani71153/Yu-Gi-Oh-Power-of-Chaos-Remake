@@ -26,10 +26,16 @@ var _start_banner_ack := false
 var _phase_mask: Image
 ## Barra de fases horizontal dibujada por codigo (duel_phase_bar.gd); null = panel original.
 var _phase_bar: Node2D = null
+## Teclas de las fichas BP, M2 y EP (F1-F4 ya mueven el cursor de teclado del original).
+const PHASE_KEYS := {3: KEY_B, 4: KEY_2, 5: KEY_E}
+## Ficha pedida por teclado, pendiente del siguiente paso del motor; -1 = ninguna.
+var _phase_key := -1
 const PhaseBar := preload("res://scenes/duel/duel_phase_bar.gd")
 ## Menu contextual de acciones (duel_card_menu.gd); null si esta desactivado.
 const CardMenu := preload("res://scenes/duel/duel_card_menu.gd")
 var _card_menu: Node2D = null
+## Vista de cementerio, excluidas y mazo de fusion (duel_card_viewer.gd).
+const CardViewer := preload("res://scenes/duel/duel_card_viewer.gd")
 ## Clic derecho pendiente de abrir el menu: {"card": carta, "seen": pasos del motor}.
 var _menu_request: Dictionary = {}
 ## Carta que el motor ve bajo el cursor mientras el menu esta abierto o ejecuta su accion.
@@ -89,6 +95,8 @@ func _ready() -> void:
 		# Sobre las cartas (esta entre las filas de monstruos) y bajo animaciones y cursor.
 		_phase_bar = PhaseBar.new()
 		add_child(_phase_bar)
+		if not is_instance_valid(Game._mobile_pointer):
+			_phase_bar.shortcuts = _phase_shortcuts()
 	_setup_cursor()
 	# En movil el menu tactil (mobile_pointer.gd) ya simula estos clics: no se duplica.
 	if game == "yugi" and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
@@ -308,6 +316,7 @@ func _process(_delta: float) -> void:
 	if presenting:
 		# El motor no lee el raton mientras la presentacion lo detiene: el clic se pierde.
 		if steps > 0: _press_bits = 0
+		_phase_key = -1
 		return
 	if _start_banner_ack:
 		if steps > 0:
@@ -326,6 +335,8 @@ func _process(_delta: float) -> void:
 	if steps == 0:
 		return
 	var before := _duel.executed
+	var phase_key := _phase_key   # vale para un solo paso, aunque lo ocupe una ventana
+	_phase_key = -1
 	if not _duel.dialog_open.is_empty():
 		_duel.set_frame_input(_press_bits, 0, _hover_input(), -1)
 		_press_bits = 0
@@ -345,6 +356,12 @@ func _process(_delta: float) -> void:
 	_drive_card_menu()
 	var hover := _hover_input()
 	var phase_hover := _phase_hover()
+	if phase_key >= 0 and _phase_shortcut_allowed(phase_key):
+		# El atajo equivale a un clic en la ficha sin ninguna carta bajo el puntero.
+		hover = {}
+		phase_hover = phase_key
+		_press_bits = 0x200
+		_duel.ui_key_cursor = false
 	for _i in range(steps):
 		if not _duel.ui_pending.is_empty():
 			# No hay menus propios: una peticion asi seria un hueco del porte.
@@ -572,9 +589,24 @@ func _collect_visual_events() -> bool:
 func _show_list() -> void:
 	if _list_window != null and is_instance_valid(_list_window):
 		return
-	_list_window = preload("res://scenes/duel/duel_list_window.gd").new()
-	_list_window.setup(self, _duel, game)
+	# Mirar el cementerio o el mazo de fusion: vista propia. En movil, la lista original, que es
+	# la que sabe desplazar mobile_pointer.gd.
+	if game == "yugi" and LauncherSettings.modern_card_viewer and CardViewer.handles(_duel.list_open) \
+			and not is_instance_valid(Game._mobile_pointer):
+		_list_window = CardViewer.new()
+		_list_window.setup(self, _duel, _replay_decks)
+	else:
+		_list_window = preload("res://scenes/duel/duel_list_window.gd").new()
+		_list_window.setup(self, _duel, game)
 	add_child(_list_window)
+
+
+## Con la vista de cartas abierta, el detalle lo decide ella y no el tablero que tapa.
+func _tick_preview_hover() -> void:
+	if is_instance_valid(_list_window) and _list_window is CardViewer:
+		_detail_this_tick = false
+		return
+	super._tick_preview_hover()
 
 
 func _cursor_action() -> int:
@@ -680,13 +712,46 @@ func _phase_glow() -> int:
 	if (_duel.m.u8(0xa13408) & 2) != 0:
 		return -1
 	var hover := _phase_hover()
-	if _ph_phase == 2 and hover == 3 and _duel.f571d30(0) != 0:
-		return 3
-	if _ph_phase == 3 and hover == 4:
-		return 4
-	if hover == 5:
-		return 5
+	return hover if _phase_reachable(hover) else -1
+
+
+## 0x461350: fichas a las que se puede pasar desde la fase actual.
+func _phase_reachable(k: int) -> bool:
+	return (k == 3 and _ph_phase == 2 and _duel.f571d30(0) != 0) or (k == 4 and _ph_phase == 3) or k == 5
+
+
+# --- Atajos de teclado de fase (solo con la barra centrada; no existen en el original) --------
+
+## {ficha: letra} sin las teclas que el jugador haya asignado a otra accion del duelo.
+func _phase_shortcuts() -> Dictionary:
+	var result := {}
+	for k: int in PHASE_KEYS:
+		var event := InputEventKey.new()
+		event.keycode = PHASE_KEYS[k]
+		if preload("res://core/duel_input.gd").bits(event, game) == 0:
+			result[k] = OS.get_keycode_string(PHASE_KEYS[k])
+	return result
+
+
+## Ficha del atajo pulsado o -1. `physical_keycode` cubre el 2 en teclados AZERTY.
+func _phase_shortcut(event: InputEventKey) -> int:
+	if _phase_bar == null or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return -1
+	for k: int in _phase_bar.shortcuts:
+		if event.keycode == PHASE_KEYS[k] or (k == 4 and event.physical_keycode == PHASE_KEYS[k]):
+			return k
 	return -1
+
+
+## Mismas condiciones que iluminar la ficha con el raton, salvo la carta bajo el puntero.
+func _phase_shortcut_allowed(k: int) -> bool:
+	if _duel == null or _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
+		return false
+	if _phase_busy() or _card_menu_active() or (_visual != null and _visual.busy()):
+		return false
+	if (_duel.m.u16(0xa133f2) & 1) != 0 or not _waiting_for_player() or (_duel.m.u8(0xa13408) & 2) != 0:
+		return false
+	return _phase_reachable(k)
 
 
 ## 0x461080. Tras el volteo (+0x168 >= 0x200) cada ficha es la celda (columna, fila) de su hoja
@@ -774,6 +839,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press_bits |= bit
 			if bit & 0xfff00f0:
 				_duel.ui_key_cursor = true
+		else:
+			var tile := _phase_shortcut(event)
+			if tile >= 0 and _phase_shortcut_allowed(tile):
+				_phase_key = tile
 	elif event is InputEventMouseMotion and _duel != null:
 		if not PointerGlide.drove(event.position):
 			PointerGlide.cancel()
@@ -870,7 +939,7 @@ func _open_card_menu(mask: int) -> void:
 	if ordered.is_empty():
 		_card_menu_release()
 		return
-	_card_menu.open(card, ordered, card["rect"], game)
+	_card_menu.open(card, ordered, card["rect"], game, _duel.cursor_action)
 	_card_menu.hover(_pointer_pos)
 	_refresh_cursor(true)
 

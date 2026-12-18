@@ -18,12 +18,24 @@ const PAD := 12.0
 const TOP := 34.0
 const BOTTOM := 14.0
 const FONT_SIZE := 12
+## Linea inferior que explica la estrella: la accion que ejecuta el clic izquierdo directo.
+const CAPTION := 15.0
+const CAPTION_SIZE := 10
+const STAR := Vector2(10, 10)
+const MARK := Vector2(15, 15)
+const CAPTION_TEXT := {
+	"s": "clic izquierdo", "e": "left click", "f": "clic gauche",
+	"g": "Linksklick", "i": "clic sinistro", "j": "左クリック",
+}
 
 var target: Dictionary = {}
 var actions: Array[int] = []
 var _frame: Panel = Frame.new()
 var _title := Label.new()
 var _buttons: Array[Button] = []
+var _caption := Label.new()
+var _star := Control.new()           # junto a la accion por defecto
+var _caption_star := Control.new()   # en la linea inferior
 
 
 func _init() -> void:
@@ -37,6 +49,27 @@ func _init() -> void:
 	_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	_title.add_theme_constant_override("shadow_offset_y", 1)
 	_frame.add_child(_title)
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_caption.add_theme_font_size_override("font_size", CAPTION_SIZE)
+	_frame.add_child(_caption)
+	for star: Control in [_star, _caption_star]:
+		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		star.size = MARK if star == _star else STAR
+		star.z_index = 1   # sobre los botones, que se crean despues
+		star.draw.connect(_draw_star.bind(star))
+		_frame.add_child(star)
+
+
+## La estrella se dibuja: la fuente por defecto no garantiza el caracter.
+func _draw_star(star: Control) -> void:
+	var points := PackedVector2Array()
+	for i in 10:
+		var radius := star.size.x / 2.0 * (1.0 if i % 2 == 0 else 0.45)
+		points.append(star.size / 2.0 + Vector2.UP.rotated(i * PI / 5.0) * radius)
+	star.draw_colored_polygon(points, Color("#ffd75e"))
+	points.append(points[0])
+	star.draw_polyline(points, Color("#141213"), 1.0, true)
 
 
 func is_open() -> bool:
@@ -44,7 +77,8 @@ func is_open() -> bool:
 
 
 ## `card_rect`: rectangulo de la carta en el tablero; el menu se coloca encima o debajo.
-func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String) -> void:
+## `left_click`: accion que ejecutaria el clic izquierdo directo (se marca con la estrella).
+func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, left_click := 0) -> void:
 	target = card
 	actions = list.duplicate()
 	var labels: Array = MENU_TEXT.get(Assets.lang, MENU_TEXT["e"])
@@ -55,6 +89,21 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String) ->
 	var rows := int(ceil(actions.size() / 2.0))
 	var width := PAD * 2 + BUTTON.x * columns + GAP * (columns - 1)
 	_frame.size = Vector2(width, TOP + rows * (BUTTON.y + GAP) - GAP + BOTTOM)
+	var marked := actions.find(left_click)
+	_star.visible = marked >= 0
+	_caption.visible = marked >= 0
+	_caption_star.visible = marked >= 0
+	if marked >= 0:
+		_caption.text = "= " + str(CAPTION_TEXT.get(Assets.lang, CAPTION_TEXT["e"]))
+		_caption.add_theme_color_override("font_color", _frame.ink())
+		var text_width := _caption.get_theme_font("font").get_string_size(
+				_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION_SIZE).x
+		var left := (width - STAR.x - 4.0 - text_width) / 2.0
+		var top := _frame.size.y - BOTTOM - 2.0
+		_caption_star.position = Vector2(left, top + (CAPTION - STAR.y) / 2.0)
+		_caption.position = Vector2(left + STAR.x + 4.0, top)
+		_caption.size = Vector2(text_width, CAPTION)
+		_frame.size.y += CAPTION
 	_title.position = Vector2(4, 12)
 	_title.size = Vector2(width - 8, 18)
 	while _buttons.size() < actions.size():
@@ -77,6 +126,8 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String) ->
 		button.position = Vector2(PAD + (BUTTON.x + GAP) * (i % 2), TOP + (BUTTON.y + GAP) * (i / 2))
 		button.size = Vector2(width - PAD * 2 if full_row else BUTTON.x, BUTTON.y)
 		button.text = labels[actions[i]] if actions[i] < labels.size() else "?"
+		if i == marked:
+			_star.position = button.position + Vector2(2, (BUTTON.y - MARK.y) / 2.0)
 	var x := clampf(card_rect.get_center().x - _frame.size.x / 2.0, 2.0, 798.0 - _frame.size.x)
 	var y := card_rect.position.y - _frame.size.y - 6.0
 	if y < 2.0: y = card_rect.end.y + 6.0

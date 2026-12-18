@@ -21,6 +21,13 @@ const FONT_SIZE := 13
 const COLORS := [Color("2f6fe0"), Color("d23a3a")]
 const IDLE := Color(0.05, 0.06, 0.1, 0.82)
 
+## Atajo de teclado {ficha: letra}; la escena lo rellena (normal_duel.gd, _phase_shortcuts).
+var shortcuts: Dictionary = {}:
+	set(value):
+		shortcuts = value
+		queue_redraw()
+const SHORTCUT_SIZE := 9
+
 var _state := []
 
 
@@ -89,4 +96,7 @@ func _draw() -> void:
 		if squash > 0.3:
 			var ink := Color.WHITE if active or k == glow else base.lightened(0.6)
 			draw_string(font, Vector2(-TILE.x / 2.0, baseline), LABELS[k], HORIZONTAL_ALIGNMENT_CENTER, TILE.x, FONT_SIZE, ink)
+			if shortcuts.has(k):
+				draw_string(font, Vector2(TILE.x / 2.0 - 11.0, -2.0), shortcuts[k],
+					HORIZONTAL_ALIGNMENT_CENTER, 9, SHORTCUT_SIZE, Color(ink, 0.75))
 	draw_set_transform(Vector2.ZERO)

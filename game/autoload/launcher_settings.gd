@@ -11,6 +11,8 @@ var improved_card_texts := false
 var centered_phase_bar := true
 ## Duelo de Yugi en PC: clic derecho sobre una carta propia abre un menu con sus acciones.
 var card_context_menu := true
+## Duelo de Yugi en PC: vista con filtros y contadores para mirar el cementerio y el mazo de fusion.
+var modern_card_viewer := true
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -32,6 +34,7 @@ func reload_preferences() -> void:
 	improved_card_texts = bool(config.get_value("launcher", "improved_card_texts", false))
 	centered_phase_bar = bool(config.get_value("launcher", "centered_phase_bar", true))
 	card_context_menu = bool(config.get_value("launcher", "card_context_menu", true))
+	modern_card_viewer = bool(config.get_value("launcher", "modern_card_viewer", true))
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -47,6 +50,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "improved_card_texts", improved_card_texts)
 	config.set_value("launcher", "centered_phase_bar", centered_phase_bar)
 	config.set_value("launcher", "card_context_menu", card_context_menu)
+	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()
