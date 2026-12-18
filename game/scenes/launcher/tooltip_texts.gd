@@ -171,12 +171,12 @@ const COPY := {
 		"遊戯のデュエル：手札から出すカードの置き場所を選択（右クリックで取消）。自動にするとオリジナル同様、最初の空きゾーンに置きます。",
 	],
 	"textures": [
-		"Menú principal y Opciones de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
-		"Yugi's main menu and Options with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
-		"Yugis Hauptmenü und Optionen mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
-		"Menu principal et Options de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
-		"Menu principale e Opzioni di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
-		"遊戯のメインメニューとオプションを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
+		"Menú principal, Opciones, constructor de decks y puntero de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
+		"Yugi's main menu, Options, deck builder and pointer with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
+		"Yugis Hauptmenü, Optionen, Deckbau und Mauszeiger mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
+		"Menu principal, Options, éditeur de deck et pointeur de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
+		"Menu principale, Opzioni, editor dei deck e puntatore di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
+		"遊戯のメインメニュー、オプション、デッキ構築、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
 	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",

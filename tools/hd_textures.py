@@ -18,8 +18,15 @@ from PIL import Image
 PACK_ID = "menus-hd"
 SCALE = 3
 PAD = 12
-# El logo del selector se dibuja reducido desde su imagen: ampliarlo no aporta nada.
-GROUPS = [("yugi/title", {"yugi_logo"})]
+# El logo del selector se dibuja reducido desde su imagen, la onda del clic la calcula un shader y
+# las lineas miden un pixel: ampliarlos no aporta nada.
+GROUPS = [
+    ("yugi/title", {"yugi_logo"}),
+    ("yugi/deck_c", {"line_x", "line_y"}),
+    ("common/cursor", {"cursor_pow"}),
+]
+# Fondos tejidos: su trama tiene tanto contraste como un dibujo y no debe afilarse.
+WOVEN = {"kabegami_c"}
 
 
 def shock(image, sigma, steps, blend):
@@ -43,23 +50,31 @@ def unsharp(image, sigma, amount):
     return cv2.addWeighted(image, 1 + amount, cv2.GaussianBlur(image, (0, 0), sigma), -amount, 0)
 
 
-def enlarge(picture, scale=SCALE):
+def undither(image):
+    """Quita el ajedrezado de un pixel de los botones guardados con pocos colores."""
+    kernel = np.outer([1, -2, 1], [1, -2, 1]).astype(np.float32) / 16
+    checker = cv2.filter2D(image.astype(np.float32), -1, kernel, borderType=cv2.BORDER_REPLICATE)
+    return (image - checker).clip(0, 255).astype(np.uint8)
+
+
+def enlarge(picture, scale=SCALE, woven=False):
     pixels = np.array(picture.convert("RGBA"))
     color, alpha = pixels[..., 2::-1].copy(), pixels[..., 3]
     empty = (alpha == 0).astype(np.uint8)
     if empty.any() and not empty.all():
         color = cv2.inpaint(color, empty, 3, cv2.INPAINT_TELEA)  # sin restos del color clave
     color = cv2.copyMakeBorder(color, PAD, PAD, PAD, PAD, cv2.BORDER_REPLICATE)
+    color = undither(color)
     k = scale / 4
     crisp = cv2.resize(color, None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4)
     crisp = cv2.GaussianBlur(shock(crisp, 2.2 * k, 4 if k >= 1 else 3, 0.5), (0, 0), 0.7 * k)
     crisp = unsharp(crisp, 3 * k, 0.15)
     texture = cv2.resize(cv2.bilateralFilter(color, 5, 22, 1.6), None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-    texture = unsharp(texture, 2.5 * k, 0.5)
+    texture = unsharp(texture, 2.5 * k, 0.15 if woven else 0.5)
     # Solo se afilan los bordes marcados (letras y marcos); papiro y piedra conservan su textura.
     gray = cv2.cvtColor(cv2.GaussianBlur(texture, (0, 0), 3 * k), cv2.COLOR_BGR2GRAY).astype(np.float32)
     edge = np.hypot(cv2.Sobel(gray, cv2.CV_32F, 1, 0), cv2.Sobel(gray, cv2.CV_32F, 0, 1)) * k
-    weight = np.clip((edge - 14) / 26, 0, 1)
+    weight = np.clip((edge - (34 if woven else 14)) / 26, 0, 1)
     weight = cv2.GaussianBlur(cv2.dilate(weight, np.ones((5, 5))), (0, 0), 2.5 * k)[..., None]
     result = (crisp * weight + texture * (1 - weight)).clip(0, 255).astype(np.uint8)
     result = result[PAD * scale:-PAD * scale, PAD * scale:-PAD * scale]
@@ -77,15 +92,15 @@ def build(resources, packs):
     target = packs / PACK_ID
     count = 0
     for folder, skipped in GROUPS:
-        for source in sorted((resources / folder).iterdir()):
+        for source in sorted((resources / folder).rglob("*")):
             if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped:
                 continue
-            output = target / folder / (source.stem + ".webp")
+            output = (target / source.relative_to(resources)).with_suffix(".webp")
             output.parent.mkdir(parents=True, exist_ok=True)
-            enlarge(Image.open(source)).save(output, quality=93, method=4)
+            enlarge(Image.open(source), woven=source.stem in WOVEN).save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
-    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "1", "logical_size": "original"}
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "2", "logical_size": "original"}
     (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return count
 

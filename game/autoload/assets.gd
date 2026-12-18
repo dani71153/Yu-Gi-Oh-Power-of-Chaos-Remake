@@ -185,7 +185,9 @@ func texture(rel_path: String) -> Texture2D:
 		# El juego coloca y recorta estas imagenes con las medidas del original al que sustituyen.
 		if _replaced.has(path):
 			var original := Image.load_from_file(_replaced[path])
-			if original != null: tex.set_size_override(original.get_size())
+			if original != null:
+				tex.set_size_override(original.get_size())
+				if image.get_width() > original.get_width(): tex.set_meta("enlarged", true)
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex
@@ -236,7 +238,9 @@ func _scan(abs_dir: String, rel_dir: String, from_pack := false, keep_size := fa
 				name = dir.get_next()
 				continue
 			if keep_size:
-				var previous := _lookup(key)
+				# _lookup parte de .png y busca los demas formatos: el original puede tener otra extension.
+				var image := key.get_extension() in ["webp", "jpg", "jpeg"]
+				var previous := _lookup(key.get_basename() + ".png" if image else key)
 				if previous != "": _replaced[abs_path] = _replaced.get(previous, previous)
 			_index[key] = abs_path
 			if from_pack:

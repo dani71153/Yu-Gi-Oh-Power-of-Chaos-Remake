@@ -203,9 +203,14 @@ func _refresh() -> void:
 	var path: String = "common/cursor/" + resource(index)
 	_sprite.texture = Assets.texture(path) if Assets.exists(path) else null
 	# Los iconos de acción llevan el texto en el sprite original.
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if index >= 3 else CanvasItem.TEXTURE_FILTER_NEAREST
+	# Las imagenes ampliadas de un pack se muestran reducidas y necesitan el filtro.
+	var smooth := index >= 3 or _enlarged(_sprite.texture)
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if smooth else CanvasItem.TEXTURE_FILTER_NEAREST
 	var shown: Vector2 = _blend.at("pointer", pointer_position)
 	_sprite.position = (shown if _tick_driven else pointer_position) - hotspot(index)
+
+static func _enlarged(texture: Texture2D) -> bool:
+	return texture != null and texture.has_meta("enlarged")
 
 func _refresh_wave(wave: Dictionary) -> void:
 	var sprite: Sprite2D = wave["sprite"]
