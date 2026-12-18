@@ -200,6 +200,14 @@ func _show_hands(fraction: float) -> void:
 	for entry: Array in _hand_sprites:
 		if is_instance_valid(entry[1]):
 			entry[1].position = _hand_blend.at(entry[0], entry[2])
+			if not DuelGeometry.hand_style.is_empty(): _pose_hand_card(entry[1])
+
+
+## Giro y tamano de una carta de la mano en abanico segun su posicion actual.
+func _pose_hand_card(sprite: Sprite2D) -> void:
+	var pose := DuelGeometry.hand_pose(sprite.position)
+	sprite.scale = HAND_SIZE * float(pose[0]) / sprite.texture.get_size()
+	sprite.rotation = float(pose[1]) + (PI if sprite.position.y < 300 else 0.0)
 
 
 ## Repeticiones y lecciones avanzan manos, presentacion y puntero por ticks enteros; entre
@@ -625,8 +633,10 @@ static func _is_rival_hand_card(card: Dictionary) -> bool:
 func _hit_card(point: Vector2) -> Dictionary:
 	for i in range(_hit_cards.size() - 1, -1, -1):
 		var card := _hit_cards[i]
-		var rect: Rect2 = card["rect"]
-		if not rect.has_point(point): continue
+		var rect: Rect2 = card.get("hit", card["rect"])
+		var at := point
+		if card.has("angle"): at = rect.get_center() + (point - rect.get_center()).rotated(-float(card["angle"]))
+		if not rect.has_point(at): continue
 		var mask: Image = card.get("mask")
 		if mask == null or mask.get_pixelv(Vector2i((point - rect.position).floor())).a > 0:
 			return card
@@ -655,6 +665,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _init(game_id: String, what: String) -> void:
+	DuelGeometry.hand_style = []   # normal_duel.gd pone el suyo
 	game = game_id
 	kind = what
 
@@ -980,7 +991,17 @@ func _redraw() -> void:
 		var known := p == 0 or rival_face_up
 		# El duelo normal reutiliza kind "demo", con la visibilidad decidida por su motor.
 		var face_up: bool = known and (p == 0 or kind != "demo" or (_visual != null and _visual.hidden_hand))
-		for i in hand_n:
+		var order := range(hand_n)
+		var fan := not DuelGeometry.hand_style.is_empty()
+		if fan and _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == DuelMem.LOC_HAND and int(_hover_card["i"]) < hand_n:
+			# La carta levantada se dibuja sobre las demas; para el puntero queda debajo, y asi
+			# se puede pasar a la vecina que tapa (ver _register_hand_card).
+			var raised: int = _hover_card["i"]
+			order.erase(raised)
+			order.append(raised)
+			if not table.hand[p][raised].has("moving"):
+				_register_hand_card(p, raised, hand_n, int(table.hand[p][raised]["card"]), known, true)
+		for i: int in order:
 			var obj: Dictionary = table.hand[p][i]
 			if obj.has("moving"): continue
 			var hid := int(obj["card"])
@@ -988,6 +1009,7 @@ func _redraw() -> void:
 			var sprite := _card(hid, pos, HAND_SIZE, face_up, false, p == 1)
 			if sprite != null:
 				sprite.position = _hand_blend.at(p * 256 + i, pos)
+				if fan: _pose_hand_card(sprite)
 				_hand_sprites.append([p * 256 + i, sprite, pos])
 				# Joey rodea la carta levantada con card_waku#l (108x153, 4 px por lado): visible
 				# en todas las capturas del original con el puntero sobre la mano (25-10-2026).
@@ -1000,7 +1022,11 @@ func _redraw() -> void:
 						frame.position = sprite.position
 						_board.add_child(frame)
 						_hand_sprites.append([p * 256 + i, frame, pos])
-			_register_card(pos, HAND_SIZE, p, DuelMem.LOC_HAND, i, hid, known)
+			if not fan: _register_card(pos, HAND_SIZE, p, DuelMem.LOC_HAND, i, hid, known)
+		if fan:
+			for i in hand_n:
+				if not table.hand[p][i].has("moving"):
+					_register_hand_card(p, i, hand_n, int(table.hand[p][i]["card"]), known, false)
 	if _rival_hand_face_up != rival_face_up:
 		_rival_hand_face_up = rival_face_up
 		if not rival_face_up and _preview_from_rival_hand: _set_preview(-1)
@@ -1146,10 +1172,26 @@ func _register_card(pos: Vector2, size: Vector2, p: int, loc: int, i: int, id: i
 	if mask != null: card["mask"] = mask
 	_hit_cards.append(card)
 
+## Mano en abanico: el puntero elige por el sitio en reposo de cada carta. La levantada responde
+## ademas donde se ve (`raised`), con menos prioridad que las cartas en reposo.
+func _register_hand_card(p: int, i: int, count: int, id: int, known: bool, raised: bool) -> void:
+	var shown: Vector2 = _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, count))
+	var registered := _hit_cards.size()
+	_register_card(shown, HAND_SIZE * float(DuelGeometry.hand_pose(shown)[0]), p, DuelMem.LOC_HAND, i, id, known)
+	if _hit_cards.size() == registered: return
+	var at := DuelGeometry.hand(p, i, count, raised)
+	var pose := DuelGeometry.hand_pose(at)
+	var size := HAND_SIZE * float(pose[0])
+	_hit_cards[registered]["hit"] = Rect2(at - size / 2, size)
+	_hit_cards[registered]["angle"] = pose[1]
+
+
 ## Todas las posiciones de cartas son absolutas, compartidas con hitboxes y animaciones.
 func _card(card_id: int, center: Vector2, size: Vector2, face_up: bool, sideways: bool,
 		flipped: bool) -> Sprite2D:
 	if _visual != null and _visual.hides(center): return null
+	if size == HAND_SIZE and not DuelGeometry.hand_style.is_empty():
+		return _fan_card(card_id, center, face_up)
 	# A escala 1 (800x600) se dibuja como el original: minis nativas y cache de mano de
 	# 41f130. Reducir el arte completo con filtro lineal y sin mipmaps produce aliasing en
 	# reversos y pilas (cotejo de inicio de duelo de Joey, 25-10-2026). Con la ventana
@@ -1179,6 +1221,20 @@ func _card(card_id: int, center: Vector2, size: Vector2, face_up: bool, sideways
 		s.rotation = 0
 		s.centered = false
 		s.offset = Vector2(-50,-72) / s.scale
+	_board.add_child(s)
+	return s
+
+
+## Carta de la mano en abanico: arte completo, girado y escalado por _pose_hand_card.
+func _fan_card(card_id: int, center: Vector2, face_up: bool) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = CardDB.card_texture(card_id) if face_up and card_id >= 0 else Assets.texture("common/card/card_ura.png")
+	if s.texture == null:
+		s.free()
+		return null
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.position = center
+	_pose_hand_card(s)
 	_board.add_child(s)
 	return s
 

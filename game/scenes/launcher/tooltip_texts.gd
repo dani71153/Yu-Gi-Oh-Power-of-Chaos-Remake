@@ -130,6 +130,14 @@ const COPY := {
 		"Duelli di Yugi: mostra Cimitero e Deck Fusione a griglia o elenco, con filtri e contatori.",
 		"遊戯のデュエル：墓地と融合デッキを、絞り込みと枚数表示付きの一覧で表示します。",
 	],
+	"hand_style": [
+		"Duelos de Yugi: colocación de las cartas de la mano. Master Duel (pequeñas, casi enteras), Duel Links (abanico) u original.",
+		"Yugi duels: how your hand is laid out. Master Duel (small, almost whole cards), Duel Links (fan) or original.",
+		"Yugi-Duelle: Anordnung der Handkarten. Master Duel (klein, fast ganz sichtbar), Duel Links (Fächer) oder Original.",
+		"Duels de Yugi : disposition de la main. Master Duel (petites, presque entières), Duel Links (éventail) ou originale.",
+		"Duelli di Yugi: disposizione della mano. Master Duel (piccole, quasi intere), Duel Links (ventaglio) o originale.",
+		"遊戯のデュエル：手札の並べ方。マスターデュエル風（小さめでほぼ全体表示）、デュエルリンクス風（扇形）、オリジナル。",
+	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",
 		"Press and hold to right-click during a duel.",

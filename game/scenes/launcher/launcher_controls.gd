@@ -18,12 +18,12 @@ const GOLD_DARK := Color(0.42, 0.27, 0.06)
 const BRONZE := Color(0.62, 0.43, 0.12)
 const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const PANEL_SIZE := Vector2(540, 522)
+const PANEL_SIZE := Vector2(540, 532)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
-const ROW_PITCH := 46.0
+const ROW_PITCH := 42.0
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer"]
+const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style"]
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
 const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
@@ -300,7 +300,7 @@ func _input(event: InputEvent) -> void:
 				_focused_row = 0
 				_dragging = true
 				_set_volume_from(local_pos.x)
-			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer":
+			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style":
 				_focused_row = OPTION_KEYS.find(_hit(local_pos)) + 1
 				_cycle_option(_focused_row - 1, 1)
 			"panel":
@@ -410,6 +410,9 @@ func _cycle_option(row: int, step: int) -> void:
 		6:
 			LauncherSettings.modern_card_viewer = not LauncherSettings.modern_card_viewer
 		7:
+			var styles := LauncherSettings.HAND_STYLES
+			LauncherSettings.hand_style = styles[wrapi(styles.find(LauncherSettings.hand_style) + step, 0, styles.size())]
+		8:
 			pointer_mode = "hold" if pointer_mode == "menu" else "menu"
 			_save_pointer_mode()
 	LauncherSettings.save_preferences()
@@ -578,7 +581,7 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	var names := [Assets.port_label(2)]
-	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard"])
+	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand"])
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
 			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
@@ -589,7 +592,8 @@ func _draw_panel() -> void:
 		("Activado" if LauncherSettings.fast_play else "Desactivado") if spanish else ("On" if LauncherSettings.fast_play else "Off"),
 		("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original"),
 		duel_ui_names[maxi(duel_ui, 0)],
-		("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original"]
+		("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
+		{"master": "Master Duel", "links": "Duel Links", "original": "Original"}[LauncherSettings.hand_style]]
 	var keys := ["slider"] + OPTION_KEYS
 	for row in OPTION_KEYS.size() + 1:
 		var line := _row_rect(row)

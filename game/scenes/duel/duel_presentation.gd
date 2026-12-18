@@ -1012,8 +1012,19 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		else:
 			for owner in 2:
 				if target == DuelGeometry.GRAVE[owner]: d["to_angle"] = PI if owner == 1 else 0.0
-		d["from_size"] = DuelGeometry.HAND_SIZE if source.y > 525 or source.y < 75 else SIZE
-		d["to_size"] = DuelGeometry.HAND_SIZE if target.y > 525 or target.y < 75 else SIZE
+		d["from_size"] = DuelGeometry.HAND_SIZE if DuelGeometry.in_hand_area(source) else SIZE
+		d["to_size"] = DuelGeometry.HAND_SIZE if DuelGeometry.in_hand_area(target) else SIZE
+		if not DuelGeometry.hand_style.is_empty():
+			var angle_from: float = d.get("from_angle", PI if d.get("p", 0) == 1 else 0.0)
+			var angle_to: float = d.get("to_angle", angle_from)
+			for end in [["from", source, angle_from], ["to", target, angle_to]]:
+				if not DuelGeometry.in_hand_area(end[1]): continue
+				var pose := DuelGeometry.hand_pose(end[1])
+				d[end[0] + "_size"] *= float(pose[0])
+				d["from_angle"] = d.get("from_angle", angle_from)
+				d["to_angle"] = d.get("to_angle", angle_to)
+				d[end[0] + "_angle"] = float(end[2]) + float(pose[1])
+				d["fan"] = true
 		if d.get("instant", false):
 			# Buzon tipo 9 (407880 -> 407cb0 -> 414810): el objeto cambia de lista al instante;
 			# un fotograma ya en el destino, sin vuelo ni sonido.
@@ -1142,7 +1153,9 @@ func hides(pos: Vector2) -> bool:
 		if shake_frame >= 0 and shake_frame < 16:
 			for card in active.get("shake_cards", []):
 				if pos.distance_to(card["pos"]) < 1: return true
-	if active.get("mode", "") == "hand_shuffle" and pos.x >= 230:
+	if active.get("mode", "") == "hand_shuffle" and pos.x >= 230 and not DuelGeometry.hand_style.is_empty():
+		if DuelGeometry.in_hand_area(pos) and (active.get("p", 0) == 0) == (pos.y > 300): return true
+	elif active.get("mode", "") == "hand_shuffle" and pos.x >= 230:
 		if (active.get("p", 0) == 0 and pos.y >= 527) or (active.get("p", 0) == 1 and pos.y <= 73): return true
 	return _event_hides(active, pos)
 
@@ -1997,7 +2010,13 @@ func _asset(name: String, center: Vector2, scale_factor: float = 1.0, alpha: flo
 	add_child(sprite)
 	return sprite
 
-func _card(id: int, pos: Vector2, face: bool, size: Vector2 = SIZE, angle: float = 0.0) -> Sprite2D:
+## `posed`: una carta a tamano de mano toma el giro y la escala de la mano en abanico (los
+## vuelos traen ya los suyos). Con la mano original no cambia nada.
+func _card(id: int, pos: Vector2, face: bool, size: Vector2 = SIZE, angle: float = 0.0, posed := true) -> Sprite2D:
+	if posed and size.y == DuelGeometry.HAND_SIZE.y:
+		var pose := DuelGeometry.hand_pose(pos)
+		size *= float(pose[0])
+		angle += float(pose[1])
 	var sprite := Sprite2D.new()
 	# Muestrear el arte completo una sola vez al tamaño final, también durante el vuelo.
 	sprite.texture = CardDB.card_texture(id) if face and id >= 0 else Assets.texture("common/card/card_ura.png")
@@ -2329,7 +2348,8 @@ func _render() -> void:
 				face = flip >= 0x80
 				if bool(active["face_from"]) != bool(active["face_to"]):
 					squeeze = absf(DuelVisualMath.cos_fx(flip) / 65536.0)
-			var moving := _card(active.get("card", 0), DuelVisualMath.interpolate_fx(from, to, weight), face, size_from.lerp(size_to, t), _rotation_between(angle_from, angle_to, counter))
+			var moving := _card(active.get("card", 0), DuelVisualMath.interpolate_fx(from, to, weight), face, size_from.lerp(size_to, t),
+				lerp_angle(angle_from, angle_to, t) if active.get("fan", false) else _rotation_between(angle_from, angle_to, counter), false)
 			if moving:
 				moving.z_index = 20
 				moving.scale.x *= maxf(squeeze, 0.001)
@@ -2439,12 +2459,13 @@ func _draw_hand_card_blink(p: int, i: int, revealed := false) -> void:
 	var obj: Dictionary = table.hand[p][i]
 	if obj.has("moving") or int(obj.get("card", -1)) < 0: return
 	var center := hand(p, i, table.hand[p].size())
+	var pose := DuelGeometry.hand_pose(center)
 	var copy := _card(int(obj["card"]), center, revealed or hand_face_up(p), DuelGeometry.HAND_SIZE, PI if p == 1 else 0.0)
 	if copy:
 		copy.modulate.a = 64.0 / 255.0
 		BasicEffects._additive(copy)
 	var owner := int(obj.get("owner", p)) & 1
-	var frame_sprite := _asset("card_waku#l2" if owner != 0 else "card_waku#l", center, 1, 1, 0.0, "card")
+	var frame_sprite := _asset("card_waku#l2" if owner != 0 else "card_waku#l", center, float(pose[0]), 1, float(pose[1]), "card")
 	if frame_sprite: frame_sprite.z_index = 1
 
 

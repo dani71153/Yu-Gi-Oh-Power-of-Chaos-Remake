@@ -13,6 +13,9 @@ var centered_phase_bar := true
 var card_context_menu := true
 ## Duelo de Yugi en PC: vista con filtros y contadores para mirar el cementerio y el mazo de fusion.
 var modern_card_viewer := true
+## Duelo de Yugi en PC: colocacion de la mano (DuelGeometry.HAND_STYLES).
+const HAND_STYLES := ["master", "links", "original"]
+var hand_style := "master"
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -35,6 +38,8 @@ func reload_preferences() -> void:
 	centered_phase_bar = bool(config.get_value("launcher", "centered_phase_bar", true))
 	card_context_menu = bool(config.get_value("launcher", "card_context_menu", true))
 	modern_card_viewer = bool(config.get_value("launcher", "modern_card_viewer", true))
+	hand_style = str(config.get_value("launcher", "hand_style", "master"))
+	if hand_style not in HAND_STYLES: hand_style = "master"
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -51,6 +56,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "centered_phase_bar", centered_phase_bar)
 	config.set_value("launcher", "card_context_menu", card_context_menu)
 	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
+	config.set_value("launcher", "hand_style", hand_style)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()

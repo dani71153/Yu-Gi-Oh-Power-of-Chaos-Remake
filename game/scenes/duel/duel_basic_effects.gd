@@ -166,7 +166,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 		var texture: Texture2D = CardDB.card_texture(d["card"], not hand) if flags & 2 else Assets.texture("common/card/card_ura.png" if hand else "common/mini/card_ura.png")
 		if texture:
 			var image := texture.get_image().duplicate() as Image
-			if hand: image.resize(int(Geometry.HAND_SIZE.x), int(Geometry.HAND_SIZE.y), Image.INTERPOLATE_NEAREST)
+			if hand: image.resize(int(Geometry.HAND_SIZE.x * float(Geometry.hand_pose(d["center"])[0])), int(Geometry.HAND_SIZE.y * float(Geometry.hand_pose(d["center"])[0])), Image.INTERPOLATE_NEAREST)
 			for turn in (flags & 1) + p * 2: image.rotate_90(CLOCKWISE)
 			d["break_texture"] = ImageTexture.create_from_image(image)
 		if _break_noise.is_empty():
@@ -469,6 +469,9 @@ static func _activation(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var large: bool = event.get("large_activation", true)
 	var center: Vector2 = event["center"]
 	var size: Vector2 = event.get("effect_size", Geometry.FIELD_SIZE)
+	if not large and size == Geometry.HAND_SIZE:
+		event = event.merged({"card_size": event.get("card_size", size)})
+		size *= float(Geometry.hand_pose(center)[0])
 	if large:
 		counter -= 128
 		var card_scale := (Math.cos_fx(counter) >> 9) if counter < 0 else 128

@@ -65,6 +65,8 @@ var _checkpoint_signature := []
 
 func _init(game_id: String, start_options := -1) -> void:
 	super(game_id, "demo")
+	if game == "yugi" and not is_instance_valid(Game._mobile_pointer):
+		DuelGeometry.hand_style = DuelGeometry.HAND_STYLES.get(LauncherSettings.hand_style, [])
 	_phase_layer = Node2D.new()
 	_start_options = start_options
 
