@@ -184,6 +184,8 @@ func _show_resume_error() -> void:
 
 
 func _read_deck_json(path: String) -> Variant:
+	var own := RivalDeckChoice.yugi_deck(path)
+	if not own.is_empty(): return own
 	if path.is_absolute_path() and FileAccess.file_exists(path):
 		return JSON.parse_string(FileAccess.get_file_as_string(path))
 	return Assets.read_json(path)

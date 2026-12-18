@@ -539,7 +539,13 @@ func choose_rival_deck(game: String) -> String:
 		suffix = strong.call()
 	if suffix == "":
 		suffix = ["01", "02", "03", "04"][UiRandom.draw() & 3]
-	return "%s/file/cpu%s.json" % [game, suffix]
+	var original := "%s/file/cpu%s.json" % [game, suffix]
+	if LauncherSettings.rival_decks == "original": return original
+	# El ultimo se guarda con la partida para no repetirlo tampoco al volver a abrir el juego.
+	var launcher: Dictionary = SaveData.data.get_or_add("launcher", {})
+	var chosen := RivalDeckChoice.yugi(original, LauncherSettings.rival_decks, str(launcher.get("last_rival_deck", "")), func(): return UiRandom.draw())
+	launcher["last_rival_deck"] = chosen
+	return chosen
 
 
 ## Kaiba 45fc70 / Joey 5bedd0: se posee una carta usable sin el bit del juego actual.

@@ -1,6 +1,8 @@
 # Ajustes del launcher
 
-El engranaje ofrece volumen y cinco selectores. El silencio se controla con el botón
+El engranaje abre un panel con dos pestañas: **General** (volumen, imagen, velocidad,
+textos, gráficos y partida) y **Duelo** (interfaz, mano, cámara, mazos de la IA y premios
+de Yugi). El silencio se controla con el botón
 de sonido exterior, sin una casilla duplicada en ajustes. Se conserva el idioma de la
 esquina superior; el selector redundante del panel se ha retirado.
 
@@ -39,13 +41,19 @@ esquina superior; el selector redundante del panel se ha retirado.
   un duelo o un match completo. Rendirse no da cartas.
 - **Premios** (solo Yugi): Al azar, como el original, o Nuevas primero, que reparte
   antes las cartas que faltan en la colección y completa con repetidas.
+- **Decks de Yugi** (solo Yugi): Originales; Variados, que mezcla los originales con ocho
+  nuevos y nunca repite el último; o Solo nuevos. Son magos, dragones, demonios, guerreros,
+  mar, bosque, Exodia y quemadura, con cartas del propio juego de Yugi
+  (`rival_deck_choice.gd`). La dificultad sigue subiendo o bajando con la colección y la
+  racha, como en el original. Un match conserva el mismo deck.
 
 Las preferencias se guardan en la sección `launcher` de `PoC Data/content.cfg`,
 conservando los otros ajustes, incluso antes de importar recursos. Valores iniciales:
 Overlay, Display, velocidad Normal, Juego rápido desactivado y traducciones Originales.
 Volumen y silencio mantienen su guardado existente.
 
-Clic sobre un selector avanza su valor. Arriba/abajo eligen fila, izquierda/derecha
+Clic sobre un selector avanza su valor, o lo retrocede en su flecha izquierda.
+Arriba/abajo eligen fila o las pestañas, izquierda/derecha
 cambian el valor, Enter activa la fila y Escape cierra el panel.
 
 La ventana PC se crea maximizada desde `project.godot`, antes del arranque de

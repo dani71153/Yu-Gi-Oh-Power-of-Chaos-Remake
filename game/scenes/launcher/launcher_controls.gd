@@ -18,14 +18,21 @@ const GOLD_DARK := Color(0.42, 0.27, 0.06)
 const BRONZE := Color(0.62, 0.43, 0.12)
 const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const PANEL_SIZE := Vector2(540, 586)
-const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
-const ROW_PITCH := 28.5
-const MOBILE_ROW_PITCH := 27.0      # una fila mas: control tactil
+const PANEL_SIZE := Vector2(540, 520)
+const TAB_TOP := 82.0             # pestañas, bajo la cabecera del panel
+const TAB_HEIGHT := 32.0
+const ROW_TOP := 130.0            # primera fila, bajo las pestañas
+const ROW_PITCH := 41.0
+const MOBILE_ROW_PITCH := 37.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures", "cards"]
+const TABS := ["tab_general", "tab_duel"]
+## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
+const TAB_ROWS := {
+	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
+	"tab_duel": ["duel_ui", "card_viewer", "hand_style", "camera", "zones", "rival_decks", "prizes", "loss_cards", "new_first"],
+}
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
 const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
@@ -50,7 +57,8 @@ var panel_open := false
 var _icons := {}             # nombre -> {tex, offset} (offset = centrado optico medido)
 var _hover := ""             # "sound", "settings", "close", "slider", "mute"
 var _dragging := false
-var _focused_row := 0
+var _tab := "tab_general"
+var _focused_row := 0        # fila de la pestaña; -1 = las propias pestañas
 var _time := 0.0
 var _tip_key := ""
 var _tip_point := Vector2.ZERO
@@ -160,8 +168,33 @@ func _settings_center() -> Vector2:
 
 
 func _panel_rect() -> Rect2:
-	var panel_size := Vector2(540, 586) if _mobile_controls() else PANEL_SIZE
-	return Rect2((_screen() - panel_size) / 2.0, panel_size)
+	return Rect2((_screen() - PANEL_SIZE) / 2.0, PANEL_SIZE)
+
+
+func _rows() -> Array:
+	var rows: Array = TAB_ROWS[_tab]
+	return rows if _mobile_controls() else rows.filter(func(key: String) -> bool: return key != "touch")
+
+
+func _focused_key() -> String:
+	var rows := _rows()
+	return rows[_focused_row] if _focused_row >= 0 and _focused_row < rows.size() else ""
+
+
+func _is_option(key: String) -> bool:
+	return key not in ["", "slider", "touch", "save"]
+
+
+func _tab_rect(tab: String) -> Rect2:
+	var r := _panel_rect()
+	var width := (r.size.x - 72.0 - 8.0) / 2.0
+	return Rect2(r.position.x + 36 + TABS.find(tab) * (width + 8.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
+
+
+func _select_tab(tab: String) -> void:
+	_tab = tab
+	_focused_row = -1
+	queue_redraw()
 
 
 func _mobile_controls() -> bool:
@@ -169,13 +202,10 @@ func _mobile_controls() -> bool:
 
 
 func _mode_rect(mode: String) -> Rect2:
-	var box := _control_rect(OPTION_KEYS.size() + 1)
+	if "touch" not in _rows(): return Rect2()
+	var box := _control_rect("touch")
 	var width := (box.size.x - 8.0) / 2.0
 	return Rect2(box.position + Vector2(width + 8.0 if mode == "menu" else 0.0, 0), Vector2(width, box.size.y))
-
-
-func _reset_row() -> int:
-	return OPTION_KEYS.size() + (2 if _mobile_controls() else 1)
 
 
 ## Android con recursos importados: Importar .pck sustituye el paquete (p. ej. para añadir Kaiba).
@@ -185,7 +215,8 @@ func _pack_available() -> bool:
 
 ## Fila Partida: reiniciar; en Android con recursos, a la derecha Importar .pck.
 func _save_rect(choice: String) -> Rect2:
-	var box := _control_rect(_reset_row())
+	if "save" not in _rows(): return Rect2()
+	var box := _control_rect("save")
 	if not _pack_available():
 		return box if choice == "reset" else Rect2()
 	var width := (box.size.x - 8.0) / 2.0
@@ -197,7 +228,7 @@ func _close_center() -> Vector2:
 	return Vector2(r.end.x - 34, r.position.y + 36)
 
 
-## Fila completa del panel: 0 = musica, 1..5 = selectores.
+## Fila completa del panel, en la pestaña abierta.
 func _row_rect(row: int) -> Rect2:
 	var r := _panel_rect()
 	var pitch := MOBILE_ROW_PITCH if _mobile_controls() else ROW_PITCH
@@ -205,36 +236,37 @@ func _row_rect(row: int) -> Rect2:
 
 
 ## Caja de valor de una fila, con la misma columna y anchura para musica y selectores.
-func _control_rect(row: int) -> Rect2:
-	var line := _row_rect(row)
+func _control_rect(key: String) -> Rect2:
+	var line := _row_rect(_rows().find(key))
 	var x := _panel_rect().position.x + CONTROL_X
 	return Rect2(x, line.position.y - 0.5, line.end.x - 14 - x, line.size.y + 1.0)
 
 
 func _slider_rect() -> Rect2:
-	var box := _control_rect(0)
+	if "slider" not in _rows(): return Rect2()
+	var box := _control_rect("slider")
 	return Rect2(box.position.x + 14, box.get_center().y - 4, box.size.x - 86, 8)
 
 
-func _option_rect(row: int) -> Rect2:
-	var box := _control_rect(row + 1)
-	if _adjustable(OPTION_KEYS[row]): box.size.x -= ADJUST_WIDTH + 8.0
+func _option_rect(key: String) -> Rect2:
+	var box := _control_rect(key)
+	if _adjustable(key): box.size.x -= ADJUST_WIDTH + 8.0
 	return box
 
 
 ## Boton "Ajustar" de una fila: solo con su valor personalizado y los datos de Yugi.
 func _adjustable(key: String) -> bool:
-	return key in EDITORS and LauncherSettings.get(key) == "custom" and Paths.has_game("yugi")
+	return key in EDITORS and key in _rows() and LauncherSettings.get(key) == "custom" and Paths.has_game("yugi")
 
 
 func _adjust_rect(key: String) -> Rect2:
-	var box := _control_rect(OPTION_KEYS.find(key) + 1)
+	var box := _control_rect(key)
 	return Rect2(box.end.x - ADJUST_WIDTH, box.position.y, ADJUST_WIDTH, box.size.y)
 
 
 func _open_editor(key: String) -> void:
 	if is_instance_valid(_editor): return
-	_focused_row = OPTION_KEYS.find(key) + 1
+	_focused_row = _rows().find(key)
 	_hover = ""
 	_editor = EDITORS[key].new()
 	add_child(_editor)
@@ -251,14 +283,17 @@ func _hit(pos: Vector2) -> String:
 					return mode
 		if pos.distance_to(_close_center()) <= 16:
 			return "close"
-		if _slider_rect().grow_individual(8, 12, 8, 12).has_point(pos):
+		for tab: String in TABS:
+			if _tab_rect(tab).has_point(pos):
+				return tab
+		if "slider" in _rows() and _slider_rect().grow_individual(8, 12, 8, 12).has_point(pos):
 			return "slider"
 		for key: String in EDITORS:
 			if _adjustable(key) and _adjust_rect(key).has_point(pos):
 				return key + "_adjust"
-		for row in OPTION_KEYS.size():
-			if _option_rect(row).has_point(pos):
-				return OPTION_KEYS[row]
+		for key: String in _rows():
+			if _is_option(key) and _option_rect(key).has_point(pos):
+				return key
 		return "panel" if _panel_rect().has_point(pos) else "outside"
 	if pos.distance_to(_sound_center()) <= RADIUS:
 		return "sound"
@@ -306,7 +341,8 @@ func _input(event: InputEvent) -> void:
 			if panel_open:
 				get_viewport().set_input_as_handled()
 			return
-		match _hit(local_pos):
+		var hit := _hit(local_pos)
+		match hit:
 			"sound":
 				_toggle_mute()
 			"settings":
@@ -316,67 +352,72 @@ func _input(event: InputEvent) -> void:
 			"update":
 				update_requested.emit()
 			"reset":
-				_focused_row = _reset_row()
+				_focused_row = _rows().find("save")
 				_save_choice = "reset"
 				_request_reset()
 			"cloud":
 				open_cloud_dialog()
 			"pack":
-				_focused_row = _reset_row()
+				_focused_row = _rows().find("save")
 				_save_choice = "pack"
 				_import_pack()
 			"hold", "menu":
-				pointer_mode = _hit(local_pos)
-				_focused_row = OPTION_KEYS.size() + 1
+				pointer_mode = hit
+				_focused_row = _rows().find("touch")
 				_save_pointer_mode()
 			"hand_style_adjust", "camera_adjust":
-				_open_editor(_hit(local_pos).trim_suffix("_adjust"))
+				_open_editor(hit.trim_suffix("_adjust"))
+			"tab_general", "tab_duel":
+				_select_tab(hit)
 			"close", "outside":
 				_open_panel(false)
 			"slider":
 				_focused_row = 0
 				_dragging = true
 				_set_volume_from(local_pos.x)
-			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures", "cards":
-				_focused_row = OPTION_KEYS.find(_hit(local_pos)) + 1
-				# La flecha izquierda retrocede; el resto del recuadro avanza.
-				_cycle_option(_focused_row - 1, -1 if local_pos.x < _option_rect(_focused_row - 1).position.x + 34.0 else 1)
 			"panel":
 				pass
 			_:
-				return
+				if not panel_open or not _is_option(hit): return
+				_focused_row = _rows().find(hit)
+				# La flecha izquierda retrocede; el resto del recuadro avanza.
+				_cycle_option(hit, -1 if local_pos.x < _option_rect(hit).position.x + 34.0 else 1)
 		get_viewport().set_input_as_handled()
 		return
 	if not panel_open:
 		return
-	# Arriba/abajo eligen fila; izquierda/derecha cambian su valor.
+	# Arriba/abajo eligen fila (o las pestañas); izquierda/derecha cambian su valor.
+	var key := _focused_key()
 	if event.is_action_pressed("ui_cancel"):
 		_open_panel(false)
 	elif event.is_action_pressed("ui_up"):
 		_keyboard_focus = true
-		_focused_row = wrapi(_focused_row - 1, 0, _reset_row() + 1)
+		_focused_row = wrapi(_focused_row - 1, -1, _rows().size())
 	elif event.is_action_pressed("ui_down"):
 		_keyboard_focus = true
-		_focused_row = wrapi(_focused_row + 1, 0, _reset_row() + 1)
+		_focused_row = wrapi(_focused_row + 1, -1, _rows().size())
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		var step := -1 if event.is_action_pressed("ui_left") else 1
-		if _focused_row == 0:
+		if key == "":
+			_keyboard_focus = true
+			_select_tab(TABS[wrapi(TABS.find(_tab) + step, 0, TABS.size())])
+		elif key == "slider":
 			_set_volume(volume + KEY_STEP * step)
 			_save()
-		elif _focused_row < _reset_row():
-			_cycle_option(_focused_row - 1, step)
+		elif key != "save":
+			_cycle_option(key, step)
 		elif _pack_available():
 			_save_choice = "pack" if _save_choice == "reset" else "reset"
 	elif event.is_action_pressed("ui_accept"):
-		if _focused_row == _reset_row():
+		if key == "save":
 			if _save_choice == "pack" and _pack_available():
 				_import_pack()
 			else:
 				_request_reset()
-		elif _focused_row >= 1 and _focused_row <= OPTION_KEYS.size() and _adjustable(OPTION_KEYS[_focused_row - 1]):
-			_open_editor(OPTION_KEYS[_focused_row - 1])
-		elif _focused_row >= 1:
-			_cycle_option(_focused_row - 1, 1)
+		elif _adjustable(key):
+			_open_editor(key)
+		elif key not in ["", "slider"]:
+			_cycle_option(key, 1)
 	get_viewport().set_input_as_handled()
 
 
@@ -428,58 +469,61 @@ func _cloud_changed() -> void:
 		_cloud_dialog.popup_centered()
 
 
-func _cycle_option(row: int, step: int) -> void:
-	match row:
-		0:
+func _cycle_option(key: String, step: int) -> void:
+	match key:
+		"aspect":
 			var choices := LauncherSettings.ASPECTS
 			LauncherSettings.aspect = choices[wrapi(choices.find(LauncherSettings.aspect) + step, 0, choices.size())]
-		1:
+		"fps":
 			var choices := LauncherSettings.FRAME_RATES
 			LauncherSettings.frame_rate = choices[wrapi(choices.find(LauncherSettings.frame_rate) + step, 0, choices.size())]
-		2:
+		"speed":
 			LauncherSettings.simulation_speed = 2.0 if LauncherSettings.simulation_speed == 1.0 else 1.0
-		3:
+		"fast_play":
 			LauncherSettings.fast_play = not LauncherSettings.fast_play
-		4:
+		"translations":
 			LauncherSettings.improved_card_texts = not LauncherSettings.improved_card_texts
-		5:
+		"duel_ui":
 			var current := [LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu]
 			var next: Array = DUEL_UI_CHOICES[wrapi(DUEL_UI_CHOICES.find(current) + step, 0, DUEL_UI_CHOICES.size())]
 			LauncherSettings.centered_phase_bar = next[0]
 			LauncherSettings.card_context_menu = next[1]
-		6:
+		"card_viewer":
 			LauncherSettings.modern_card_viewer = not LauncherSettings.modern_card_viewer
-		7:
+		"hand_style":
 			var styles := LauncherSettings.HAND_STYLES
 			LauncherSettings.hand_style = styles[wrapi(styles.find(LauncherSettings.hand_style) + step, 0, styles.size())]
-		8:
+		"camera":
 			var cameras := LauncherSettings.CAMERAS
 			LauncherSettings.camera = cameras[wrapi(cameras.find(LauncherSettings.camera) + step, 0, cameras.size())]
-		9:
+		"zones":
 			LauncherSettings.manual_zones = not LauncherSettings.manual_zones
-		10:
+		"prizes":
 			var amounts := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.prize_cards = amounts[wrapi(amounts.find(LauncherSettings.prize_cards) + step, 0, amounts.size())]
-		11:
+		"loss_cards":
 			var losses := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.loss_cards = losses[wrapi(losses.find(LauncherSettings.loss_cards) + step, 0, losses.size())]
-		12:
+		"new_first":
 			LauncherSettings.prize_new_first = not LauncherSettings.prize_new_first
-		13:
+		"rival_decks":
+			var decks := LauncherSettings.RIVAL_DECKS
+			LauncherSettings.rival_decks = decks[wrapi(decks.find(LauncherSettings.rival_decks) + step, 0, decks.size())]
+		"textures":
 			if _textures == "missing": return
 			AssetPacks.set_enabled(AssetPacks.HD_MENUS_ID, _textures == "off")
 			_textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
 			Assets.reindex()
-		14:
+		"cards":
 			if _cards == "missing": return
 			AssetPacks.set_enabled(AssetPacks.MODERN_CARDS_ID, _cards == "off")
 			_cards = AssetPacks.state(AssetPacks.MODERN_CARDS_ID)
 			Assets.reindex()
-		15:
+		"touch":
 			pointer_mode = "hold" if pointer_mode == "menu" else "menu"
 			_save_pointer_mode()
 	LauncherSettings.save_preferences()
-	if row == 4 and LauncherSettings.improved_card_texts:
+	if key == "translations" and LauncherSettings.improved_card_texts:
 		CardTranslations.ensure_spanish_pack()
 	queue_redraw()
 
@@ -561,9 +605,10 @@ func _track_tooltip(point: Vector2) -> void:
 	if key == "panel":
 		# Los rótulos explican el mismo ajuste sin ampliar su área de clic.
 		key = ""
-		for row in OPTION_KEYS.size() + 1:
-			if _row_rect(row).has_point(point):
-				key = "slider" if row == 0 else OPTION_KEYS[row - 1]
+		var rows := _rows()
+		for row in rows.size():
+			if _row_rect(row).has_point(point) and rows[row] not in ["touch", "save"]:
+				key = rows[row]
 				break
 	elif key == "outside":
 		key = ""
@@ -646,42 +691,54 @@ func _draw_panel() -> void:
 	_rule(r.get_center().x, r.position.y + 68, r.size.x / 2.0 - 40)
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
-	var names := [Assets.port_label(2)]
-	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano", "Cámara", "Casillas", "Cartas por victoria", "Cartas por derrota", "Premios", "Texturas", "Cartas"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand", "Camera", "Card zones", "Cards per win", "Cards per loss", "Prizes", "Textures", "Cards"])
+	for tab: String in TABS:
+		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel"}[tab])
+	var names := {"slider": Assets.port_label(2)}
+	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "zones": "Casillas", "rival_decks": "Decks de Yugi",
+		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
+		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "zones": "Card zones", "rival_decks": "Yugi's decks",
+		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
 			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
 	var aspects := ["Estirado", "Original sin fondo", "Overlay"] if spanish else ["Stretched", "Original, no background", "Overlay"]
-	var values := [str(aspects[LauncherSettings.ASPECTS.find(LauncherSettings.aspect)]),
-		("Display (%d Hz)" % LauncherSettings.display_fps()) if LauncherSettings.frame_rate == 0 else str(LauncherSettings.frame_rate),
-		"Normal" if LauncherSettings.simulation_speed == 1.0 else "2×",
-		("Activado" if LauncherSettings.fast_play else "Desactivado") if spanish else ("On" if LauncherSettings.fast_play else "Off"),
-		("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original"),
-		duel_ui_names[maxi(duel_ui, 0)],
-		("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
-		{"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
-		{"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
-		("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
-		"Original" if LauncherSettings.prize_cards == 0 else str(LauncherSettings.prize_cards),
-		("Ninguna" if spanish else "None") if LauncherSettings.loss_cards == 0 else str(LauncherSettings.loss_cards),
-		("Nuevas primero" if spanish else "New cards first") if LauncherSettings.prize_new_first else ("Al azar" if spanish else "Random"),
-		{"on": "Mejoradas" if spanish else "Enhanced", "off": "Originales" if spanish else "Original",
+	var values := {"aspect": str(aspects[LauncherSettings.ASPECTS.find(LauncherSettings.aspect)]),
+		"fps": ("Display (%d Hz)" % LauncherSettings.display_fps()) if LauncherSettings.frame_rate == 0 else str(LauncherSettings.frame_rate),
+		"speed": "Normal" if LauncherSettings.simulation_speed == 1.0 else "2×",
+		"fast_play": ("Activado" if LauncherSettings.fast_play else "Desactivado") if spanish else ("On" if LauncherSettings.fast_play else "Off"),
+		"translations": ("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original"),
+		"duel_ui": duel_ui_names[maxi(duel_ui, 0)],
+		"card_viewer": ("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
+		"hand_style": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
+		"camera": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
+		"zones": ("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
+		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
+			"new": "Solo nuevos" if spanish else "New only"}[LauncherSettings.rival_decks],
+		"prizes": "Original" if LauncherSettings.prize_cards == 0 else str(LauncherSettings.prize_cards),
+		"loss_cards": ("Ninguna" if spanish else "None") if LauncherSettings.loss_cards == 0 else str(LauncherSettings.loss_cards),
+		"new_first": ("Nuevas primero" if spanish else "New cards first") if LauncherSettings.prize_new_first else ("Al azar" if spanish else "Random"),
+		"textures": {"on": "Mejoradas" if spanish else "Enhanced", "off": "Originales" if spanish else "Original",
 			"missing": "No instaladas" if spanish else "Not installed"}[_textures],
-		{"on": "Modernas" if spanish else "Modern", "off": "Originales" if spanish else "Original",
-			"missing": "No instaladas" if spanish else "Not installed"}[_cards]]
-	var keys := ["slider"] + OPTION_KEYS
-	for row in OPTION_KEYS.size() + 1:
+		"cards": {"on": "Modernas" if spanish else "Modern", "off": "Originales" if spanish else "Original",
+			"missing": "No instaladas" if spanish else "Not installed"}[_cards]}
+	var rows := _rows()
+	for row in rows.size():
+		var key: String = rows[row]
 		var line := _row_rect(row)
-		var hot: bool = (_keyboard_focus and _focused_row == row) or _hover == keys[row] or (row == 0 and _dragging)
-		if _keyboard_focus and _focused_row == row:
+		var focused := _keyboard_focus and _focused_row == row
+		if focused:
 			_round_rect(line, Color(GOLD, 0.07), 8)
-		_label_mid(names[row], Vector2(r.position.x + 36, line.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
-		var box := _control_rect(0) if row == 0 else _option_rect(row - 1)
+		_label_mid(names[key], Vector2(r.position.x + 36, line.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+		if key in ["touch", "save"]: continue
+		var hot: bool = focused or _hover == key or (key == "slider" and _dragging)
+		var box := _control_rect(key) if key == "slider" else _option_rect(key)
 		draw_style_box(LauncherStyle.forged_style("control_hot" if hot else "control"), box)
-		if row == 0:
+		if key == "slider":
 			_draw_slider()
 		else:
-			_draw_selector(box, values[row - 1], hot)
+			_draw_selector(box, values[key], hot)
 	for key: String in EDITORS:
 		if not _adjustable(key): continue
 		var adjust := _adjust_rect(key)
@@ -691,8 +748,7 @@ func _draw_panel() -> void:
 		var adjust_width := adjust_font.get_string_size(adjust_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		draw_string(adjust_font, adjust.get_center() + Vector2(-adjust_width / 2.0, _baseline(15)), adjust_text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.14, 0.086, 0.04))
-	if _mobile_controls():
-		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(OPTION_KEYS.size() + 1).get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+	if "touch" in rows:
 		for mode in ["hold", "menu"]:
 			var box := _mode_rect(mode)
 			var selected: bool = pointer_mode == mode
@@ -701,19 +757,30 @@ func _draw_panel() -> void:
 			var lbl_font := _bold_font if (selected and _bold_font != null) else _font
 			var width := lbl_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.72), selected)
+	if "save" not in rows: return
 	var reset_box := _save_rect("reset")
-	var reset_hot := _hover == "reset" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "reset")
-	_label_mid("Partida" if spanish else "Save data", Vector2(r.position.x + 36, reset_box.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+	var reset_hot := _hover == "reset" or (_keyboard_focus and _focused_key() == "save" and _save_choice == "reset")
 	draw_style_box(LauncherStyle.forged_style("danger_hover" if reset_hot else "danger"), reset_box)
 	var reset_label := "Reiniciar…" if spanish else "Reset…"
 	var reset_font := _bold_font if _bold_font != null else _font
 	_label_mid(reset_label, reset_box.get_center() - Vector2(reset_font.get_string_size(reset_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 	if _pack_available():
 		var pack_box := _save_rect("pack")
-		var pack_hot := _hover == "pack" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "pack")
+		var pack_hot := _hover == "pack" or (_keyboard_focus and _focused_key() == "save" and _save_choice == "pack")
 		draw_style_box(LauncherStyle.forged_style("control_hot" if pack_hot else "control"), pack_box)
 		var pack_label := "Importar .pck…" if spanish else "Import .pck…"
 		_label_mid(pack_label, pack_box.get_center() - Vector2(reset_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
+
+
+func _draw_tab(tab: String, label: String) -> void:
+	var box := _tab_rect(tab)
+	var selected := _tab == tab
+	draw_style_box(LauncherStyle.forged_style("accent" if selected else ("control_hot" if _hover == tab else "control")), box)
+	if selected and _keyboard_focus and _focused_row == -1:
+		_round_rect(box.grow(3), Color(GOLD, 0.0), 10, GOLD_LIGHT)
+	var font := _bold_font if _bold_font != null else _font
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 16, Color.WHITE if selected else Color(GOLD_LIGHT, 0.8), true)
 
 
 ## Selector: valor centrado entre dos chevrones que indican que se puede cambiar.
@@ -743,7 +810,7 @@ func _draw_slider() -> void:
 	draw_circle(knob, 3, GOLD_DARK, true, -1.0, true)
 	var text := "%d%%" % roundi(volume * 100)
 	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_label_mid(text, Vector2(_control_rect(0).end.x - 16 - width, t.get_center().y), 16, GOLD_LIGHT)
+	_label_mid(text, Vector2(_control_rect("slider").end.x - 16 - width, t.get_center().y), 16, GOLD_LIGHT)
 
 
 ## Texto centrado verticalmente en `left_mid.y` (por altura de letra, no por linea base).

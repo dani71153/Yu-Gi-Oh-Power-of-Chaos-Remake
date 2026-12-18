@@ -36,6 +36,9 @@ var prize_cards := 0
 var loss_cards := 0
 ## Yugi: los premios salen antes de entre las cartas que faltan en la coleccion.
 var prize_new_first := false
+## Yugi: mazos de la IA. Los del juego, esos y los de RivalDeckChoice.YUGI, o solo estos.
+const RIVAL_DECKS := ["original", "mixed", "new"]
+var rival_decks := "original"
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -75,6 +78,8 @@ func reload_preferences() -> void:
 	loss_cards = int(config.get_value("launcher", "loss_cards", 0))
 	if loss_cards not in PRIZE_CARDS: loss_cards = 0
 	prize_new_first = bool(config.get_value("launcher", "prize_new_first", false))
+	rival_decks = str(config.get_value("launcher", "rival_decks", "original"))
+	if rival_decks not in RIVAL_DECKS: rival_decks = "original"
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -114,6 +119,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "prize_cards", prize_cards)
 	config.set_value("launcher", "loss_cards", loss_cards)
 	config.set_value("launcher", "prize_new_first", prize_new_first)
+	config.set_value("launcher", "rival_decks", rival_decks)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()
