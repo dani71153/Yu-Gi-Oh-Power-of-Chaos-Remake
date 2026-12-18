@@ -2020,7 +2020,7 @@ func _card(id: int, pos: Vector2, face: bool, size: Vector2 = SIZE, angle: float
 	var sprite := Sprite2D.new()
 	# Muestrear el arte completo una sola vez al tamaño final, también durante el vuelo.
 	sprite.texture = CardDB.card_texture(id) if face and id >= 0 else Assets.texture("common/card/card_ura.png")
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if sprite.texture == null:
 		sprite.free()
 		return null

@@ -353,6 +353,7 @@ func _setup_detail() -> void:
 	_preview.position = Vector2(2,74) if game == "joey" else DuelGeometry.PREVIEW_RECT.position
 	_preview.texture = Assets.texture("common/card/card_ura.png")
 	if _preview.texture: _preview.scale = DuelGeometry.PREVIEW_RECT.size / _preview.texture.get_size()
+	_preview.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_preview)
 	var description_scroll := ScrollContainer.new()
 	description_scroll.position = Vector2(8, 365)
@@ -1211,7 +1212,7 @@ func _card(card_id: int, center: Vector2, size: Vector2, face_up: bool, sideways
 		return null
 	var s := Sprite2D.new()
 	s.texture = tex
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # las de un pack HD se reducen mucho
 	s.scale = size / tex.get_size()
 	s.position = center
 	s.rotation = (PI / 2 if sideways else 0.0) + (PI if flipped else 0.0)
@@ -1223,7 +1224,9 @@ func _card(card_id: int, center: Vector2, size: Vector2, face_up: bool, sideways
 				var image: Image = tex.get_image().duplicate()
 				image.flip_x()
 				image.flip_y()
-				_oriented_hand_textures[key] = ImageTexture.create_from_image(image)
+				var turned := ImageTexture.create_from_image(image)
+				turned.set_size_override(tex.get_size())   # una carta ampliada conserva sus medidas
+				_oriented_hand_textures[key] = turned
 			s.texture = _oriented_hand_textures[key]
 		s.rotation = 0
 		s.centered = false
@@ -1239,7 +1242,7 @@ func _fan_card(card_id: int, center: Vector2, face_up: bool) -> Sprite2D:
 	if s.texture == null:
 		s.free()
 		return null
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # las de un pack HD se reducen mucho
 	s.position = center
 	_pose_hand_card(s)
 	_board.add_child(s)
@@ -1259,7 +1262,7 @@ func _native_card(card_id: int, center: Vector2, size: Vector2, face_up: bool, s
 	# La cache de mano es una textura propia: el id permite reconocer la carta dibujada.
 	s.set_meta("card", card_id if face_up else -1)
 	#41f130 cachea la carta grande a escala0x8000 con muestreo discreto.
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if tex.has_meta("enlarged") else CanvasItem.TEXTURE_FILTER_NEAREST
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if tex.has_meta("enlarged") else CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = size / tex.get_size()
 	s.position = center
 	s.rotation = (PI / 2 if sideways else 0.0) + (PI if flipped else 0.0)
@@ -1268,6 +1271,7 @@ func _native_card(card_id: int, center: Vector2, size: Vector2, face_up: bool, s
 		var key := "%s:%s" % [tex.get_instance_id(), flipped]
 		if not _native_hand_textures.has(key):
 			var image: Image = tex.get_image().duplicate()
+			if tex.has_meta("enlarged"): image.resize(tex.get_width(), tex.get_height(), Image.INTERPOLATE_LANCZOS)
 			if game == "joey":
 				# Joey toma el pixel par (2x, 2y) del arte en su orientacion y gira despues la mano
 				# rival: asi coinciden las dos manos con las capturas del duelo completo

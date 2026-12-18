@@ -141,7 +141,7 @@ func _card(id: int) -> Sprite2D:
 	if texture == null: return null
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return sprite
 
 

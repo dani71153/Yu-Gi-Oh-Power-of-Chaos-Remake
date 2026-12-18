@@ -202,6 +202,14 @@ const COPY := {
 		"Menu, editor dei deck, lista carte, finestre del duello, miniature delle carte e puntatore di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
 		"遊戯のメニュー、デッキ構築、カードリスト、デュエル画面の枠、カードの縮小画像、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
 	],
+	"cards": [
+		"Cartas con las imágenes actuales en alta definición. El texto de la carta puede tener la redacción moderna; las reglas no cambian. Se descargan con tools/modern_cards.py.",
+		"Cards with their current high-definition images. The printed text may use modern wording; the rules do not change. Downloaded with tools/modern_cards.py.",
+		"Karten mit ihren aktuellen hochauflösenden Bildern. Der Kartentext kann modern formuliert sein; die Regeln bleiben gleich. Download mit tools/modern_cards.py.",
+		"Cartes avec leurs images actuelles en haute définition. Le texte imprimé peut être moderne ; les règles ne changent pas. Téléchargées avec tools/modern_cards.py.",
+		"Carte con le immagini attuali ad alta definizione. Il testo stampato può essere quello moderno; le regole non cambiano. Si scaricano con tools/modern_cards.py.",
+		"カードを現在の高解像度画像で表示します。カードの文章は現在の表記の場合がありますが、ルールは変わりません。tools/modern_cards.py でダウンロードします。",
+	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",
 		"Press and hold to right-click during a duel.",

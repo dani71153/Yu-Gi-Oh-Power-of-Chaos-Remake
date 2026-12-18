@@ -20,12 +20,12 @@ const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
 const PANEL_SIZE := Vector2(540, 586)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
-const ROW_PITCH := 30.0
-const MOBILE_ROW_PITCH := 28.5      # una fila mas: control tactil
+const ROW_PITCH := 28.5
+const MOBILE_ROW_PITCH := 27.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures"]
+const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures", "cards"]
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
 const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
@@ -74,6 +74,7 @@ const EDITORS := {
 }
 const AssetPacks = preload("res://core/asset_packs.gd")
 var _textures := "missing"   # pack de menus HD: missing, off u on
+var _cards := "missing"      # pack de cartas modernas: missing, off u on
 var _editor: Node2D = null   # el que este abierto
 var _save_choice := "reset"  # fila Partida: "reset" o "pack" (Importar .pck, solo Android)
 
@@ -336,7 +337,7 @@ func _input(event: InputEvent) -> void:
 				_focused_row = 0
 				_dragging = true
 				_set_volume_from(local_pos.x)
-			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures":
+			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first", "textures", "cards":
 				_focused_row = OPTION_KEYS.find(_hit(local_pos)) + 1
 				# La flecha izquierda retrocede; el resto del recuadro avanza.
 				_cycle_option(_focused_row - 1, -1 if local_pos.x < _option_rect(_focused_row - 1).position.x + 34.0 else 1)
@@ -470,6 +471,11 @@ func _cycle_option(row: int, step: int) -> void:
 			_textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
 			Assets.reindex()
 		14:
+			if _cards == "missing": return
+			AssetPacks.set_enabled(AssetPacks.MODERN_CARDS_ID, _cards == "off")
+			_cards = AssetPacks.state(AssetPacks.MODERN_CARDS_ID)
+			Assets.reindex()
+		15:
 			pointer_mode = "hold" if pointer_mode == "menu" else "menu"
 			_save_pointer_mode()
 	LauncherSettings.save_preferences()
@@ -480,7 +486,9 @@ func _cycle_option(row: int, step: int) -> void:
 
 func _open_panel(open: bool) -> void:
 	panel_open = open
-	if open: _textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
+	if open:
+		_textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
+		_cards = AssetPacks.state(AssetPacks.MODERN_CARDS_ID)
 	_panel_title.visible = open
 	_keyboard_focus = false
 	_dragging = false
@@ -639,7 +647,7 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	var names := [Assets.port_label(2)]
-	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano", "Cámara", "Casillas", "Cartas por victoria", "Cartas por derrota", "Premios", "Texturas"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand", "Camera", "Card zones", "Cards per win", "Cards per loss", "Prizes", "Textures"])
+	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo", "Cementerio", "Mano", "Cámara", "Casillas", "Cartas por victoria", "Cartas por derrota", "Premios", "Texturas", "Cartas"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface", "Graveyard", "Hand", "Camera", "Card zones", "Cards per win", "Cards per loss", "Prizes", "Textures", "Cards"])
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
 			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
@@ -658,7 +666,9 @@ func _draw_panel() -> void:
 		("Ninguna" if spanish else "None") if LauncherSettings.loss_cards == 0 else str(LauncherSettings.loss_cards),
 		("Nuevas primero" if spanish else "New cards first") if LauncherSettings.prize_new_first else ("Al azar" if spanish else "Random"),
 		{"on": "Mejoradas" if spanish else "Enhanced", "off": "Originales" if spanish else "Original",
-			"missing": "No instaladas" if spanish else "Not installed"}[_textures]]
+			"missing": "No instaladas" if spanish else "Not installed"}[_textures],
+		{"on": "Modernas" if spanish else "Modern", "off": "Originales" if spanish else "Original",
+			"missing": "No instaladas" if spanish else "Not installed"}[_cards]]
 	var keys := ["slider"] + OPTION_KEYS
 	for row in OPTION_KEYS.size() + 1:
 		var line := _row_rect(row)

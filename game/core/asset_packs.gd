@@ -9,6 +9,8 @@ const MANIFEST_NAME := "packs.json"
 const PACK_META_NAME := "pack.json"
 ## Menus originales ampliados (tools/hd_textures.py); se activa en Configuracion > Texturas.
 const HD_MENUS_ID := "menus-hd"
+## Cartas con sus imagenes actuales (tools/modern_cards.py); se activa en Configuracion > Cartas.
+const MODERN_CARDS_ID := "cartas-modernas"
 
 
 static func packs_dir() -> String:
@@ -58,14 +60,17 @@ static func list_packs() -> Array[Dictionary]:
 			for id in subdirs:
 				var folder := root.path_join(id)
 				var meta := _read_pack_meta(folder, id)
-				saved.append({
+				var found: Dictionary = {
 					"id": id,
 					"name": str(meta.get("name", id)),
 					"author": str(meta.get("author", "")),
 					"version": str(meta.get("version", "")),
 					"enabled": true,
 					"files": _count_files(folder),
-				})
+				}
+				# Sus miniaturas mandan sobre las del pack de menus, hechas con las cartas originales.
+				if id == MODERN_CARDS_ID: saved.push_front(found)
+				else: saved.append(found)
 				discovered = true
 	if discovered:
 		save_manifest(saved)

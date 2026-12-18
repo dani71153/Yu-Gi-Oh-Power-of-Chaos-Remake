@@ -165,7 +165,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 			var image := texture.get_image().duplicate() as Image
 			var size := texture.get_size()
 			if hand:
-				image.resize(int(Geometry.HAND_SIZE.x * float(Geometry.hand_pose(d["center"])[0])), int(Geometry.HAND_SIZE.y * float(Geometry.hand_pose(d["center"])[0])), Image.INTERPOLATE_NEAREST)
+				image.resize(int(Geometry.HAND_SIZE.x * float(Geometry.hand_pose(d["center"])[0])), int(Geometry.HAND_SIZE.y * float(Geometry.hand_pose(d["center"])[0])), Image.INTERPOLATE_LANCZOS if texture.has_meta("enlarged") else Image.INTERPOLATE_NEAREST)
 				size = image.get_size()
 			d["break_texture"] = _turned(image, size, (flags & 1) + p * 2)
 		if _break_noise.is_empty():

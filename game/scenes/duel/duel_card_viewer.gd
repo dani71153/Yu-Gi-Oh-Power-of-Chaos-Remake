@@ -113,7 +113,7 @@ func setup(scene_node: Node, the_duel: Duel, decks: Array[Dictionary]) -> void:
 	_texts = TEXTS.get(Assets.lang, TEXTS["e"])
 	_bold.base_font = _font
 	_bold.variation_embolden = 0.7
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = 3000   # sobre la presentacion; el cursor va en 4000
 	modulate.a = 0.0
 	for i in duel.f4073e0():
