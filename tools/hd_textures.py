@@ -15,6 +15,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
+import hd_labels
+
 PACK_ID = "menus-hd"
 SCALE = 3
 PAD = 12
@@ -115,10 +117,13 @@ def build(resources, packs):
                 continue
             output = (target / source.relative_to(resources)).with_suffix(".webp")
             output.parent.mkdir(parents=True, exist_ok=True)
-            enlarge(Image.open(source), woven=source.stem in WOVEN).save(output, quality=93, method=4)
+            picture = Image.open(source)
+            name = source.relative_to(resources).with_suffix("").as_posix()
+            big = hd_labels.redraw(name, picture, SCALE, undither, enlarge) or enlarge(picture, woven=source.stem in WOVEN)
+            big.save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
-    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "3", "logical_size": "original"}
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "4", "logical_size": "original"}
     (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return count
 
