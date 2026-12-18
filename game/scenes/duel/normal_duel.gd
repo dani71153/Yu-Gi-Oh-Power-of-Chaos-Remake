@@ -34,6 +34,9 @@ const PhaseBar := preload("res://scenes/duel/duel_phase_bar.gd")
 ## Menu contextual de acciones (duel_card_menu.gd); null si esta desactivado.
 const CardMenu := preload("res://scenes/duel/duel_card_menu.gd")
 var _card_menu: Node2D = null
+## Casillas elegibles al jugar una carta de la mano (duel_zone_picker.gd); null = automatica.
+const ZonePicker := preload("res://scenes/duel/duel_zone_picker.gd")
+var _zone_picker: Node2D = null
 ## Vista de cementerio, excluidas y mazo de fusion (duel_card_viewer.gd).
 const CardViewer := preload("res://scenes/duel/duel_card_viewer.gd")
 ## Clic derecho pendiente de abrir el menu: {"card": carta, "seen": pasos del motor}.
@@ -67,6 +70,7 @@ func _init(game_id: String, start_options := -1) -> void:
 	super(game_id, "demo")
 	if game == "yugi" and not is_instance_valid(Game._mobile_pointer):
 		DuelGeometry.hand_style = DuelGeometry.HAND_STYLES.get(LauncherSettings.hand_style, [])
+		DuelCamera.style = DuelCamera.STYLES.get(LauncherSettings.camera, {})
 	_phase_layer = Node2D.new()
 	_start_options = start_options
 
@@ -99,6 +103,9 @@ func _ready() -> void:
 		add_child(_phase_bar)
 		if not is_instance_valid(Game._mobile_pointer):
 			_phase_bar.shortcuts = _phase_shortcuts()
+	if game == "yugi" and LauncherSettings.manual_zones and not is_instance_valid(Game._mobile_pointer):
+		_zone_picker = ZonePicker.new()
+		add_child(_zone_picker)
 	_setup_cursor()
 	# En movil el menu tactil (mobile_pointer.gd) ya simula estos clics: no se duplica.
 	if game == "yugi" and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
@@ -121,6 +128,7 @@ func _ready() -> void:
 		_log.text = "Faltan los datos del motor de duelo."
 		_log.visible = true
 		return
+	_duel.manual_zones = _zone_picker != null
 	if checkpoint_enabled:
 		_checkpoint_image = Checkpoint.image_id(_duel)
 	if checkpoint_to_resume.is_empty():
@@ -144,6 +152,12 @@ func _ready() -> void:
 	_phase_mask = mask_tex.get_image() if mask_tex != null else null
 	_duel.input_right_held_query = func() -> bool: return PlatformInput.mouse_pressed(MOUSE_BUTTON_RIGHT)
 	_setup_presentation(true)
+	if DuelCamera.enabled():
+		var camera := DuelCamera.new()
+		camera.board = _board
+		camera.visual = _visual
+		camera.phase_bar = _phase_bar
+		add_child(camera)
 	if not checkpoint_to_resume.is_empty():
 		if not checkpoint_to_resume.initial:
 			Checkpoint.restore_board(self, checkpoint_to_resume)
@@ -284,6 +298,9 @@ func _process(_delta: float) -> void:
 			_card_menu_release()
 		elif _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
 			_card_menu_release()
+	if _zone_picker != null:
+		_zone_picker.set_zones(_duel.zone_pick["zones"] if _zone_picking() else [])
+		_zone_picker.point(_pointer_pos)
 	# Ka437f80 / Jo44dd00: los objetos de mascara1 solo avanzan con
 	# sombreado apagado y contador0. El tick que crea op14 ya paso por aqui;
 	# el que termina de cerrarlo sigue congelado y se reanuda en el siguiente.
@@ -291,7 +308,7 @@ func _process(_delta: float) -> void:
 	if mask_one_active:
 		_tick_card_stats(_delta)
 	if _visual != null:
-		_visual.pointer = _pointer_pos
+		_visual.pointer = DuelCamera.unproject(_pointer_pos)
 	if mask_one_active:
 		_ph_clock += NativeClock.ticks(_delta)
 		while _ph_clock >= 1.0:
@@ -492,7 +509,7 @@ func _help_pos(h: Dictionary) -> Vector2:
 	if loc == 11:
 		var n := _duel.m.u8(DuelMem.pl(p) + 2)
 		return _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, n))
-	return DuelGeometry.location(p, loc, i)
+	return DuelCamera.project(DuelGeometry.location(p, loc, i))
 
 
 ## El turno del humano espera su entrada: fase principal o de batalla sin comandos en curso.
@@ -535,7 +552,7 @@ func _phase_hover() -> int:
 	if _phase_busy() or _card_menu_active():
 		return -1
 	if _phase_bar != null:
-		return PhaseBar.hit(_pointer_pos)
+		return PhaseBar.hit(DuelCamera.affine_at(PhaseBar.CENTER).affine_inverse() * _pointer_pos)
 	if _phase_mask == null:
 		return -1
 	var pos := Vector2i(_pointer_pos.floor())
@@ -623,6 +640,12 @@ func _input(event: InputEvent) -> void:
 	if _card_menu != null and (event is InputEventMouseButton or event is InputEventMouseMotion) and _card_menu_input(event):
 		return
 	super._input(event)
+	if _zone_picking() and event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_duel.answer_zone(_zone_picker.hit(event.position))
+		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			_duel.cancel_zone()
+		return
 	if event is InputEventMouseButton and event.pressed and _duel != null:
 		if not _duel.dialog_open.is_empty() and int(_duel.dialog_open.get("type", 0)) not in [8, 9]:
 			return  # la ventana del cuadro atiende sus propios clics
@@ -679,6 +702,7 @@ func _collect_events() -> void:
 			if game == "joey" and int(data["loc"]) == DuelMem.LOC_BANISH:
 				at = DuelGeometry.JOEY_EXCLUDED[int(data["p"]) & 1]
 			if int(data["loc"]) == 11: at += DuelGeometry.hand_cursor_offset(int(data["p"]) & 1)
+			else: at = DuelCamera.project(at)
 			PointerGlide.request(_pointer_pos, at, game)
 			_hover_card = _hit_card(PointerGlide.hover(_pointer_pos))
 			if not _hover_card.is_empty():
@@ -837,7 +861,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.open_title(game, "duel")
 	elif event is InputEventKey and event.pressed and not event.echo and _duel != null:
 		var bit: int = preload("res://core/duel_input.gd").bits(event, game)
-		if bit != 0:
+		if _zone_picking():
+			_zone_key(bit)
+		elif bit != 0:
 			_press_bits |= bit
 			if bit & 0xfff00f0:
 				_duel.ui_key_cursor = true
@@ -849,6 +875,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not PointerGlide.drove(event.position):
 			PointerGlide.cancel()
 			_duel.ui_key_cursor = false
+
+
+# --- Eleccion de casilla (solo Yugi en PC; no existe en el original) -------------------------
+
+## El motor espera que el jugador elija donde colocar la carta que esta jugando.
+func _zone_picking() -> bool:
+	return _zone_picker != null and _duel != null and not _finished and _duel.zone_pick_open()
+
+
+## Izquierda y derecha recorren las casillas, Intro elige y Esc anula.
+func _zone_key(bit: int) -> void:
+	if bit & 0x102:
+		_duel.cancel_zone()
+	elif bit & 1:
+		_duel.answer_zone(_zone_picker.selected)
+	elif bit & 0x30:
+		_zone_picker.move(1 if bit & 0x10 else -1)
 
 
 # --- Menu contextual de acciones (solo Yugi en PC; no existe en el original) -----------------
@@ -941,7 +984,9 @@ func _open_card_menu(mask: int) -> void:
 	if ordered.is_empty():
 		_card_menu_release()
 		return
-	_card_menu.open(card, ordered, card["rect"], game, _duel.cursor_action)
+	var shown: Rect2 = card["rect"]
+	if int(card["loc"]) != DuelMem.LOC_HAND: shown = DuelCamera.affine_at(shown.get_center()) * shown
+	_card_menu.open(card, ordered, shown, game, _duel.cursor_action)
 	_card_menu.hover(_pointer_pos)
 	_refresh_cursor(true)
 

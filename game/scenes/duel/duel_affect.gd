@@ -227,4 +227,5 @@ func _draw() -> void:
 			continue
 		var center := DuelGeometry.zone(mark[0], mark[1])
 		var size := tex.get_size()
+		draw_set_transform_matrix(DuelCamera.affine_at(center))
 		draw_texture(tex, Vector2(int(center.x) - int(size.x) / 2, int(center.y) - int(size.y) / 2), Color(1, 1, 1, alpha / 255.0))

@@ -2102,7 +2102,7 @@ func _snapshot_children(parent: Node, out: Array) -> void:
 					"centered": node.centered, "offset": node.offset, "flip_h": node.flip_h, "flip_v": node.flip_v,
 					"material": node.material, "modulate": node.modulate, "self_modulate": node.self_modulate,
 					"texture_filter": node.texture_filter, "z_index": node.z_index, "top": parent == self,
-					"crossfade": node.has_meta("crossfade"),
+					"crossfade": node.has_meta("crossfade"), "flat": node.has_meta("flat"),
 					"index": node.get_index()}])
 		elif node is Polygon2D:
 			out.append([node, ["polygon", node.texture, node.polygon.size()], node.position, node.polygon, node.color])
@@ -2173,11 +2173,12 @@ func _fade_out(entry: Array, weight: float, twin: Array = [], t := 0.0) -> void:
 	if not props["top"] or not props["crossfade"] or weight <= 0.0: return
 	var ghost := Sprite2D.new()
 	for key in props:
-		if key not in ["top", "index", "crossfade"]: ghost.set(key, props[key])
+		if key not in ["top", "index", "crossfade", "flat"]: ghost.set(key, props[key])
 	ghost.position = entry[2] if twin.is_empty() else (entry[2] as Vector2).lerp(twin[2], t)
 	ghost.scale = entry[3] if twin.is_empty() else (entry[3] as Vector2).lerp(twin[3], t)
 	ghost.rotation = entry[4] if twin.is_empty() else lerp_angle(entry[4], twin[4], t)
 	ghost.modulate.a = float(entry[5]) * weight
+	if props["flat"]: _keep_flat(ghost)
 	add_child(ghost)
 	_blend_ghosts.append(ghost)
 	move_child(ghost, mini(int(props["index"]), get_child_count() - 1))
@@ -2225,6 +2226,16 @@ func _effect_frame() -> int:
 	return frame
 
 
+## La camara inclinada (duel_camera.gd) deja como estan los efectos a pantalla completa.
+func _keep_flat_from(first: int) -> void:
+	if not DuelCamera.enabled(): return
+	for i in range(first, get_child_count()): _keep_flat(get_child(i))
+
+
+func _keep_flat(node: Node) -> void:
+	if node != null: node.set_meta("flat", true)
+
+
 func _render() -> void:
 	_clear()
 	# En la entrada se dibuja el mismo barrido central del rótulo. El primer
@@ -2263,7 +2274,7 @@ func _render() -> void:
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(shade)
 	if end_banner != "":
-		BasicEffects._asset(self, end_banner, Vector2(400, 300))
+		_keep_flat(BasicEffects._asset(self, end_banner, Vector2(400, 300)))
 	_render_chains()
 	for key in _sacrifice:
 		if _sacrifice[key].get("kind", "") == "fusion":
@@ -2272,7 +2283,9 @@ func _render() -> void:
 			_render_sacrifice(_sacrifice[key])
 	for overlay in overlays:
 		if overlay["event"].get("mode", "") in ["phase_native", "portrait_native"]:
+			var first := get_child_count()
 			PortraitEffects.render(self, overlay["event"], overlay["frame"])
+			_keep_flat_from(first)
 		else:
 			BasicEffects.render(self, overlay["event"], overlay["frame"])
 	for p in _lp_number:
@@ -2293,14 +2306,20 @@ func _render() -> void:
 	if active["mode"] == "exodia_hand":
 		_render_exodia_hand(frame)
 		return
-	if SpecialEffects.render(self, active, effect_frame): return
-	if BasicEffects.render(self, active, frame): return
+	var first_effect := get_child_count()
+	if SpecialEffects.render(self, active, effect_frame):
+		_keep_flat_from(first_effect)
+		return
+	if BasicEffects.render(self, active, frame):
+		if active["mode"] == "banner" or active.get("large_activation", false): _keep_flat_from(first_effect)
+		return
 	if FieldEffects.render(self, active, frame): return
 	if active["mode"] in ["portrait_native", "phase_native", "next_turn", "summon_portrait", "blueeyes_portrait", "gofu_portrait", "joey_summon", "joey_summon_exit"]:
 		var before := get_child_count()
 		# Y40f780/Ka40f3e0 (param_3=1): voz en T0, primer dibujo del grupo 2 en T0+1.
 		if active.get("skip_creation_draw", false): return
 		PortraitEffects.render(self, active, frame)
+		_keep_flat_from(before)
 		if active["mode"] == "portrait_native":
 			# Retrato de reaccion 0x40f780: prioridad 0xf01 (0x40f80d), por encima del indicador
 			# de LP (0x45dc60, 0x180) que dibuja las cifras de dano (capa 100 aqui).

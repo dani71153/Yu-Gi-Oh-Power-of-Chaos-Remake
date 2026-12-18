@@ -142,7 +142,13 @@ func f53a400() -> int:
 						if id != 0x47:
 							_f_card_action_finish()
 							return id
-						m.set_u8(DuelMem.pl(p) + 8, m.u8(DuelMem.pl(p) + 8) | 0x10)
+						var flags := m.u8(DuelMem.pl(p) + 8)
+						m.set_u8(DuelMem.pl(p) + 8, flags | 0x10)
+						var result := f570040(1, 0, 0)
+						# Eligiendo casilla o anulada: la carta aun no se ha jugado.
+						if m.u8(0xa1340d) == 0:
+							m.set_u8(DuelMem.pl(p) + 8, flags)
+						return result
 					return f570040(1, 0, 0)
 				_:
 					_f_card_action_finish()

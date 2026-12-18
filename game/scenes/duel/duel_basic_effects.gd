@@ -425,6 +425,7 @@ static func _break_card(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var spread := size.x + size.y - (((size.x + size.y) * progress) >> 8)
 	var batch := RegionBatch.new()
 	batch.texture = texture
+	batch.set_meta("center", center)   # para la camara inclinada
 	owner.add_child(batch)
 	for y in range(0, size.y, 2):
 		for x in range(0, size.x, 4):

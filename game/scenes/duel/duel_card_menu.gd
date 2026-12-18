@@ -87,7 +87,13 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 	_title.add_theme_color_override("font_color", _frame.ink())
 	var columns := mini(actions.size(), 2)
 	var rows := int(ceil(actions.size() / 2.0))
-	var width := PAD * 2 + BUTTON.x * columns + GAP * (columns - 1)
+	# Los textos largos ensanchan todos los botones; el marcado reserva el sitio de la estrella.
+	var cell := BUTTON.x
+	for action in actions:
+		if action >= labels.size(): continue
+		var text_size := _title.get_theme_font("font").get_string_size(labels[action], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		cell = clampf(text_size + 12.0 + (MARK.x + 4.0 if action == left_click else 0.0), cell, 150.0)
+	var width := PAD * 2 + cell * columns + GAP * (columns - 1)
 	_frame.size = Vector2(width, TOP + rows * (BUTTON.y + GAP) - GAP + BOTTOM)
 	var marked := actions.find(left_click)
 	_star.visible = marked >= 0
@@ -123,9 +129,13 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 		button.visible = i < actions.size()
 		if not button.visible: continue
 		var full_row := columns == 2 and actions.size() % 2 == 1 and i == actions.size() - 1
-		button.position = Vector2(PAD + (BUTTON.x + GAP) * (i % 2), TOP + (BUTTON.y + GAP) * (i / 2))
-		button.size = Vector2(width - PAD * 2 if full_row else BUTTON.x, BUTTON.y)
+		button.position = Vector2(PAD + (cell + GAP) * (i % 2), TOP + (BUTTON.y + GAP) * (i / 2))
+		button.size = Vector2(width - PAD * 2 if full_row else cell, BUTTON.y)
 		button.text = labels[actions[i]] if actions[i] < labels.size() else "?"
+		# El texto se centra a la derecha de la estrella.
+		var blank := StyleBoxEmpty.new()
+		if i == marked: blank.content_margin_left = MARK.x + 4.0
+		button.add_theme_stylebox_override("normal", blank)
 		if i == marked:
 			_star.position = button.position + Vector2(2, (BUTTON.y - MARK.y) / 2.0)
 	var x := clampf(card_rect.get_center().x - _frame.size.x / 2.0, 2.0, 798.0 - _frame.size.x)

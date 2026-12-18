@@ -338,7 +338,7 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
-	add_child(_field_visual)
+	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
@@ -631,18 +631,20 @@ static func _is_rival_hand_card(card: Dictionary) -> bool:
 	return card.get("p", -1) == 1 and card.get("loc", -1) == DuelMem.LOC_HAND
 
 func _hit_card(point: Vector2) -> Dictionary:
+	var on_table := DuelCamera.unproject(point)
 	for i in range(_hit_cards.size() - 1, -1, -1):
 		var card := _hit_cards[i]
 		var rect: Rect2 = card.get("hit", card["rect"])
-		var at := point
+		var at := point if int(card["loc"]) == DuelMem.LOC_HAND else on_table
 		if card.has("angle"): at = rect.get_center() + (point - rect.get_center()).rotated(-float(card["angle"]))
 		if not rect.has_point(at): continue
 		var mask: Image = card.get("mask")
-		if mask == null or mask.get_pixelv(Vector2i((point - rect.position).floor())).a > 0:
+		if mask == null or mask.get_pixelv(Vector2i((at - rect.position).floor())).a > 0:
 			return card
 	return {}
 
 func _hit_zone(point: Vector2) -> Dictionary:
+	point = DuelCamera.unproject(point)
 	# Selección sobre zonas vacías: mismos centros que el dibujo y el motor.
 	for p in 2:
 		for z in 11:
@@ -665,7 +667,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _init(game_id: String, what: String) -> void:
-	DuelGeometry.hand_style = []   # normal_duel.gd pone el suyo
+	DuelGeometry.hand_style = []   # normal_duel.gd pone los suyos
+	DuelCamera.style = {}
 	game = game_id
 	kind = what
 
@@ -1010,6 +1013,7 @@ func _redraw() -> void:
 			if sprite != null:
 				sprite.position = _hand_blend.at(p * 256 + i, pos)
 				if fan: _pose_hand_card(sprite)
+				sprite.set_meta("flat", true)   # la camara inclinada no toca la mano
 				_hand_sprites.append([p * 256 + i, sprite, pos])
 				# Joey rodea la carta levantada con card_waku#l (108x153, 4 px por lado): visible
 				# en todas las capturas del original con el puntero sobre la mano (25-10-2026).

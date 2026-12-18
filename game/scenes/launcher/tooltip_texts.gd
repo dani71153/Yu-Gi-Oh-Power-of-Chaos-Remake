@@ -138,6 +138,22 @@ const COPY := {
 		"Duelli di Yugi: disposizione della mano. Master Duel (piccole, quasi intere), Duel Links (ventaglio) o originale.",
 		"遊戯のデュエル：手札の並べ方。マスターデュエル風（小さめでほぼ全体表示）、デュエルリンクス風（扇形）、オリジナル。",
 	],
+	"camera": [
+		"Duelos de Yugi: inclinación de la mesa. Master Duel (suave), Duel Links (más profunda) u original (vista desde arriba).",
+		"Yugi duels: table tilt. Master Duel (gentle), Duel Links (deeper) or original (seen from above).",
+		"Yugi-Duelle: Neigung des Tisches. Master Duel (leicht), Duel Links (stärker) oder Original (von oben).",
+		"Duels de Yugi : inclinaison de la table. Master Duel (douce), Duel Links (plus marquée) ou originale (vue de dessus).",
+		"Duelli di Yugi: inclinazione del tavolo. Master Duel (lieve), Duel Links (più marcata) o originale (dall'alto).",
+		"遊戯のデュエル：テーブルの傾き。マスターデュエル風（緩やか）、デュエルリンクス風（深め）、オリジナル（真上から）。",
+	],
+	"zones": [
+		"Duelos de Yugi: elige en qué casilla colocas cada carta de la mano (clic derecho para cancelar) o usa la primera libre, como el original.",
+		"Yugi duels: choose the zone for each card you play from your hand (right-click to cancel) or use the first free one, as in the original.",
+		"Yugi-Duelle: Wähle die Zone für jede Karte aus deiner Hand (Rechtsklick bricht ab) oder nimm wie im Original die erste freie.",
+		"Duels de Yugi : choisissez la zone de chaque carte jouée depuis votre main (clic droit pour annuler) ou la première libre, comme l’original.",
+		"Duelli di Yugi: scegli la zona di ogni carta giocata dalla mano (clic destro per annullare) o usa la prima libera, come nell'originale.",
+		"遊戯のデュエル：手札から出すカードの置き場所を選択（右クリックで取消）。自動にするとオリジナル同様、最初の空きゾーンに置きます。",
+	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",
 		"Press and hold to right-click during a duel.",

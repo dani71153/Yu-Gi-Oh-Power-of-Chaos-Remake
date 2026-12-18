@@ -150,6 +150,7 @@ func _draw() -> void:
 		var center := DuelGeometry.zone(p, z)
 		if hides_at.is_valid() and hides_at.call(center):
 			continue
+		draw_set_transform_matrix(DuelCamera.affine_at(center + Vector2(0, -46 if p == 1 else 46)))
 		var cx := int(center.x)
 		var y := int(center.y) + (-0x5c if p == 1 else 0) + 0x2e - HEIGHT / 2
 		var ix: int = s[0]
@@ -163,6 +164,7 @@ func _draw() -> void:
 		_glyph(_fonts[0], 10, cx + GLYPH / 2 - GLYPH, y, 0xa0 / 255.0)
 		_number(_font_for(shown_atk, _duel.f445810(ix) & 0xffff), left_x, y, shown_atk, 0xa0 / 255.0 if defense else 1.0)
 		_arrow(atk_delta, left_x, y)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## FUN_004103e0 y FUN_00410640 para las cartas boca arriba del campo.
@@ -176,6 +178,7 @@ func _draw_counters() -> void:
 		var center := DuelGeometry.zone(p, z)
 		if hides_at.is_valid() and hides_at.call(center):
 			continue
+		draw_set_transform_matrix(DuelCamera.affine_at(center))
 		var cx := int(center.x)
 		var y := int(center.y) + (-1 if p == 1 else 1) * (72 / 2 - 5)
 		var c: int = st[3]

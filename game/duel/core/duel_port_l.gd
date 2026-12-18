@@ -515,15 +515,66 @@ func f568ac0(e: int) -> int:
 		return 1
 	return 0
 
+## Casilla elegida por el jugador (DuelBase.zone_pick), ZONE_WAIT o ZONE_CANCEL. Devuelve
+## `automatic`, la del original, si la eleccion esta desactivada o la accion es del rival.
+func _l_pick_zone(p: int, spell: bool, automatic: int, cancel := true, freed: Array[int] = []) -> int:
+	if not manual_zones or p != 0:
+		return automatic
+	if zone_pick.has("answer"):
+		var answer: int = zone_pick["answer"]
+		zone_pick = {}
+		return answer
+	if not zone_pick.is_empty():
+		return ZONE_WAIT
+	var zones: Array[int] = []
+	for z in (range(5, 10) if spell else range(5)):
+		if z in freed or (f543520(p, z) if spell else f543260(p, z)) != 0:
+			zones.append(z)
+	if zones.size() < 2:
+		return automatic if zones.is_empty() else zones[0]
+	zone_pick = {"zones": zones, "cancel": cancel}
+	return ZONE_WAIT
+
+
+## Casilla de la invocacion humana; ZONE_WAIT o ZONE_CANCEL (accion terminada) = no seguir.
+func _l_summon_zone(p: int) -> int:
+	var zone := _l_pick_zone(p, false, f543360(p))
+	if zone == ZONE_CANCEL:
+		_l_action_end()
+	return zone
+
+
+## Casilla de la invocacion con sacrificios (jugador << 4 | zona): tambien valen las que dejan
+## libres. Al anular se vuelve a la pregunta, como con el clic derecho en los pasos anteriores.
+func _l_tribute_zone(p: int, tributes: Array[int], msg_addr: int, state: int) -> int:
+	var freed: Array[int] = []
+	for tribute in tributes:
+		if tribute >> 4 == p: freed.append(tribute & 7)
+	var zone := _l_pick_zone(p, false, tributes[0] & 7, true, freed)
+	if zone == ZONE_CANCEL:
+		f464d20()
+		_l_tribute_question(msg_addr, state)
+	return zone
+
+
 ## FUN_00570040: colocacion o activacion de magia/trampa de la mano.
 func f570040(activate: int, chained: int, effect: int) -> int:
 	var p := m.u8(0xa1340f) & 1
 	var index := m.u32(0xa13404) & 0xffff
 	var step := m.u8(0xa1340d)
 	if step == 0:
-		m.set_u8(0xa13411, f543570(p))
 		var prop := f401a20(index)
-		if ((prop >> 20) & 0x1f) == 0x16 and ((prop >> 17) & 7) == 2:
+		var field_spell := ((prop >> 20) & 0x1f) == 0x16 and ((prop >> 17) & 7) == 2
+		var zone := f543570(p)
+		if not field_spell:
+			# Como respuesta en una cadena (`effect`) la activacion ya esta aceptada: no se anula.
+			zone = _l_pick_zone(p, true, zone, effect == 0)
+			if zone == ZONE_CANCEL:
+				_l_action_end()
+			if zone < -1:
+				return 0
+		m.set_u8(0xa13411, zone)
+		if field_spell:
 			var old := m.u16(DuelMem.zone(p, 10)) & 0xfff
 			if old != 0:
 				f54e250(p, 10, int(activate == 0))
@@ -1310,18 +1361,23 @@ func f56e6e0(mode: int, alternate: int) -> int:
 				var owner := (m.u16(0xa1340e) & 0x100) >> 8
 				if m.u8(0xa11946 + owner * PS) == 1:
 					# 0x56e808: f57c800(p, mano, f543360(dueno), 0, 1)
-					f57c800(p, hand, f543360(owner), 0, 1)
+					var zone := f543360(owner) if owner != p else _l_summon_zone(p)
+					if zone < -1: return 0
+					f57c800(p, hand, zone, 0, 1)
 					_l_action_end()
 					return 0
 				_l_tribute_question(0x5ad28c, 1)
 				return 0
 			if id == 0x546 and ((m.u32(0xa13408) >> 2) & 15) in [10, 11]:
-				_l_summon_done(mode, true, f543360(p), 0)
+				var zone := _l_summon_zone(p)
+				if zone >= -1: _l_summon_done(mode, true, zone, 0)
 				return 0
 			# 0x56e92f: el nivel se calcula con el u32 de 0xa13404 en ESI.
 			var level := f4457d0(m.u32(0xa13404))
 			if level <= 4:
-				_l_summon_done(mode, alternate != 0, f543360(p), 0)
+				var zone := _l_summon_zone(p)
+				if zone < -1: return 0
+				_l_summon_done(mode, alternate != 0, zone, 0)
 				if f401a70(index) == 0x5f0 and ((m.u32(0xa13408) >> 2) & 15) in [10, 11]:
 					var other := 1 - p
 					if f56ba50(other, 0x447, 0) != 0 and f543330(other) > 0 and f56e660(other) != 0:
@@ -1373,7 +1429,8 @@ func f56e6e0(mode: int, alternate: int) -> int:
 			return 0
 		6:
 			var tributes := m.u16(0xa13406)
-			_l_summon_done(mode, alternate != 0, tributes & 7, tributes | 0x8080)
+			var zone := _l_tribute_zone(p, [tributes & 0xff, tributes >> 8], 0x5ad28c, 1)
+			if zone >= -1: _l_summon_done(mode, alternate != 0, zone, tributes | 0x8080)
 			return 0
 		10, 11:
 			if state == 10:
@@ -1392,7 +1449,8 @@ func f56e6e0(mode: int, alternate: int) -> int:
 		12:
 			# Siempre FUN_0057c800, tambien desde la invocacion alternativa.
 			var tribute := m.u16(0xa13406)
-			_l_summon_done(mode, false, tribute & 7, tribute | 0x80)
+			var zone := _l_tribute_zone(p, [tribute & 0xff], 0x5ad288, 10)
+			if zone >= -1: _l_summon_done(mode, false, zone, tribute | 0x80)
 			return 0
 		0x14:
 			if cancel:
@@ -1475,7 +1533,8 @@ func f56e6e0(mode: int, alternate: int) -> int:
 			_l_summon_step(-1 if n < 3 else 1)
 			return 0
 		0x2a, 0x49:
-			_l_summon_done(mode, true, f543360(p), 0)
+			var zone := _l_summon_zone(p)
+			if zone >= -1: _l_summon_done(mode, true, zone, 0)
 			return 0
 		0x32:
 			dialog_format(0xd6 if _l_field_material() else 0xd7, [{"msg": 0x1f7}, {"d": 3}])

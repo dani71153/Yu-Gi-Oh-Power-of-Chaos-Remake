@@ -134,6 +134,32 @@ var list_open := {}
 ## Modo de cursor de teclado (DAT_005af868 + 0x40, FUN_005407a0): FUN_005798a0 parte entonces
 ## de la posicion guardada (0xa161b0/b4/b8) y no de la del objeto bajo el raton.
 var ui_key_cursor := false
+
+# --- Eleccion manual de casilla (no existe en el original) --------------------------------------
+# El original coloca lo que se juega desde la mano en la primera casilla libre. Con `manual_zones`
+# la accion del jugador humano espera en su paso a que la escena responda. La casilla ya forma
+# parte del comando grabado: repeticiones y duelos en red no cambian.
+
+const ZONE_WAIT := -2
+const ZONE_CANCEL := -3
+var manual_zones := false
+## Peticion abierta: {"zones": casillas 0-9 elegibles, "cancel": se puede anular} y, cuando la
+## escena responde, "answer".
+var zone_pick := {}
+
+
+func answer_zone(z: int) -> void:
+	if not zone_pick.is_empty() and z in zone_pick["zones"]:
+		zone_pick["answer"] = z
+
+
+func cancel_zone() -> void:
+	if not zone_pick.is_empty() and zone_pick["cancel"]:
+		zone_pick["answer"] = ZONE_CANCEL
+
+
+func zone_pick_open() -> bool:
+	return not zone_pick.is_empty() and not zone_pick.has("answer")
 ## Sustituciones del texto del cuadro, en el orden en que el original las aplica:
 ## {"card": indice} (FUN_0053fac0 con FUN_00401010: nombre de la carta en el primer "%s"),
 ## {"msg": id} (FUN_0053fac0 con un id pequeno: el texto del mensaje id en el primer "%s") y
