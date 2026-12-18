@@ -28,6 +28,12 @@ var shortcuts: Dictionary = {}:
 		queue_redraw()
 const SHORTCUT_SIZE := 9
 
+## Contador de turnos (de ambos jugadores) a la izquierda de DP; voltea con la primera ficha.
+const TURN_TEXT := {"s": "Turno", "e": "Turn", "g": "Zug", "f": "Tour", "i": "Turno", "j": "ターン"}
+const TURN_WIDTH := 52.0
+const TURN_GAP := 6.0
+const TURN_FONT_SIZE := 11
+
 var _state := []
 
 
@@ -35,6 +41,11 @@ static func tile_rect(k: int) -> Rect2:
 	var width := TILE.x * 6 + GAP * 5
 	var x := CENTER.x - width / 2.0 + k * (TILE.x + GAP)
 	return Rect2(Vector2(x, CENTER.y - TILE.y / 2.0), TILE)
+
+
+static func turn_rect() -> Rect2:
+	var first := tile_rect(0)
+	return Rect2(first.position - Vector2(TURN_GAP + TURN_WIDTH, 0), Vector2(TURN_WIDTH, TILE.y))
 
 
 ## Ficha bajo `point` (coordenadas del tablero 800x600) o -1.
@@ -46,8 +57,8 @@ static func hit(point: Vector2) -> int:
 
 
 ## `intro` y `fade` pueden llevar la fraccion del tick para un dibujo suave entre ticks.
-func set_state(player: int, phase: int, fade: float, intro: float, glow: int) -> void:
-	var state := [player, phase, fade, intro, glow]
+func set_state(player: int, phase: int, fade: float, intro: float, glow: int, turn: int) -> void:
+	var state := [player, phase, fade, intro, glow, turn]
 	if state == _state:
 		return
 	_state = state
@@ -64,18 +75,11 @@ func _draw() -> void:
 	var glow: int = _state[4]
 	var font := ThemeDB.fallback_font
 	var baseline := (font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) / 2.0
+	_draw_turn(font, player, intro, _state[5])
 	for k in 6:
-		var owner := player
-		var squash := 1.0
-		if intro < 0x200:
-			var t := intro - k * 24 - 0x40
-			if t < 0:
-				owner = 1 - player
-			else:
-				var f := minf(t, 64.0) / 64.0
-				squash = absf(cos(f * PI))
-				if f < 0.5:
-					owner = 1 - player
+		var flip := _flip(k, player, intro)
+		var owner: int = flip[0]
+		var squash: float = flip[1]
 		var base: Color = COLORS[owner]
 		var active := intro >= 0x200 and k == phase
 		var strength := 0.0
@@ -84,12 +88,7 @@ func _draw() -> void:
 		var fill := IDLE.lerp(base, strength * 0.85)
 		if k == glow and not active:
 			fill = fill.lerp(base.lightened(0.2), 0.45)
-		var box := StyleBoxFlat.new()
-		box.bg_color = fill
-		box.set_corner_radius_all(4)
-		box.set_border_width_all(1)
-		box.border_color = base.lightened(0.35 if active else 0.1)
-		box.anti_aliasing = true
+		var box := _box(fill, base.lightened(0.35 if active else 0.1))
 		var center := tile_rect(k).get_center()
 		draw_set_transform(center, 0.0, Vector2(1.0, maxf(squash, 0.04)))
 		draw_style_box(box, Rect2(-TILE / 2.0, TILE))
@@ -100,3 +99,49 @@ func _draw() -> void:
 				draw_string(font, Vector2(TILE.x / 2.0 - 11.0, -2.0), shortcuts[k],
 					HORIZONTAL_ALIGNMENT_CENTER, 9, SHORTCUT_SIZE, Color(ink, 0.75))
 	draw_set_transform(Vector2.ZERO)
+
+
+## Volteo de la ficha k: [jugador cuyo color muestra, altura relativa].
+func _flip(k: int, player: int, intro: float) -> Array:
+	if intro >= 0x200:
+		return [player, 1.0]
+	var t := intro - k * 24 - 0x40
+	if t < 0:
+		return [1 - player, 1.0]
+	var f := minf(t, 64.0) / 64.0
+	return [1 - player if f < 0.5 else player, absf(cos(f * PI))]
+
+
+func _box(fill: Color, border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.set_corner_radius_all(4)
+	box.set_border_width_all(1)
+	box.border_color = border
+	box.anti_aliasing = true
+	return box
+
+
+func _draw_turn(font: Font, player: int, intro: float, turn: int) -> void:
+	var flip := _flip(0, player, intro)
+	var owner: int = flip[0]
+	var squash: float = flip[1]
+	var base: Color = COLORS[owner]
+	var rect := turn_rect()
+	draw_set_transform(rect.get_center(), 0.0, Vector2(1.0, maxf(squash, 0.04)))
+	draw_style_box(_box(IDLE.lerp(base, 0.3), base.lightened(0.35)), Rect2(-rect.size / 2.0, rect.size))
+	if squash <= 0.3:
+		return
+	# Hasta media vuelta se ve todavia el turno anterior.
+	var number := str(turn if owner == player else maxi(turn - 1, 1))
+	var word: String = TURN_TEXT.get(Assets.lang, TURN_TEXT["e"])
+	var gap := 3.0
+	var word_size := TURN_FONT_SIZE
+	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	while word_size > 7 and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, word_size).x + gap + number_width > TURN_WIDTH - 6.0:
+		word_size -= 1
+	var word_width := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, word_size).x
+	var x := -(word_width + gap + number_width) / 2.0
+	var baseline := (font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) / 2.0
+	draw_string(font, Vector2(x, baseline), word, HORIZONTAL_ALIGNMENT_LEFT, -1, word_size, base.lightened(0.6))
+	draw_string(font, Vector2(x + word_width + gap, baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)

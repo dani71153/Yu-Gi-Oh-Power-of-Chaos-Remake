@@ -26,6 +26,8 @@ var _start_banner_ack := false
 var _phase_mask: Image
 ## Barra de fases horizontal dibujada por codigo (duel_phase_bar.gd); null = panel original.
 var _phase_bar: Node2D = null
+## Turno que muestra la barra; se fija al cambiar de fase para voltear a la vez. 0 = sin leer.
+var _turn_shown := 0
 ## Teclas de las fichas BP, M2 y EP (F1-F4 ya mueven el cursor de teclado del original).
 const PHASE_KEYS := {3: KEY_B, 4: KEY_2, 5: KEY_E}
 ## Ficha pedida por teclado, pendiente del siguiente paso del motor; -1 = ninguna.
@@ -600,6 +602,7 @@ func _collect_visual_events() -> bool:
 		var e: Dictionary = _duel.events[n]
 		if e.get("kind", "") == "phase":
 			_phase_panel_set(int(e.get("p", 0)) & 1, int(e.get("phase", 0)))
+			_turn_shown = _duel.m.u16(0xa133f0) + 1
 	return super._collect_visual_events()
 
 
@@ -792,7 +795,8 @@ func _draw_phase_panel() -> void:
 		# Mismo estado que el panel original; la fraccion del tick suaviza volteo y fundido.
 		var intro := float(_ph_intro) + (8.0 * _ph_clock if _ph_intro < 0x200 else 0.0)
 		var fade := float(_ph_fade) + (8.0 * _ph_clock if _ph_intro >= 0x200 and _ph_fade < 0x100 else 0.0)
-		_phase_bar.set_state(_ph_p, _ph_phase, fade, intro, _phase_glow())
+		if _turn_shown == 0 and _duel != null: _turn_shown = _duel.m.u16(0xa133f0) + 1
+		_phase_bar.set_state(_ph_p, _ph_phase, fade, intro, _phase_glow(), _turn_shown)
 		return
 	if game == "kaiba":
 		_draw_phase_panel_kaiba(_phase_glow())
