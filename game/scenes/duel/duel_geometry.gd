@@ -22,12 +22,50 @@ const HAND_STYLES := {
 		{"scale": 0.56, "y": 23.0, "step": 52.0, "span": 293.0, "tilt": 4.0, "raised_y": 33.0, "raised_scale": 0.56}],
 }
 const HAND_CENTER_X := 525.0
+## Estilo "custom": limites de tamaño (escala), inclinacion (grados) y altura (parte visible).
+const CUSTOM_SIZE := Vector2(0.5, 1.2)
+const CUSTOM_TILT := Vector2(0.0, 20.0)
+const CUSTOM_HEIGHT := Vector2(0.4, 1.0)
+const CUSTOM_PRESETS := {
+	"master": {"size": 0.73, "tilt": 4.0, "height": 0.96},
+	"links": {"size": 1.0, "tilt": 10.0, "height": 0.67},
+}
+## Lo mas que asoma la mano propia sin tapar la fila de magias y trampas.
+const CUSTOM_MAX_VISIBLE := 108.0
+const CUSTOM_SPANS := [400.0, 293.0]
 ## Estilo activo, [propio, rival], o vacio para la mano original. Lo fija cada pantalla de duelo.
 static var hand_style: Array = []
 
 ## Radio del arco sobre el que se abre la mano.
 static func _hand_radius(side: Dictionary) -> float:
 	return float(side["span"]) / 2.0 / sin(deg_to_rad(float(side["tilt"]))) if float(side["tilt"]) > 0.0 else 1e7
+
+## Lo que bajan las cartas de los extremos respecto al centro.
+static func _custom_drop(p: int, tilt: float) -> float:
+	return CUSTOM_SPANS[p] / 2.0 * tan(deg_to_rad(tilt) / 2.0)
+
+## Alturas utiles: las cartas de los extremos siempre asoman y la mano no invade el campo.
+static func custom_height_range(size: float, tilt: float) -> Vector2:
+	var full := HAND_SIZE.y * size
+	var top := minf(CUSTOM_HEIGHT.y, CUSTOM_MAX_VISIBLE / full)
+	return Vector2(clampf((_custom_drop(0, tilt) + 24.0) / full, CUSTOM_HEIGHT.x, top), top)
+
+## Mano personalizada [propia, rival] con el formato de HAND_STYLES.
+static func custom_hand(size: float, tilt: float, height: float) -> Array:
+	size = clampf(size, CUSTOM_SIZE.x, CUSTOM_SIZE.y)
+	tilt = clampf(tilt, CUSTOM_TILT.x, CUSTOM_TILT.y)
+	var limits := custom_height_range(size, tilt)
+	var shown := clampf(height, limits.x, limits.y) * HAND_SIZE.y * size
+	# La levantada queda entera en pantalla; mismas proporciones que los estilos fijos.
+	var raised := clampf(size * 0.667 + 0.433, size, 1.2)
+	var rival := size * 0.76
+	var rival_shown := minf(clampf(shown * 0.62, _custom_drop(1, tilt) + 18.0, 70.0), HAND_SIZE.y * rival)
+	var rival_y := rival_shown - HAND_SIZE.y * rival / 2.0
+	return [
+		{"scale": size, "y": 600.0 - shown + HAND_SIZE.y * size / 2.0, "step": minf(HAND_SIZE.x * size * 0.95, 69.0),
+			"span": CUSTOM_SPANS[0], "tilt": tilt, "raised_y": 600.0 - HAND_SIZE.y * raised / 2.0, "raised_scale": raised},
+		{"scale": rival, "y": rival_y, "step": minf(HAND_SIZE.x * rival * 0.95, 52.0),
+			"span": CUSTOM_SPANS[1], "tilt": tilt, "raised_y": rival_y + 10.0, "raised_scale": rival}]
 
 static func _fan_y(p: int, offset: float) -> float:
 	var side: Dictionary = hand_style[p]

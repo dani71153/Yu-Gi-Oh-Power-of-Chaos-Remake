@@ -22,6 +22,7 @@ const PANEL_SIZE := Vector2(540, 566)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
 const ROW_PITCH := 38.0
 const MOBILE_ROW_PITCH := 36.0      # una fila mas: control tactil
+const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano personalizada
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
 const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui", "card_viewer", "hand_style", "camera", "zones"]
@@ -66,6 +67,8 @@ var _reset_result := AcceptDialog.new()
 var _cloud_dialog: AcceptDialog = preload("res://scenes/launcher/cloud_dialog.gd").new()
 const DialogTheme = preload("res://scenes/launcher/dialog_theme.gd")
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
+const HandEditor = preload("res://scenes/launcher/hand_editor.gd")
+var _hand_editor: Node2D = null   # editor de la mano personalizada mientras esta abierto
 var _save_choice := "reset"  # fila Partida: "reset" o "pack" (Importar .pck, solo Android)
 
 
@@ -207,7 +210,26 @@ func _slider_rect() -> Rect2:
 
 
 func _option_rect(row: int) -> Rect2:
-	return _control_rect(row + 1)
+	var box := _control_rect(row + 1)
+	if OPTION_KEYS[row] == "hand_style" and _hand_adjustable(): box.size.x -= ADJUST_WIDTH + 8.0
+	return box
+
+
+## Boton "Ajustar" de la fila Mano: solo con la mano personalizada y los datos de Yugi.
+func _hand_adjustable() -> bool:
+	return LauncherSettings.hand_style == "custom" and Paths.has_game("yugi")
+
+
+func _adjust_rect() -> Rect2:
+	var box := _control_rect(OPTION_KEYS.find("hand_style") + 1)
+	return Rect2(box.end.x - ADJUST_WIDTH, box.position.y, ADJUST_WIDTH, box.size.y)
+
+
+func _open_hand_editor() -> void:
+	if is_instance_valid(_hand_editor): return
+	_hover = ""
+	_hand_editor = HandEditor.new()
+	add_child(_hand_editor)
 
 
 func _hit(pos: Vector2) -> String:
@@ -223,6 +245,8 @@ func _hit(pos: Vector2) -> String:
 			return "close"
 		if _slider_rect().grow_individual(8, 12, 8, 12).has_point(pos):
 			return "slider"
+		if _hand_adjustable() and _adjust_rect().has_point(pos):
+			return "hand_adjust"
 		for row in OPTION_KEYS.size():
 			if _option_rect(row).has_point(pos):
 				return OPTION_KEYS[row]
@@ -245,7 +269,7 @@ func _hit(pos: Vector2) -> String:
 ## _input: va antes que el _unhandled_input del selector, que asi no mueve la seleccion
 ## ni abre un juego mientras se usan estos botones o el panel.
 func _input(event: InputEvent) -> void:
-	if _dialog_visible():
+	if _dialog_visible() or is_instance_valid(_hand_editor):
 		_clear_tooltip()
 		return
 	if event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch:
@@ -296,6 +320,9 @@ func _input(event: InputEvent) -> void:
 				pointer_mode = _hit(local_pos)
 				_focused_row = OPTION_KEYS.size() + 1
 				_save_pointer_mode()
+			"hand_adjust":
+				_focused_row = OPTION_KEYS.find("hand_style") + 1
+				_open_hand_editor()
 			"close", "outside":
 				_open_panel(false)
 			"slider":
@@ -337,6 +364,8 @@ func _input(event: InputEvent) -> void:
 				_import_pack()
 			else:
 				_request_reset()
+		elif _focused_row == OPTION_KEYS.find("hand_style") + 1 and _hand_adjustable():
+			_open_hand_editor()
 		elif _focused_row >= 1:
 			_cycle_option(_focused_row - 1, 1)
 	get_viewport().set_input_as_handled()
@@ -600,7 +629,7 @@ func _draw_panel() -> void:
 		("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original"),
 		duel_ui_names[maxi(duel_ui, 0)],
 		("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
-		{"master": "Master Duel", "links": "Duel Links", "original": "Original"}[LauncherSettings.hand_style],
+		{"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
 		{"master": "Master Duel", "links": "Duel Links", "original": "Original"}[LauncherSettings.camera],
 		("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic")]
 	var keys := ["slider"] + OPTION_KEYS
@@ -610,12 +639,20 @@ func _draw_panel() -> void:
 		if _keyboard_focus and _focused_row == row:
 			_round_rect(line, Color(GOLD, 0.07), 8)
 		_label_mid(names[row], Vector2(r.position.x + 36, line.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
-		var box := _control_rect(row)
+		var box := _control_rect(0) if row == 0 else _option_rect(row - 1)
 		draw_style_box(LauncherStyle.forged_style("control_hot" if hot else "control"), box)
 		if row == 0:
 			_draw_slider()
 		else:
 			_draw_selector(box, values[row - 1], hot)
+	if _hand_adjustable():
+		var adjust := _adjust_rect()
+		_round_rect(adjust, GOLD.lightened(0.25) if _hover == "hand_adjust" else GOLD, 9, GOLD_LIGHT)
+		var adjust_text := "Ajustar" if spanish else "Adjust"
+		var adjust_font := _bold_font if _bold_font != null else _font
+		var adjust_width := adjust_font.get_string_size(adjust_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		draw_string(adjust_font, adjust.get_center() + Vector2(-adjust_width / 2.0, _baseline(15)), adjust_text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.14, 0.086, 0.04))
 	if _mobile_controls():
 		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(OPTION_KEYS.size() + 1).get_center().y), 16, Color(0.96, 0.93, 0.85), true)
 		for mode in ["hold", "menu"]:

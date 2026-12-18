@@ -14,8 +14,12 @@ var card_context_menu := true
 ## Duelo de Yugi en PC: vista con filtros y contadores para mirar el cementerio y el mazo de fusion.
 var modern_card_viewer := true
 ## Duelo de Yugi en PC: colocacion de la mano (DuelGeometry.HAND_STYLES).
-const HAND_STYLES := ["master", "links", "original"]
+const HAND_STYLES := ["master", "links", "custom", "original"]
 var hand_style := "master"
+## Mano "custom", ajustada en hand_editor.gd (DuelGeometry.custom_hand).
+var hand_size: float = DuelGeometry.CUSTOM_PRESETS["master"]["size"]
+var hand_tilt: float = DuelGeometry.CUSTOM_PRESETS["master"]["tilt"]
+var hand_height: float = DuelGeometry.CUSTOM_PRESETS["master"]["height"]
 ## Duelo de Yugi en PC: inclinacion de la mesa (DuelCamera.STYLES).
 const CAMERAS := ["master", "links", "original"]
 var camera := "master"
@@ -45,6 +49,10 @@ func reload_preferences() -> void:
 	modern_card_viewer = bool(config.get_value("launcher", "modern_card_viewer", true))
 	hand_style = str(config.get_value("launcher", "hand_style", "master"))
 	if hand_style not in HAND_STYLES: hand_style = "master"
+	var preset: Dictionary = DuelGeometry.CUSTOM_PRESETS["master"]
+	hand_size = float(config.get_value("launcher", "hand_size", preset["size"]))
+	hand_tilt = float(config.get_value("launcher", "hand_tilt", preset["tilt"]))
+	hand_height = float(config.get_value("launcher", "hand_height", preset["height"]))
 	camera = str(config.get_value("launcher", "camera", "master"))
 	if camera not in CAMERAS: camera = "master"
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
@@ -52,6 +60,11 @@ func reload_preferences() -> void:
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
 	windowed_mode = Window.MODE_WINDOWED if config.get_value("launcher", "windowed_mode", Window.MODE_MAXIMIZED) == Window.MODE_WINDOWED else Window.MODE_MAXIMIZED
+
+## Colocacion de la mano del estilo elegido; vacia = original.
+func hand_layout() -> Array:
+	if hand_style == "custom": return DuelGeometry.custom_hand(hand_size, hand_tilt, hand_height)
+	return DuelGeometry.HAND_STYLES.get(hand_style, [])
 
 func save_preferences() -> void:
 	var config := ConfigFile.new()
@@ -65,6 +78,9 @@ func save_preferences() -> void:
 	config.set_value("launcher", "card_context_menu", card_context_menu)
 	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
 	config.set_value("launcher", "hand_style", hand_style)
+	config.set_value("launcher", "hand_size", hand_size)
+	config.set_value("launcher", "hand_tilt", hand_tilt)
+	config.set_value("launcher", "hand_height", hand_height)
 	config.set_value("launcher", "camera", camera)
 	config.set_value("launcher", "manual_zones", manual_zones)
 	var error := config.save(Paths.settings_path())
