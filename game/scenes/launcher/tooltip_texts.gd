@@ -138,7 +138,7 @@ const COPY := {
 		"Duelli di Yugi: disposizione della mano. Master Duel (piccole, quasi intere), Duel Links (ventaglio), personalizzata o originale.",
 		"遊戯のデュエル：手札の並べ方。マスターデュエル風（小さめでほぼ全体表示）、デュエルリンクス風（扇形）、カスタム、オリジナル。",
 	],
-	"hand_adjust": [
+	"hand_style_adjust": [
 		"Ajustar el tamaño, la inclinación y la altura de las cartas de la mano.",
 		"Adjust the size, tilt and height of the cards in your hand.",
 		"Größe, Neigung und Höhe deiner Handkarten anpassen.",
@@ -146,13 +146,21 @@ const COPY := {
 		"Regola dimensione, inclinazione e altezza delle carte in mano.",
 		"手札の大きさ・傾き・高さを調整します。",
 	],
+	"camera_adjust": [
+		"Elegir el ángulo de la cámara: inclinación y giro de la mesa.",
+		"Choose the camera angle: tilt and turn of the table.",
+		"Kamerawinkel wählen: Neigung und Drehung des Tisches.",
+		"Choisir l’angle de la caméra : inclinaison et rotation de la table.",
+		"Scegli l’angolo della camera: inclinazione e rotazione del tavolo.",
+		"カメラの角度（テーブルの傾きと回転）を選びます。",
+	],
 	"camera": [
-		"Duelos de Yugi: inclinación de la mesa. Master Duel (suave), Duel Links (más profunda) u original (vista desde arriba).",
-		"Yugi duels: table tilt. Master Duel (gentle), Duel Links (deeper) or original (seen from above).",
-		"Yugi-Duelle: Neigung des Tisches. Master Duel (leicht), Duel Links (stärker) oder Original (von oben).",
-		"Duels de Yugi : inclinaison de la table. Master Duel (douce), Duel Links (plus marquée) ou originale (vue de dessus).",
-		"Duelli di Yugi: inclinazione del tavolo. Master Duel (lieve), Duel Links (più marcata) o originale (dall'alto).",
-		"遊戯のデュエル：テーブルの傾き。マスターデュエル風（緩やか）、デュエルリンクス風（深め）、オリジナル（真上から）。",
+		"Duelos de Yugi: inclinación de la mesa. Master Duel (suave), Duel Links (más profunda), personalizada u original (vista desde arriba).",
+		"Yugi duels: table tilt. Master Duel (gentle), Duel Links (deeper), custom or original (seen from above).",
+		"Yugi-Duelle: Neigung des Tisches. Master Duel (leicht), Duel Links (stärker), eigener Winkel oder Original (von oben).",
+		"Duels de Yugi : inclinaison de la table. Master Duel (douce), Duel Links (plus marquée), personnalisée ou originale (vue de dessus).",
+		"Duelli di Yugi: inclinazione del tavolo. Master Duel (lieve), Duel Links (più marcata), personalizzata o originale (dall'alto).",
+		"遊戯のデュエル：テーブルの傾き。マスターデュエル風（緩やか）、デュエルリンクス風（深め）、カスタム、オリジナル（真上から）。",
 	],
 	"zones": [
 		"Duelos de Yugi: elige en qué casilla colocas cada carta de la mano (clic derecho para cancelar) o usa la primera libre, como el original.",

@@ -632,11 +632,13 @@ static func _is_rival_hand_card(card: Dictionary) -> bool:
 
 func _hit_card(point: Vector2) -> Dictionary:
 	var on_table := DuelCamera.unproject(point)
+	var on_rival_hand := DuelCamera.unproject_rival_hand(point)
 	for i in range(_hit_cards.size() - 1, -1, -1):
 		var card := _hit_cards[i]
 		var rect: Rect2 = card.get("hit", card["rect"])
-		var at := point if int(card["loc"]) == DuelMem.LOC_HAND else on_table
-		if card.has("angle"): at = rect.get_center() + (point - rect.get_center()).rotated(-float(card["angle"]))
+		var at := on_table
+		if int(card["loc"]) == DuelMem.LOC_HAND: at = on_rival_hand if int(card["p"]) == 1 else point
+		if card.has("angle"): at = rect.get_center() + (at - rect.get_center()).rotated(-float(card["angle"]))
 		if not rect.has_point(at): continue
 		var mask: Image = card.get("mask")
 		if mask == null or mask.get_pixelv(Vector2i((at - rect.position).floor())).a > 0:
@@ -1013,7 +1015,8 @@ func _redraw() -> void:
 			if sprite != null:
 				sprite.position = _hand_blend.at(p * 256 + i, pos)
 				if fan: _pose_hand_card(sprite)
-				sprite.set_meta("flat", true)   # la camara inclinada no toca la mano
+				# La camara inclinada no toca la mano propia; la del rival puede ponerla de pie.
+				sprite.set_meta("rival_hand" if p == 1 else "flat", true)
 				_hand_sprites.append([p * 256 + i, sprite, pos])
 				# Joey rodea la carta levantada con card_waku#l (108x153, 4 px por lado): visible
 				# en todas las capturas del original con el puntero sobre la mano (25-10-2026).

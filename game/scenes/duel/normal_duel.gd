@@ -72,7 +72,7 @@ func _init(game_id: String, start_options := -1) -> void:
 	super(game_id, "demo")
 	if game == "yugi" and not is_instance_valid(Game._mobile_pointer):
 		DuelGeometry.hand_style = LauncherSettings.hand_layout()
-		DuelCamera.style = DuelCamera.STYLES.get(LauncherSettings.camera, {})
+		DuelCamera.style = LauncherSettings.camera_layout()
 	_phase_layer = Node2D.new()
 	_start_options = start_options
 
@@ -510,7 +510,8 @@ func _help_pos(h: Dictionary) -> Vector2:
 	var i: int = h["i"]
 	if loc == 11:
 		var n := _duel.m.u8(DuelMem.pl(p) + 2)
-		return _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, n))
+		var at: Vector2 = _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, n))
+		return DuelCamera.project_rival_hand(at) if p == 1 else at
 	return DuelCamera.project(DuelGeometry.location(p, loc, i))
 
 
@@ -704,7 +705,9 @@ func _collect_events() -> void:
 			var at := DuelGeometry.location(int(data["p"]) & 1, int(data["loc"]), int(data["i"]), _duel.m.u8(DuelMem.pl(int(data["p"]) & 1) + 2))
 			if game == "joey" and int(data["loc"]) == DuelMem.LOC_BANISH:
 				at = DuelGeometry.JOEY_EXCLUDED[int(data["p"]) & 1]
-			if int(data["loc"]) == 11: at += DuelGeometry.hand_cursor_offset(int(data["p"]) & 1)
+			if int(data["loc"]) == 11:
+				at += DuelGeometry.hand_cursor_offset(int(data["p"]) & 1)
+				if int(data["p"]) & 1 == 1: at = DuelCamera.project_rival_hand(at)
 			else: at = DuelCamera.project(at)
 			PointerGlide.request(_pointer_pos, at, game)
 			_hover_card = _hit_card(PointerGlide.hover(_pointer_pos))

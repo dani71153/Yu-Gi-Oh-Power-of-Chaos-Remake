@@ -21,8 +21,12 @@ var hand_size: float = DuelGeometry.CUSTOM_PRESETS["master"]["size"]
 var hand_tilt: float = DuelGeometry.CUSTOM_PRESETS["master"]["tilt"]
 var hand_height: float = DuelGeometry.CUSTOM_PRESETS["master"]["height"]
 ## Duelo de Yugi en PC: inclinacion de la mesa (DuelCamera.STYLES).
-const CAMERAS := ["master", "links", "original"]
+const CAMERAS := ["master", "links", "custom", "original"]
 var camera := "master"
+## Camara "custom", ajustada en camera_editor.gd (DuelCamera.custom).
+var camera_tilt: float = DuelCamera.CUSTOM_PRESETS["deep"]["tilt"]
+var camera_turn: float = DuelCamera.CUSTOM_PRESETS["deep"]["turn"]
+var camera_shadow := true   # sombra de la mano del rival de pie
 ## Duelo de Yugi en PC: el jugador elige la casilla de las cartas que juega desde la mano.
 var manual_zones := true
 var fullscreen_mode := Window.MODE_WINDOWED
@@ -55,6 +59,9 @@ func reload_preferences() -> void:
 	hand_height = float(config.get_value("launcher", "hand_height", preset["height"]))
 	camera = str(config.get_value("launcher", "camera", "master"))
 	if camera not in CAMERAS: camera = "master"
+	camera_tilt = float(config.get_value("launcher", "camera_tilt", DuelCamera.CUSTOM_PRESETS["deep"]["tilt"]))
+	camera_turn = float(config.get_value("launcher", "camera_turn", DuelCamera.CUSTOM_PRESETS["deep"]["turn"]))
+	camera_shadow = bool(config.get_value("launcher", "camera_shadow", true))
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
@@ -65,6 +72,12 @@ func reload_preferences() -> void:
 func hand_layout() -> Array:
 	if hand_style == "custom": return DuelGeometry.custom_hand(hand_size, hand_tilt, hand_height)
 	return DuelGeometry.HAND_STYLES.get(hand_style, [])
+
+## Camara elegida para el duelo; vacia = mesa plana.
+func camera_layout() -> Dictionary:
+	if camera != "custom": return DuelCamera.fixed(camera)
+	if camera_tilt == 0.0 and camera_turn == 0.0: return {}
+	return DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
 
 func save_preferences() -> void:
 	var config := ConfigFile.new()
@@ -82,6 +95,9 @@ func save_preferences() -> void:
 	config.set_value("launcher", "hand_tilt", hand_tilt)
 	config.set_value("launcher", "hand_height", hand_height)
 	config.set_value("launcher", "camera", camera)
+	config.set_value("launcher", "camera_tilt", camera_tilt)
+	config.set_value("launcher", "camera_turn", camera_turn)
+	config.set_value("launcher", "camera_shadow", camera_shadow)
 	config.set_value("launcher", "manual_zones", manual_zones)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
