@@ -577,10 +577,10 @@ func _smooth_hands() -> bool:
 	var changed := false
 	for p in 2:
 		var count: int = _hand_cards[p].size()
+		var up: int = _hover_card.get("i", -1) if _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 else -1
 		for i in count:
 			var key := p * 256 + i
-			var raised: bool = _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 and _hover_card.get("i", -1) == i
-			var target := DuelGeometry.hand(p, i, count, raised)
+			var target := DuelGeometry.hand_target(p, i, count, up)
 			var previous: Vector2 = _hand_positions.get(key, target)
 			var next := target + Vector2(int((previous.x - target.x) * 3) / 4, int((previous.y - target.y) * 3) / 4)
 			changed = changed or previous != next

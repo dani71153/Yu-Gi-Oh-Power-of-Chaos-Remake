@@ -18,16 +18,18 @@ const HAND_STYLES := {
 		{"scale": 1.0, "y": 575.0, "step": 69.0, "span": 380.0, "tilt": 10.0, "raised_y": 521.0, "raised_scale": 1.1},
 		{"scale": 0.75, "y": 7.0, "step": 52.0, "span": 267.0, "tilt": 10.0, "raised_y": 17.0, "raised_scale": 0.75}],
 	"master": [
-		{"scale": 0.73, "y": 551.0, "step": 69.0, "span": 400.0, "tilt": 4.0, "raised_y": 534.0, "raised_scale": 0.92},
+		{"scale": 0.73, "y": 547.0, "step": 69.0, "span": 400.0, "tilt": 4.0, "raised_y": 530.0, "raised_scale": 0.92},
 		{"scale": 0.56, "y": 23.0, "step": 52.0, "span": 293.0, "tilt": 4.0, "raised_y": 33.0, "raised_scale": 0.56}],
 }
 const HAND_CENTER_X := 525.0
+## Lo mas que se apartan las vecinas de la carta levantada, sin salirse del tablero.
+const HAND_MAX_SPREAD := 30.0
 ## Estilo "custom": limites de tamaño (escala), inclinacion (grados) y altura (parte visible).
 const CUSTOM_SIZE := Vector2(0.5, 1.2)
 const CUSTOM_TILT := Vector2(0.0, 20.0)
 const CUSTOM_HEIGHT := Vector2(0.4, 1.0)
 const CUSTOM_PRESETS := {
-	"master": {"size": 0.73, "tilt": 4.0, "height": 0.96},
+	"master": {"size": 0.73, "tilt": 4.0, "height": 1.0},
 	"links": {"size": 1.0, "tilt": 10.0, "height": 0.67},
 }
 ## Lo mas que asoma la mano propia sin tapar la fila de magias y trampas.
@@ -79,6 +81,17 @@ static func _fan_hand(p: int, i: int, count: int, raised: bool) -> Vector2:
 	var offset := (-span / 2.0 + span * i / (count - 1)) if count > 1 else 0.0
 	if p == 1: offset = -offset
 	return Vector2(HAND_CENTER_X + offset, float(side["raised_y"]) if raised else _fan_y(p, offset))
+
+## Sitio de la carta `i` de la mano con la carta `up` levantada (-1 = ninguna): en la mano propia
+## en abanico las vecinas se apartan a los lados para que la ampliada no tape sus nombres.
+static func hand_target(p: int, i: int, count: int, up: int) -> Vector2:
+	var at := hand(p, i, count, i == up)
+	if hand_style.is_empty() or p != 0 or up < 0 or i == up or count < 2: return at
+	var side: Dictionary = hand_style[0]
+	var step := minf(float(side["step"]), float(side["span"]) / (count - 1))
+	var room := HAND_SIZE.x * (float(side["scale"]) + float(side["raised_scale"])) / 2.0
+	at.x += signf(i - up) * clampf(room - step, 0.0, HAND_MAX_SPREAD)
+	return Vector2(at.x, _fan_y(0, at.x - HAND_CENTER_X))
 
 ## Si `pos` es el centro de una carta de la mano (el original usa los bordes de la pantalla).
 static func in_hand_area(pos: Vector2) -> bool:

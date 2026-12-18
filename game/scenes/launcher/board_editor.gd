@@ -190,7 +190,7 @@ func _pose(weight: float) -> void:
 			var sprite: Sprite2D = _cards[p][i]
 			var up: bool = p == 0 and i == raised
 			sprite.z_index = int(up)
-			sprite.position = sprite.position.lerp(DuelGeometry.hand(p, i, count, up), weight)
+			sprite.position = sprite.position.lerp(DuelGeometry.hand_target(p, i, count, raised if p == 0 else -1), weight)
 			var pose := DuelGeometry.hand_pose(sprite.position)
 			sprite.scale = DuelGeometry.HAND_SIZE * float(pose[0]) / sprite.texture.get_size()
 			sprite.rotation = float(pose[1]) + (PI if p == 1 else 0.0)
