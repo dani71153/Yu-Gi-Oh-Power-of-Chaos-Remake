@@ -114,6 +114,14 @@ const COPY := {
 		"Usa i nomi e le descrizioni migliorati in spagnolo, se disponibili.",
 		"利用できる場合に、改良されたスペイン語のカード名と説明を使用します。",
 	],
+	"duel_ui": [
+		"Duelos de Yugi: barra de fases en el centro del tablero y menú de acciones con clic derecho sobre tus cartas.",
+		"Yugi duels: phase bar in the middle of the field and an action menu when right-clicking your cards.",
+		"Yugi-Duelle: Phasenleiste in der Feldmitte und Aktionsmenü per Rechtsklick auf deine Karten.",
+		"Duels de Yugi : barre des phases au centre du terrain et menu d’actions par clic droit sur vos cartes.",
+		"Duelli di Yugi: barra delle fasi al centro del campo e menu delle azioni con clic destro sulle tue carte.",
+		"遊戯のデュエル：フィールド中央のフェイズバーと、自分のカードを右クリックで開くアクションメニュー。",
+	],
 	"hold": [
 		"Mantener pulsado para hacer clic derecho durante el duelo.",
 		"Press and hold to right-click during a duel.",

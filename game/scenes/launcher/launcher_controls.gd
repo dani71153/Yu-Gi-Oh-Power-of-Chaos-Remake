@@ -18,12 +18,14 @@ const GOLD_DARK := Color(0.42, 0.27, 0.06)
 const BRONZE := Color(0.62, 0.43, 0.12)
 const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const PANEL_SIZE := Vector2(540, 458)
+const PANEL_SIZE := Vector2(540, 508)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
 const ROW_PITCH := 50.0
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations"]
+const OPTION_KEYS := ["aspect", "fps", "speed", "fast_play", "translations", "duel_ui"]
+## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
+const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
 const TOOLTIP_DELAY := 0.45
 
@@ -147,7 +149,7 @@ func _settings_center() -> Vector2:
 
 
 func _panel_rect() -> Rect2:
-	var panel_size := Vector2(540, 516) if _mobile_controls() else PANEL_SIZE
+	var panel_size := Vector2(540, 566) if _mobile_controls() else PANEL_SIZE
 	return Rect2((_screen() - panel_size) / 2.0, panel_size)
 
 
@@ -156,13 +158,13 @@ func _mobile_controls() -> bool:
 
 
 func _mode_rect(mode: String) -> Rect2:
-	var box := _control_rect(6)
+	var box := _control_rect(OPTION_KEYS.size() + 1)
 	var width := (box.size.x - 8.0) / 2.0
 	return Rect2(box.position + Vector2(width + 8.0 if mode == "menu" else 0.0, 0), Vector2(width, box.size.y))
 
 
 func _reset_row() -> int:
-	return 7 if _mobile_controls() else 6
+	return OPTION_KEYS.size() + (2 if _mobile_controls() else 1)
 
 
 ## Android con recursos importados: Importar .pck sustituye el paquete (p. ej. para añadir Kaiba).
@@ -219,7 +221,7 @@ func _hit(pos: Vector2) -> String:
 			return "close"
 		if _slider_rect().grow_individual(8, 12, 8, 12).has_point(pos):
 			return "slider"
-		for row in 5:
+		for row in OPTION_KEYS.size():
 			if _option_rect(row).has_point(pos):
 				return OPTION_KEYS[row]
 		return "panel" if _panel_rect().has_point(pos) else "outside"
@@ -290,7 +292,7 @@ func _input(event: InputEvent) -> void:
 				_import_pack()
 			"hold", "menu":
 				pointer_mode = _hit(local_pos)
-				_focused_row = 6
+				_focused_row = OPTION_KEYS.size() + 1
 				_save_pointer_mode()
 			"close", "outside":
 				_open_panel(false)
@@ -298,7 +300,7 @@ func _input(event: InputEvent) -> void:
 				_focused_row = 0
 				_dragging = true
 				_set_volume_from(local_pos.x)
-			"aspect", "fps", "speed", "fast_play", "translations":
+			"aspect", "fps", "speed", "fast_play", "translations", "duel_ui":
 				_focused_row = OPTION_KEYS.find(_hit(local_pos)) + 1
 				_cycle_option(_focused_row - 1, 1)
 			"panel":
@@ -401,6 +403,11 @@ func _cycle_option(row: int, step: int) -> void:
 		4:
 			LauncherSettings.improved_card_texts = not LauncherSettings.improved_card_texts
 		5:
+			var current := [LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu]
+			var next: Array = DUEL_UI_CHOICES[wrapi(DUEL_UI_CHOICES.find(current) + step, 0, DUEL_UI_CHOICES.size())]
+			LauncherSettings.centered_phase_bar = next[0]
+			LauncherSettings.card_context_menu = next[1]
+		6:
 			pointer_mode = "hold" if pointer_mode == "menu" else "menu"
 			_save_pointer_mode()
 	LauncherSettings.save_preferences()
@@ -569,15 +576,19 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	var names := [Assets.port_label(2)]
-	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations"])
+	names.append_array(["Aspecto", "FPS", "Simulación", "Juego rápido", "Traducciones", "Interfaz de duelo"] if spanish else ["Aspect", "FPS", "Simulation", "Quick play", "Translations", "Duel interface"])
+	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
+	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
+			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
 	var aspects := ["Estirado", "Original sin fondo", "Overlay"] if spanish else ["Stretched", "Original, no background", "Overlay"]
 	var values := [str(aspects[LauncherSettings.ASPECTS.find(LauncherSettings.aspect)]),
 		("Display (%d Hz)" % LauncherSettings.display_fps()) if LauncherSettings.frame_rate == 0 else str(LauncherSettings.frame_rate),
 		"Normal" if LauncherSettings.simulation_speed == 1.0 else "2×",
 		("Activado" if LauncherSettings.fast_play else "Desactivado") if spanish else ("On" if LauncherSettings.fast_play else "Off"),
-		("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original")]
+		("Mejoradas (ES)" if spanish else "Enhanced (ES)") if LauncherSettings.improved_card_texts else ("Originales" if spanish else "Original"),
+		duel_ui_names[maxi(duel_ui, 0)]]
 	var keys := ["slider"] + OPTION_KEYS
-	for row in 6:
+	for row in OPTION_KEYS.size() + 1:
 		var line := _row_rect(row)
 		var hot: bool = (_keyboard_focus and _focused_row == row) or _hover == keys[row] or (row == 0 and _dragging)
 		if _keyboard_focus and _focused_row == row:
@@ -590,7 +601,7 @@ func _draw_panel() -> void:
 		else:
 			_draw_selector(box, values[row - 1], hot)
 	if _mobile_controls():
-		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(6).get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(OPTION_KEYS.size() + 1).get_center().y), 16, Color(0.96, 0.93, 0.85), true)
 		for mode in ["hold", "menu"]:
 			var box := _mode_rect(mode)
 			var selected: bool = pointer_mode == mode

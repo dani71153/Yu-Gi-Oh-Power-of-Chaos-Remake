@@ -24,6 +24,21 @@ var _engine_clock := 0.0
 ## la vuelta de acuse405450 despues de retirarse el objeto.
 var _start_banner_ack := false
 var _phase_mask: Image
+## Barra de fases horizontal dibujada por codigo (duel_phase_bar.gd); null = panel original.
+var _phase_bar: Node2D = null
+const PhaseBar := preload("res://scenes/duel/duel_phase_bar.gd")
+## Menu contextual de acciones (duel_card_menu.gd); null si esta desactivado.
+const CardMenu := preload("res://scenes/duel/duel_card_menu.gd")
+var _card_menu: Node2D = null
+## Clic derecho pendiente de abrir el menu: {"card": carta, "seen": pasos del motor}.
+var _menu_request: Dictionary = {}
+## Carta que el motor ve bajo el cursor mientras el menu esta abierto o ejecuta su accion.
+var _menu_lock: Dictionary = {}
+## Accion elegida (como cursor_action: indice + 1) que falta alcanzar; 0 = ninguna.
+var _menu_action := 0
+var _menu_tries := 0
+## El clic izquierdo final ya se envio: se suelta la carta en cuanto el motor lo lea.
+var _menu_unlock_pending := false
 ## `start_options`: opciones de 0x5418a0 (bit 0 = quien empieza) que deja el piedra-papel-tijera
 ## en DAT_005af770; -1 = sin janken (empieza la CPU, como hasta ahora).
 var _start_options := -1
@@ -70,7 +85,17 @@ func _ready() -> void:
 	#el fondo opaco de las fichas que alcanza los primeros pixeles de las pilas.
 	_setup_phase_panel()
 	add_child(_board)
+	if game == "yugi" and LauncherSettings.centered_phase_bar:
+		# Sobre las cartas (esta entre las filas de monstruos) y bajo animaciones y cursor.
+		_phase_bar = PhaseBar.new()
+		add_child(_phase_bar)
 	_setup_cursor()
+	# En movil el menu tactil (mobile_pointer.gd) ya simula estos clics: no se duplica.
+	if game == "yugi" and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
+		_card_menu = CardMenu.new()
+		_card_menu.chosen.connect(_on_card_menu_chosen)
+		_card_menu.dismissed.connect(_card_menu_release)
+		add_child(_card_menu)
 	_info = _label(Vector2(238, 66), Vector2(552, 22), 12)
 	_log = _label(Vector2(240, 280), Vector2(300, 60), 12)
 	_log.clip_text = true
@@ -244,6 +269,11 @@ func _save_checkpoint(retry_failed := false) -> void:
 func _process(_delta: float) -> void:
 	if _duel == null:
 		return
+	if _card_menu_active():
+		if _menu_unlock_pending and _press_bits == 0:
+			_card_menu_release()
+		elif _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
+			_card_menu_release()
 	# Ka437f80 / Jo44dd00: los objetos de mascara1 solo avanzan con
 	# sombreado apagado y contador0. El tick que crea op14 ya paso por aqui;
 	# el que termina de cerrarlo sigue congelado y se reanuda en el siguiente.
@@ -312,6 +342,7 @@ func _process(_delta: float) -> void:
 	if not _duel.list_open.is_empty():
 		_show_list()
 		return
+	_drive_card_menu()
 	var hover := _hover_input()
 	var phase_hover := _phase_hover()
 	for _i in range(steps):
@@ -461,7 +492,7 @@ func _attackers_available() -> int:
 ## Objeto bajo el cursor tal como lo ve el original: jugador, ubicacion, posicion y la carta
 ## (indice) del objeto visual. El mazo tambien es un objeto (ubicacion 0xd).
 func _hover_input() -> Dictionary:
-	var target := _hover_card
+	var target := _menu_lock if not _menu_lock.is_empty() else _hover_card
 	if target.is_empty() and game == "joey":
 		# Jo596d70 (Ground Collapse) y selectores de casillas vacias consultan 0xa55044..4c.
 		target = _hit_zone(PointerGlide.hover(_pointer_pos))
@@ -482,7 +513,11 @@ func _hover_input() -> Dictionary:
 ## hoja 0 (pha_s_dr) no transparente (vtable +0x6c). Las fichas se solapan 8 px: gana la
 ## primera con pixel opaco.
 func _phase_hover() -> int:
-	if _phase_busy() or _phase_mask == null:
+	if _phase_busy() or _card_menu_active():
+		return -1
+	if _phase_bar != null:
+		return PhaseBar.hit(_pointer_pos)
+	if _phase_mask == null:
 		return -1
 	var pos := Vector2i(_pointer_pos.floor())
 	if game == "kaiba":
@@ -545,10 +580,14 @@ func _show_list() -> void:
 func _cursor_action() -> int:
 	if _duel == null or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
 		return -1
+	if _card_menu != null and _card_menu.is_open():
+		return -1
 	return _duel.cursor_action if _duel.cursor_action > 0 else -1
 
 
 func _input(event: InputEvent) -> void:
+	if _card_menu != null and (event is InputEventMouseButton or event is InputEventMouseMotion) and _card_menu_input(event):
+		return
 	super._input(event)
 	if event is InputEventMouseButton and event.pressed and _duel != null:
 		if not _duel.dialog_open.is_empty() and int(_duel.dialog_open.get("type", 0)) not in [8, 9]:
@@ -658,6 +697,12 @@ func _phase_glow() -> int:
 ## columna 8 - min(t,64)/8 de su tira (pha_b_* para el jugador 0, pha_r_* para el 1), 3 px
 ## mas abajo.
 func _draw_phase_panel() -> void:
+	if _phase_bar != null:
+		# Mismo estado que el panel original; la fraccion del tick suaviza volteo y fundido.
+		var intro := float(_ph_intro) + (8.0 * _ph_clock if _ph_intro < 0x200 else 0.0)
+		var fade := float(_ph_fade) + (8.0 * _ph_clock if _ph_intro >= 0x200 and _ph_fade < 0x100 else 0.0)
+		_phase_bar.set_state(_ph_p, _ph_phase, fade, intro, _phase_glow())
+		return
 	if game == "kaiba":
 		_draw_phase_panel_kaiba(_phase_glow())
 		return
@@ -733,3 +778,117 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not PointerGlide.drove(event.position):
 			PointerGlide.cancel()
 			_duel.ui_key_cursor = false
+
+
+# --- Menu contextual de acciones (solo Yugi en PC; no existe en el original) -----------------
+
+func _card_menu_active() -> bool:
+	return _card_menu != null and (_card_menu.is_open() or not _menu_request.is_empty() \
+			or _menu_action != 0 or _menu_unlock_pending)
+
+
+## Carta propia (mano, monstruo, magia/trampa) cuyas acciones se pueden elegir ahora, o {}.
+## Fuera de esos casos el clic derecho conserva su uso original: cancelar un ataque o una
+## cadena y elegir objetivos o materiales.
+func _card_menu_target(point: Vector2) -> Dictionary:
+	if _duel == null or _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
+		return {}
+	if not _waiting_for_player() or (_visual != null and _visual.busy()):
+		return {}
+	if (_duel.m.u8(0xa13408) & 2) != 0 or _duel.m.u8(0xa1340c) >= 2:
+		return {}
+	if _visual != null and int(_visual._battle.get("state", 0)) == 3:
+		return {}
+	if _duel.chain_prompt_selecting():
+		return {}
+	var hit := _hit_card(point)
+	if hit.is_empty() or int(hit.get("p", -1)) != 0 or int(hit.get("loc", -1)) not in [0, 5, 11]:
+		return {}
+	return hit
+
+
+## Raton mientras el menu existe. Devuelve true si el evento no debe llegar al duelo.
+func _card_menu_input(event: InputEvent) -> bool:
+	if not _card_menu_active():
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			var hit := _card_menu_target(event.position)
+			if hit.is_empty():
+				return false
+			_menu_request = {"card": hit, "seen": 0}
+			_menu_lock = hit
+			return true
+		return false
+	# Abierto o ejecutando: el puntero se mueve, pero el motor sigue viendo la carta elegida.
+	_pointer_pos = event.position
+	if event is InputEventMouseMotion:
+		_card_menu.hover(event.position)
+	elif event.pressed:
+		if _card_menu.is_open():
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				_card_menu.click(event.position)
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				_card_menu_release()
+	_refresh_cursor(true)
+	return true
+
+
+## Un paso por fotograma del motor, antes de enviarle la entrada.
+func _drive_card_menu() -> void:
+	if _card_menu == null:
+		return
+	if not _menu_request.is_empty():
+		# La mascara 0xa1340a se calcula al senalar la carta: se espera un paso con la carta fijada.
+		_menu_request["seen"] = int(_menu_request["seen"]) + 1
+		var mask := _duel.m.u16(0xa1340a)
+		if int(_menu_request["seen"]) > 1 and (_duel.m.u8(0xa13408) & 1) != 0 and mask != 0:
+			_open_card_menu(mask)
+		elif int(_menu_request["seen"]) > 8:
+			_card_menu_release()
+		return
+	if _menu_action == 0 or _menu_unlock_pending or _press_bits != 0:
+		return
+	if _duel.cursor_action == _menu_action:
+		_press_bits = 0x200   # el izquierdo ejecuta la accion mostrada
+		_menu_action = 0
+		_menu_unlock_pending = true
+	elif _menu_tries > 0:
+		_menu_tries -= 1
+		_press_bits = 0x100   # el derecho pasa a la siguiente accion
+	else:
+		_card_menu_release()
+
+
+func _open_card_menu(mask: int) -> void:
+	var card: Dictionary = _menu_request["card"]
+	_menu_request = {}
+	var labels: Array = CardMenu.MENU_TEXT.get(Assets.lang, CardMenu.MENU_TEXT["e"])
+	var ordered: Array[int] = []
+	for i in 12:
+		var action := _duel.m.u8(0x59df1c + i * 4)
+		if (mask & (1 << action)) != 0 and action + 1 < labels.size():
+			ordered.append(action + 1)
+	if ordered.is_empty():
+		_card_menu_release()
+		return
+	_card_menu.open(card, ordered, card["rect"], game)
+	_card_menu.hover(_pointer_pos)
+	_refresh_cursor(true)
+
+
+func _on_card_menu_chosen(action: int) -> void:
+	_menu_action = action
+	_menu_tries = 12
+
+
+func _card_menu_release() -> void:
+	_menu_request = {}
+	_menu_action = 0
+	_menu_unlock_pending = false
+	_menu_lock = {}
+	if _card_menu != null:
+		_card_menu.close()
+	var hover := _hit_card(_pointer_pos)
+	if hover != _hover_card:
+		_hover_card = hover
+		_redraw()
+	_refresh_cursor(true)
