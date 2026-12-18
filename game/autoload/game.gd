@@ -28,6 +28,9 @@ var _duel_script_requests := {}
 var current_game := ""
 ## Mazo del rival elegido al entrar al duelo desde el menu (0x437c60), "" = el de demo1.
 var rival_deck := ""
+## Al volver del editor de decks del Rival, el launcher abre su lista con este deck elegido.
+var rival_list_open := false
+var rival_list_key := ""
 ## Modo del duelo (DAT_005af778, 0x437f40): 0 duelo normal, 1 torneo (match al mejor de 3).
 var duel_mode := 0
 ## Match: duelo actual 1..3 (DAT_005af76b), resultado de cada duelo (DAT_005af768[]: 1 gana el
@@ -278,6 +281,20 @@ func open_deck_editor(game: String) -> void:
 	goto(load("res://scenes/deck_editor/deck_editor.gd").new(game))
 
 
+## Editor de un deck de la IA de Yugi. `key` vacia = deck nuevo, que se crea al guardarlo.
+func open_rival_deck_editor(key: String, deck_name: String, contents: Dictionary, importing := false) -> void:
+	current_game = "yugi"
+	goto(load("res://scenes/deck_editor/rival_deck_editor.gd").new(key, deck_name, contents, importing))
+
+
+## Vuelve a la lista de decks del Rival con `key` elegido.
+func return_to_rival_decks(key: String) -> void:
+	rival_list_open = true
+	rival_list_key = key
+	Audio.stop_music()
+	open_launcher()
+
+
 ## Visor de repeticiones del duelo: `what` = "demo" (Repeticion) o "tutorial".
 func open_duel_replay(game: String, what: String) -> void:
 	current_game = game
@@ -381,18 +398,29 @@ func _prepare_normal_duel_script(game: String) -> void:
 		_duel_script_requests[path] = thread
 
 
+## Duelo contra un deck concreto de la IA de Yugi (lista de decks del launcher).
+func challenge_rival(key: String, launcher_cover: CanvasLayer = null) -> void:
+	SaveData.ensure_game("yugi")
+	Audio.stop_music()
+	start_normal_duel("yugi", 0, key)
+	if launcher_cover != null:
+		await get_tree().process_frame
+		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+		launcher_cover.queue_free()
+
+
 ## Duelo desde el menu: en Yugi pasa antes por la entrada de Yugi (escena 6, DAT_005af6f8 = 0).
 ## Despues de la entrada va el piedra-papel-tijera (escena 7, DAT_005af6f4 = 7), que decide
 ## quien empieza (DAT_005af770).
 ## Menus467000(Yugi),4694b0(Kaiba),48a150(Joey): conservan su musica durante
 ## la entrada; los constructores de janken ponen la pista siguiente.
-func start_normal_duel(game: String, mode := 0) -> void:
+func start_normal_duel(game: String, mode := 0, chosen_rival := "") -> void:
 	# 0x437f40 casos 0/1: match a cero.
 	duel_mode = mode
 	match_duel = 1
 	match_results = [0, 0, 0]
 	match_outcome = 0
-	rival_deck = choose_rival_deck(game)
+	rival_deck = choose_rival_deck(game) if chosen_rival == "" else chosen_rival
 	current_game = game
 	if LauncherSettings.fast_play:
 		open_janken(game)
@@ -455,6 +483,7 @@ func record_duel_result(result: int) -> void:
 	if duel_mode not in [0, 1, 3]:
 		return
 	match_results[match_duel - 1] = result
+	if current_game == "yugi" and duel_mode != 3: RivalDecks.mark_seen(rival_deck)
 	if duel_mode != 1:
 		match_outcome = result
 		return
@@ -543,7 +572,7 @@ func choose_rival_deck(game: String) -> String:
 	if LauncherSettings.rival_decks == "original": return original
 	# El ultimo se guarda con la partida para no repetirlo tampoco al volver a abrir el juego.
 	var launcher: Dictionary = SaveData.data.get_or_add("launcher", {})
-	var chosen := RivalDeckChoice.yugi(original, LauncherSettings.rival_decks, str(launcher.get("last_rival_deck", "")), func(): return UiRandom.draw())
+	var chosen := RivalDeckChoice.yugi(original, RivalDecks.enabled(), str(launcher.get("last_rival_deck", "")), func(): return UiRandom.draw())
 	launcher["last_rival_deck"] = chosen
 	return chosen
 

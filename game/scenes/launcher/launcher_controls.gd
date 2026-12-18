@@ -7,6 +7,7 @@ extends Node2D
 signal changed
 signal exit_requested
 signal update_requested
+signal challenge_requested(key: String)
 var update_available := false
 
 const RADIUS := 24.0
@@ -27,11 +28,12 @@ const MOBILE_ROW_PITCH := 37.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const TABS := ["tab_general", "tab_duel"]
+const TABS := ["tab_general", "tab_duel", "tab_rival"]
 ## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
-	"tab_duel": ["duel_ui", "card_viewer", "hand_style", "camera", "zones", "rival_decks", "prizes", "loss_cards", "new_first"],
+	"tab_duel": ["duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first"],
+	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
 }
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
 const DUEL_UI_CHOICES := [[true, true], [true, false], [false, true], [false, false]]
@@ -83,6 +85,7 @@ const EDITORS := {
 const AssetPacks = preload("res://core/asset_packs.gd")
 var _textures := "missing"   # pack de menus HD: missing, off u on
 var _cards := "missing"      # pack de cartas modernas: missing, off u on
+const RivalDecksScreen = preload("res://scenes/launcher/rival_decks_screen.gd")
 var _editor: Node2D = null   # el que este abierto
 var _save_choice := "reset"  # fila Partida: "reset" o "pack" (Importar .pck, solo Android)
 
@@ -126,6 +129,12 @@ func _ready() -> void:
 			["close", SVG_CLOSE], ["exit", SVG_EXIT], ["update", SVG_UPDATE], ["cloud", SVG_CLOUD]]:
 		_icons[pair[0]] = _rasterize(pair[1])
 	_icons["reimport"] = _rasterize(SVG_UPDATE.replace("stroke-width='2'", "stroke-width='3.4'"))
+	if Game.rival_list_open:
+		# Vuelta del editor: la lista otra vez, sobre el panel abierto en su pestaña.
+		Game.rival_list_open = false
+		_tab = "tab_rival"
+		_open_panel.call_deferred(true)
+		_open_rival_decks.call_deferred(Game.rival_list_key)
 
 
 ## Volumen efectivo de la musica (0..1).
@@ -182,12 +191,12 @@ func _focused_key() -> String:
 
 
 func _is_option(key: String) -> bool:
-	return key not in ["", "slider", "touch", "save"]
+	return key not in ["", "slider", "touch", "save", "rival_list"]
 
 
 func _tab_rect(tab: String) -> Rect2:
 	var r := _panel_rect()
-	var width := (r.size.x - 72.0 - 8.0) / 2.0
+	var width := (r.size.x - 72.0 - 8.0 * (TABS.size() - 1)) / TABS.size()
 	return Rect2(r.position.x + 36 + TABS.find(tab) * (width + 8.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
 
 
@@ -264,6 +273,17 @@ func _adjust_rect(key: String) -> Rect2:
 	return Rect2(box.end.x - ADJUST_WIDTH, box.position.y, ADJUST_WIDTH, box.size.y)
 
 
+## Lista de decks del Rival: necesita los datos de Yugi.
+func _open_rival_decks(selected := "") -> void:
+	if is_instance_valid(_editor) or not Paths.has_game("yugi"): return
+	_focused_row = _rows().find("rival_list")
+	_hover = ""
+	_editor = RivalDecksScreen.new()
+	_editor.selected = selected
+	_editor.challenge_requested.connect(func(key: String) -> void: challenge_requested.emit(key))
+	add_child(_editor)
+
+
 func _open_editor(key: String) -> void:
 	if is_instance_valid(_editor): return
 	_focused_row = _rows().find(key)
@@ -292,7 +312,7 @@ func _hit(pos: Vector2) -> String:
 			if _adjustable(key) and _adjust_rect(key).has_point(pos):
 				return key + "_adjust"
 		for key: String in _rows():
-			if _is_option(key) and _option_rect(key).has_point(pos):
+			if (_is_option(key) or key == "rival_list") and _option_rect(key).has_point(pos):
 				return key
 		return "panel" if _panel_rect().has_point(pos) else "outside"
 	if pos.distance_to(_sound_center()) <= RADIUS:
@@ -367,8 +387,10 @@ func _input(event: InputEvent) -> void:
 				_save_pointer_mode()
 			"hand_style_adjust", "camera_adjust":
 				_open_editor(hit.trim_suffix("_adjust"))
-			"tab_general", "tab_duel":
+			"tab_general", "tab_duel", "tab_rival":
 				_select_tab(hit)
+			"rival_list":
+				_open_rival_decks()
 			"close", "outside":
 				_open_panel(false)
 			"slider":
@@ -404,9 +426,9 @@ func _input(event: InputEvent) -> void:
 		elif key == "slider":
 			_set_volume(volume + KEY_STEP * step)
 			_save()
-		elif key != "save":
+		elif _is_option(key) or key == "touch":
 			_cycle_option(key, step)
-		elif _pack_available():
+		elif key == "save" and _pack_available():
 			_save_choice = "pack" if _save_choice == "reset" else "reset"
 	elif event.is_action_pressed("ui_accept"):
 		if key == "save":
@@ -414,6 +436,8 @@ func _input(event: InputEvent) -> void:
 				_import_pack()
 			else:
 				_request_reset()
+		elif key == "rival_list":
+			_open_rival_decks()
 		elif _adjustable(key):
 			_open_editor(key)
 		elif key not in ["", "slider"]:
@@ -507,8 +531,18 @@ func _cycle_option(key: String, step: int) -> void:
 		"new_first":
 			LauncherSettings.prize_new_first = not LauncherSettings.prize_new_first
 		"rival_decks":
-			var decks := LauncherSettings.RIVAL_DECKS
+			# "custom" son los decks marcados en la lista: sin ninguno, se salta.
+			var decks := LauncherSettings.RIVAL_DECKS.filter(func(mode: String) -> bool:
+				return mode != "custom" or LauncherSettings.rival_decks == "custom" or not RivalDecks.data()["on"].is_empty())
 			LauncherSettings.rival_decks = decks[wrapi(decks.find(LauncherSettings.rival_decks) + step, 0, decks.size())]
+		"fair_shuffle":
+			LauncherSettings.fair_shuffle = not LauncherSettings.fair_shuffle
+		"fair_blind":
+			LauncherSettings.fair_blind = not LauncherSettings.fair_blind
+		"fair_discard":
+			LauncherSettings.fair_discard = not LauncherSettings.fair_discard
+		"smart_cards":
+			LauncherSettings.smart_cards = not LauncherSettings.smart_cards
 		"textures":
 			if _textures == "missing": return
 			AssetPacks.set_enabled(AssetPacks.HD_MENUS_ID, _textures == "off")
@@ -692,13 +726,15 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	for tab: String in TABS:
-		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel"}[tab])
+		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_rival": "Rival" if spanish else "Opponent"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
 		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "zones": "Casillas", "rival_decks": "Decks de Yugi",
+		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
 		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "zones": "Card zones", "rival_decks": "Yugi's decks",
+		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
@@ -715,7 +751,11 @@ func _draw_panel() -> void:
 		"camera": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
 		"zones": ("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
-			"new": "Solo nuevos" if spanish else "New only"}[LauncherSettings.rival_decks],
+			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
+		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",
+		"fair_blind": ("No las ve" if spanish else "Can't see them") if LauncherSettings.fair_blind else ("Las ve (original)" if spanish else "Sees them (original)"),
+		"fair_discard": ("Con criterio" if spanish else "Sensible") if LauncherSettings.fair_discard else "Original",
+		"smart_cards": ("Usa bien sus cartas" if spanish else "Plays its cards well") if LauncherSettings.smart_cards else "Original",
 		"prizes": "Original" if LauncherSettings.prize_cards == 0 else str(LauncherSettings.prize_cards),
 		"loss_cards": ("Ninguna" if spanish else "None") if LauncherSettings.loss_cards == 0 else str(LauncherSettings.loss_cards),
 		"new_first": ("Nuevas primero" if spanish else "New cards first") if LauncherSettings.prize_new_first else ("Al azar" if spanish else "Random"),
@@ -731,7 +771,7 @@ func _draw_panel() -> void:
 		if focused:
 			_round_rect(line, Color(GOLD, 0.07), 8)
 		_label_mid(names[key], Vector2(r.position.x + 36, line.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
-		if key in ["touch", "save"]: continue
+		if key in ["touch", "save", "rival_list"]: continue
 		var hot: bool = focused or _hover == key or (key == "slider" and _dragging)
 		var box := _control_rect(key) if key == "slider" else _option_rect(key)
 		draw_style_box(LauncherStyle.forged_style("control_hot" if hot else "control"), box)
@@ -739,6 +779,7 @@ func _draw_panel() -> void:
 			_draw_slider()
 		else:
 			_draw_selector(box, values[key], hot)
+	if "rival_list" in rows: _draw_rival_list(spanish)
 	for key: String in EDITORS:
 		if not _adjustable(key): continue
 		var adjust := _adjust_rect(key)
@@ -770,6 +811,18 @@ func _draw_panel() -> void:
 		draw_style_box(LauncherStyle.forged_style("control_hot" if pack_hot else "control"), pack_box)
 		var pack_label := "Importar .pck…" if spanish else "Import .pck…"
 		_label_mid(pack_label, pack_box.get_center() - Vector2(reset_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
+
+
+func _draw_rival_list(spanish: bool) -> void:
+	var box := _control_rect("rival_list")
+	var usable := Paths.has_game("yugi")
+	var hot := usable and (_hover == "rival_list" or (_keyboard_focus and _focused_key() == "rival_list"))
+	_round_rect(box, GOLD.lightened(0.25) if hot else (GOLD if usable else Color(0.2, 0.17, 0.24)), 9, GOLD_LIGHT if usable else Color(0.3, 0.26, 0.35))
+	var label := "Ver y editar" if spanish else "View and edit"
+	var font := _bold_font if _bold_font != null else _font
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	draw_string(font, box.get_center() + Vector2(-width / 2.0, _baseline(15)), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
+		Color(0.14, 0.086, 0.04) if usable else Color(0.6, 0.55, 0.65))
 
 
 func _draw_tab(tab: String, label: String) -> void:

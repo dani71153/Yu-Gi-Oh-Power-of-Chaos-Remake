@@ -184,8 +184,9 @@ func _show_resume_error() -> void:
 
 
 func _read_deck_json(path: String) -> Variant:
-	var own := RivalDeckChoice.yugi_deck(path)
-	if not own.is_empty(): return own
+	if RivalDecks.is_mine(path) or RivalDecks.is_new(path):
+		var own := RivalDecks.deck(path)
+		return null if own.is_empty() else own
 	if path.is_absolute_path() and FileAccess.file_exists(path):
 		return JSON.parse_string(FileAccess.get_file_as_string(path))
 	return Assets.read_json(path)
@@ -254,6 +255,7 @@ func _start_duel() -> bool:
 		_wait_label.setup(game)
 		add_child(_wait_label)
 	else:
+		if game == "yugi": first |= LauncherSettings.fair_options()
 		_duel.start_normal(decks, first, rand_seed)
 	_replay_decks = decks
 	_replay_options = first

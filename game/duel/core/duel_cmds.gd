@@ -1,5 +1,5 @@
 class_name DuelCmds
-extends DuelPortO
+extends DuelAi
 ## Despachador de comandos (FUN_0053aca0) y manejadores portados fuera de los modulos
 ## DuelPort*. Los manejadores que solo hacen presentacion (animaciones, voces, guion de los
 ## tutoriales) terminan al momento y dejan un evento para la escena del duelo.

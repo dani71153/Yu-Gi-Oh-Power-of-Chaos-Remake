@@ -2,7 +2,7 @@ class_name DuelBase
 extends RefCounted
 ## Base del motor de duelo: estado en memoria, generador aleatorio, cola y ejecucion de
 ## comandos. Las rutinas portadas del original van en las clases hijas
-## (DuelPrims -> DuelPortA ... DuelPortO -> DuelCmds -> Duel). Cada funcion portada lleva en su comentario la direccion
+## (DuelPrims -> DuelPortA ... DuelPortO -> DuelAi -> DuelCmds -> Duel). Cada funcion portada lleva en su comentario la direccion
 ## de la original en Yugi_Pc.exe; la documentacion esta en docs/duel/README.md.
 
 ## Modos de DAT_005af778 (0x437f40)
@@ -15,6 +15,15 @@ const MODE_REPLAY := 1   ## bits 12-13 de 0xa114b4
 const MODE_NETWORK := 3
 
 var m := DuelMem.new()
+## Ventajas de la CPU original que se quitan en este duelo (docs/TRAMPAS_DE_LA_CPU.md). Van en
+## los bits altos de las opciones de la partida (el original solo usa el bit 0), y asi las
+## repeticiones y los duelos guardados las conservan. 0 = como el original.
+const FAIR_SHUFFLE := 0x10000   # baraja a la CPU como al jugador, sin subir las piezas de Exodia
+const FAIR_BLIND := 0x20000     # la CPU no conoce los monstruos boca abajo del jugador
+const FAIR_DISCARD := 0x40000   # la CPU usa Card Destruction segun su propia mano
+const FAIR_SMART := 0x80000     # la CPU sabe usar equipos, Stop Defense y otras (duel_ai.gd)
+const FAIR_MASK := 0xf0000
+var fair := 0
 var animation_mailbox := preload("res://core/duel_animation_mailbox.gd").new(m)
 var rng := MsvcRand.new()
 var cards: CardTables

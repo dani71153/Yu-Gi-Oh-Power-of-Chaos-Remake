@@ -354,7 +354,7 @@ func _load_deck() -> void:
 func _build_trunk() -> void:
 	_trunk.clear()
 	for card in CardDB.usable_in(game):
-		if card["image"] != null and SaveData.card_count(int(card["internal_id"])) > 0:
+		if card["image"] != null and _owned(int(card["internal_id"])) > 0:
 			_trunk.append(card)
 
 
@@ -424,7 +424,24 @@ func _copies_used(id: int) -> int:
 
 
 func _remaining(id: int) -> int:
-	return SaveData.card_count(id) - _copies_used(id)
+	return _owned(id) - _copies_used(id)
+
+
+## Coleccion con la que se edita; rival_deck_editor.gd usa todas las cartas en su lugar.
+func _owned(id: int) -> int:
+	return SaveData.card_count(id)
+
+
+func _collection() -> Dictionary:
+	return SaveData.data.collection
+
+
+func _is_seen(id: int) -> bool:
+	return SaveData.is_seen(id)
+
+
+func _mark_seen(id: int) -> void:
+	SaveData.mark_seen(id)
 
 
 ## Ordena cada zona y lleva con cada carta su identificador.
@@ -717,7 +734,7 @@ func _show_detail(card: Dictionary) -> void:
 	_detail.visible_characters = 0
 	_stats.text = "ATK/%4d DEF/%4d" % [card["atk"], card["defense"]] \
 			if card["category"] == "monster" else ""
-	SaveData.mark_seen(int(card["internal_id"]))
+	_mark_seen(int(card["internal_id"]))
 	queue_redraw()
 
 
@@ -1234,7 +1251,7 @@ func _draw_trunk(dragged: Array) -> void:
 		elif card["category"] == "monster":
 			_font_stats.draw_right(self, str(int(card["atk"])), Vector2(kx + STATS_RIGHT_COLLAPSED, 51 + row * _trunk_pitch()))
 			_font_stats.draw_right(self, str(int(card["defense"])), Vector2(kx + STATS_RIGHT_COLLAPSED, (67 if game == "joey" else 68) + row * _trunk_pitch()))
-		if not SaveData.is_seen(id):
+		if not _is_seen(id):
 			var state: Dictionary = _new_rows.get(row, {"frame": 0, "alpha": 0})
 			var src := Rect2(0, int(state.frame) * new_h, new_tex.get_width(), new_h)
 			draw_texture_rect_region(new_tex, Rect2(Vector2((688 if game == "joey" else 684) + _bag_shift(), (55 if game == "joey" else 54) + row * _trunk_pitch()), src.size),
@@ -1856,7 +1873,7 @@ func _import(name: String) -> void:
 	if deck.is_empty() or deck.main.size() > MAIN_MAX or deck.side.size() > SIDE_MAX or deck.fusion.size() > 15:
 		_import_error(0x1029, "dlg_ok_ok_derr")
 		return
-	var cleaned := preload("res://core/native_deck_import.gd").filter(deck, game, SaveData.data.collection, _copy_limit, COPY_VARIANTS, CardDB.by_id)
+	var cleaned := preload("res://core/native_deck_import.gd").filter(deck, game, _collection(), _copy_limit, COPY_VARIANTS, CardDB.by_id)
 	var missing := PackedStringArray()
 	for id in cleaned.removed:
 		var card := CardDB.by_id(id)
@@ -2394,7 +2411,7 @@ func _deck_tick() -> void:
 		else:
 			var key: int = hit["key"]
 			var src: int = hit["zone"]
-			SaveData.mark_seen(_key_id(key))
+			_mark_seen(_key_id(key))
 			if _sel_zone != zone:
 				_clear_selection()
 			if not ctrl:
@@ -2537,7 +2554,7 @@ func _enter_move(hit: Dictionary, shift: bool) -> void:
 		dest = BAG
 	if dest == -1:
 		return
-	SaveData.mark_seen(_key_id(hit["key"]))
+	_mark_seen(_key_id(hit["key"]))
 	_src_index = hit["index"]
 	_src_zone = hit["zone"]
 	if hit["zone"] != BAG or _remaining(_key_id(hit["key"])) != 0:
@@ -2633,7 +2650,7 @@ func _advance_new() -> void:
 		return
 	for row in _bag_rows():
 		var id := int(_view[_trunk_scroll + row]["internal_id"])
-		if SaveData.is_seen(id):
+		if _is_seen(id):
 			continue
 		active[row] = true
 		var a: Dictionary

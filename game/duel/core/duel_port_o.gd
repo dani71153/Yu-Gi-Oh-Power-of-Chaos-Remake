@@ -117,7 +117,7 @@ func f57e540(attacker: int, out: int) -> int:
 		if (m.u32(scratch) & 8) == 0:
 			continue
 		if (m.u16(out) & 8) != 0 and m.s16(scratch + 4) <= m.s16(out + 4):
-			if f547c80(0, (m.u32(scratch) >> 7) & 7) <= f547c80(0, (m.u16(out) & 0x380) >> 7):
+			if _seen_def((m.u32(scratch) >> 7) & 7) <= _seen_def((m.u16(out) & 0x380) >> 7):
 				continue
 		m.copy(out, scratch, 6)
 	return (m.u8(out) & 8) >> 3
@@ -254,13 +254,13 @@ func f5802d0(id: int) -> int:
 
 ## FUN_005808c0: decide si la CPU puede permitirse el daño de una batalla adversa.
 func f5808c0() -> int:
-	var enemy := f547c60(0, f57d7d0(0, -1, 1, 0))
+	var enemy := _seen_atk(f57d7d0(0, -1, 1, 0))
 	var own := f547c60(1, f57d7d0(1, -1, 1, 0))
 	var lp := m.u16(0xa12698)
 	if enemy < lp and enemy - own < lp and enemy <= own:
 		var total := 0
 		for slot in range(5):
-			total += f547c60(0, slot)
+			total += _seen_atk(slot)
 		return int(lp < total)
 	return 1
 
@@ -509,6 +509,24 @@ func _o_prepare_hand_effect() -> void:
 	m.set_u8(0xa13410, m.u8(0xa1343e))
 	m.set_u16(0xa13404, m.u16(0xa12d0c + m.u8(0xa1343e) * 4) & 0xfff)
 
+## Con FAIR_DISCARD: la CPU no tiene en la mano nada que le compense conservar.
+func _o_bad_hand() -> bool:
+	var count := m.u8(0xa1269a)
+	var others := 0
+	for hand in count:
+		var index := m.u16(0xa12d0c + hand * 4) & 0xfff
+		var id := f401a70(index) & 0xffff
+		if id == 0x4c5: continue
+		others += 1
+		if id >= 0x10 and id <= 0x14: return false   # piezas de Exodia
+		if ctype(index) < 0x15:
+			var level := f4457d0(index)
+			if level < 5 or f5431b0(1) >= (1 if level < 7 else 2): return false
+		elif f57dbb0(1, id) != 0:
+			return false
+	# Roba tantas como descarta: no debe vaciar su propio mazo.
+	return others > 0 and m.u8(0xa1269b) > others
+
 ## FUN_00581430: considera Cambio de Corazón antes de otras decisiones de la fase.
 func f581430() -> int:
 	var state := m.u8(0xa1343a)
@@ -687,7 +705,7 @@ func f57f090(effect: int) -> int:
 					var enemy_attack := _o_s32(m.u32(stats + 4))
 					# ASM 0x57f3fe: lee DEF de la salida antes de comprobar la posición.
 					if (m.u8(0xa11962 + enemy * 0x94) & 1) != 0:
-						enemy_attack = _o_s32(m.u32(stats + 8))
+						enemy_attack = HIDDEN_DEF if _unseen(enemy) else _o_s32(m.u32(stats + 8))
 					f546470(1, own, stats)
 					var own_attack := _o_s32(m.u32(stats + 4))
 					return int(own_attack <= enemy_attack and enemy_attack - own_attack < 500)
@@ -912,6 +930,8 @@ func f580940() -> int:
 				# El original compara con cero, incluso cuando no hay carta (-1).
 				if f57d2c0(0, id) != 0:
 					valuable = true
+			if (fair & FAIR_DISCARD) != 0:
+				valuable = _o_bad_hand()
 			if valuable and f580370(0x4c5) != 0:
 				return 0
 			m.set_u8(0xa1343a, (state + 1) & 0xff)
@@ -1033,7 +1053,7 @@ func f581580() -> int:
 					return hand
 	var strongest_enemy := 0
 	for slot in range(5):
-		strongest_enemy = maxi(strongest_enemy, f547c60(0, slot))
+		strongest_enemy = maxi(strongest_enemy, _seen_atk(slot))
 	var strongest_own := f57d6f0(1, -1, 1, 0)
 	var best := -1
 	for hand in range(m.u8(0xa1269a)):

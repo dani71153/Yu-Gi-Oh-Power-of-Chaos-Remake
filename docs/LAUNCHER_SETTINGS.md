@@ -1,8 +1,8 @@
 # Ajustes del launcher
 
-El engranaje abre un panel con dos pestañas: **General** (volumen, imagen, velocidad,
-textos, gráficos y partida) y **Duelo** (interfaz, mano, cámara, mazos de la IA y premios
-de Yugi). El silencio se controla con el botón
+El engranaje abre un panel con tres pestañas: **General** (volumen, imagen, velocidad,
+textos, gráficos y partida), **Duelo** (interfaz, mano, cámara y premios de Yugi) y
+**Rival** (mazos de la IA de Yugi y sus trampas). El silencio se controla con el botón
 de sonido exterior, sin una casilla duplicada en ajustes. Se conserva el idioma de la
 esquina superior; el selector redundante del panel se ha retirado.
 
@@ -41,11 +41,39 @@ esquina superior; el selector redundante del panel se ha retirado.
   un duelo o un match completo. Rendirse no da cartas.
 - **Premios** (solo Yugi): Al azar, como el original, o Nuevas primero, que reparte
   antes las cartas que faltan en la colección y completa con repetidas.
-- **Decks de Yugi** (solo Yugi): Originales; Variados, que mezcla los originales con ocho
-  nuevos y nunca repite el último; o Solo nuevos. Son magos, dragones, demonios, guerreros,
+- **Decks de Yugi** (solo Yugi): Originales; Variados, que mezcla los originales,
+  ocho nuevos y los tuyos sin repetir el último; Nuevos y tuyos; o Elegidos, los que se
+  pongan «En juego» en la lista de abajo. Los nuevos son magos, dragones, demonios, guerreros,
   mar, bosque, Exodia y quemadura, con cartas del propio juego de Yugi
   (`rival_deck_choice.gd`). La dificultad sigue subiendo o bajando con la colección y la
   racha, como en el original. Un match conserva el mismo deck.
+- **Piezas de Exodia**, **Cartas boca abajo** y **Card Destruction** (solo Yugi): quitan por
+  separado las [trampas de la CPU original](TRAMPAS_DE_LA_CPU.md). Vienen como en el
+  original. Se fijan al empezar cada duelo, se guardan con él y con su repetición, y no se
+  aplican en LAN.
+- **Juego de Yugi** (solo Yugi): Original o *Usa bien sus cartas*, que enseña a la IA a jugar
+  las cartas que el original lleva y casi nunca usa (`duel_ai.gd`, detalles en
+  [las trampas de la CPU](TRAMPAS_DE_LA_CPU.md#cartas-que-no-sabe-usar)). Se guarda con el
+  duelo igual que los tres anteriores.
+- **Sus decks** (solo Yugi): abre la lista de decks del Rival (`rival_decks_screen.gd`).
+
+## Decks del Rival
+
+La lista reúne los 8 decks originales, los 8 nuevos y los del jugador. En cada uno se ven sus
+cartas, se decide si puede tocar al azar («En juego» / «Fuera») y se le puede **retar**
+directamente. *Ocultar hasta enfrentarlo* tapa las cartas de un deck del juego hasta terminar
+un duelo contra él.
+
+Los decks del juego no se modifican: se duplican. Los propios se crean, importan (`.ydc`),
+editan y borran. El editor (`rival_deck_editor.gd`) es el constructor normal con todas las
+cartas de Yugi disponibles; no toca la colección ni el deck del jugador. Avisa de las cartas
+que la IA no sabría usar con los ajustes actuales. Un deck incompleto se guarda, pero no
+entra en juego hasta tener entre 40 y 80 cartas.
+
+Todo se guarda en `rival_decks.json`, junto a la partida. Teclado: arriba/abajo eligen deck,
+Enter lo pone en juego o lo quita, izquierda/derecha recorren los botones y Escape cierra.
+
+## Guardado y controles
 
 Las preferencias se guardan en la sección `launcher` de `PoC Data/content.cfg`,
 conservando los otros ajustes, incluso antes de importar recursos. Valores iniciales:

@@ -255,7 +255,7 @@ func f5426d0(p: int, mult: int) -> int:
 		var ba := 0xa120f8 + q + bi * 4
 		f541cc0(aa, ba)
 		swaps -= 1
-	if p != 0:
+	if p != 0 and (fair & FAIR_SHUFFLE) == 0:
 		for piece in range(0x10, 0x15):
 			f542630(1, piece, 0x14)
 	return 0

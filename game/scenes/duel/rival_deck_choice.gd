@@ -130,15 +130,21 @@ const YUGI := {
 		1055, 1056,
 	],
 }
+## Exodia con la baraja justa (LauncherSettings.fair_shuffle): mas robo y defensa, porque las
+## piezas ya no suben solas. Gana el 66 % en las mismas pruebas.
+const EXODIA_FAIR := [
+	1, 1, 1, 16, 17, 18, 19, 20, 57, 57, 57, 73, 73, 135, 135, 135, 141, 141, 141, 169, 169, 212, 212,
+	336, 347, 432, 432, 432, 500, 500, 540, 540, 968, 1002, 1008, 1010, 1010, 1049, 1055, 1056,
+]
 ## Los que mas y menos ganan: para cuando el original elegiria un mazo dificil (k) o facil (j).
 const YUGI_HARD := ["dragones", "demonios", "guerreros"]
 const YUGI_EASY := ["bosque", "exodia", "quemadura"]
 
 
 ## `original` es el mazo que saldria en el juego original ("yugi/file/cpu*.json"): marca la
-## dificultad segun la coleccion y la racha. No repite `last`.
-static func yugi(original: String, mode: String, last: String, draw: Callable) -> String:
-	if mode == "original": return original
+## dificultad segun la coleccion y la racha. Elige entre `enabled` (RivalDecks.enabled) los de
+## esa dificultad, o cualquiera si no hay; los del jugador valen para todas. No repite `last`.
+static func yugi(original: String, enabled: Array[String], last: String, draw: Callable) -> String:
 	var suffix := original.get_file().get_basename().trim_prefix("cpu")
 	var names: Array = YUGI.keys()
 	var originals := ["01", "02", "03", "04"]
@@ -148,16 +154,16 @@ static func yugi(original: String, mode: String, last: String, draw: Callable) -
 	elif suffix.begins_with("j"):
 		names = YUGI_EASY
 		originals = ["j", "jj"]
-	var pool: Array[String] = []
-	for name: String in names: pool.append(YUGI_PREFIX + name)
-	if mode == "mixed":
-		for name: String in originals: pool.append("yugi/file/cpu%s.json" % name)
-	pool.erase(last)
-	return pool[int(draw.call()) % pool.size()]
+	var pool: Array[String] = enabled.filter(func(key: String) -> bool:
+		return RivalDecks.is_mine(key) or key.trim_prefix(YUGI_PREFIX) in names \
+				or key.get_file().get_basename().trim_prefix("cpu") in originals)
+	if pool.is_empty() or pool == [last]: pool = enabled.duplicate()
+	if pool.size() > 1: pool.erase(last)
+	return original if pool.is_empty() else pool[int(draw.call()) % pool.size()]
 
 
 ## Deck propio guardado en Game.rival_deck; vacio si es un archivo del juego.
-static func yugi_deck(path: String) -> Dictionary:
+static func yugi_deck(path: String, fair_shuffle := false) -> Dictionary:
 	var name := path.trim_prefix(YUGI_PREFIX)
 	if not path.begins_with(YUGI_PREFIX) or not YUGI.has(name): return {}
-	return {"main": YUGI[name], "side": [], "fusion": []}
+	return {"main": EXODIA_FAIR if fair_shuffle and name == "exodia" else YUGI[name], "side": [], "fusion": []}

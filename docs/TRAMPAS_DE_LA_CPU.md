@@ -1,8 +1,11 @@
 # Las trampas de la CPU
 
 Cómo hacía trampa Konami en *Power of Chaos: Yugi the Destiny*. No son cosas de este
-remake: el motor es un porte del ejecutable original y las conserva tal cual. Entre
+remake: el motor es un porte del ejecutable original y las conserva por defecto. Entre
 paréntesis va la rutina original; el código está en `game/duel/core/`.
+
+Las tres que afectan al juego de Yugi se pueden quitar, cada una por su lado, en
+Configuración → **Rival**. Al final se explica qué cambia.
 
 ## 1. El corazón de las cartas: Exodia amañado
 
@@ -60,8 +63,57 @@ El mazo de Yugi depende de tu racha y de cuántas cartas tengas (`0x437c60`). Si
 victorias pueden tocarte los difíciles; si encadenas derrotas, los fáciles. Con el 90 % de
 la colección, uno de cada tres duelos es contra un mazo difícil.
 
+## Qué cambia al quitarlas
+
+Medido con duelos simulados de la IA contra un bot sencillo:
+
+| Ajuste | Qué hace la CPU | Efecto medido |
+|---|---|---|
+| Piezas de Exodia: *Baraja justa* | Baraja como tú | El deck nuevo de Exodia cambia de lista (más robo y defensa) para no perder fuerza. Con él Yugi gana el 66 % de los duelos; con la lista amañada ganaba el 51 % |
+| Cartas boca abajo: *No las ve* | Supone 1200 de ATK y de DEF | Contra un bot que juega tapado cambian entre el 60 y el 85 % de los duelos, con un porcentaje de victorias parecido |
+| Card Destruction: *Con criterio* | La usa solo si no tiene nada útil en la mano | En `cpuk`, de usar 29 de 34 copias robadas pasa a 10 de 34 |
+
+Los ajustes van en los bits 16 a 19 de las opciones del duelo, que el original no usa. Una
+repetición grabada con la baraja justa se ve bien en este remake, pero no en el juego original.
+
+## Cartas que no sabe usar
+
+Esto no es trampa, sino lo contrario: la IA original lleva cartas que casi nunca juega. El
+motivo es el orden de su turno. Mira sus magias **antes** de invocar, cuando aún no tiene a
+quién equipar, y tras invocar pasa directa a la batalla (`FUN_00583cf0`). Otras cartas no
+tienen ninguna regla que las active.
+
+Con *Juego de Yugi: Usa bien sus cartas* da un repaso más a sus magias tras invocar
+(`duel_ai.gd`). Medido con duelos simulados; las cantidades son copias usadas de copias
+robadas:
+
+| Carta | Original | Usa bien sus cartas |
+|---|---|---|
+| Legendary Sword | 7 de 29 | 25 de 28 |
+| Book of Secret Arts | 14 de 27 | 24 de 25 |
+| Dark Energy | 11 de 23 | 24 de 24 |
+| Dragon Treasure | 4 de 13 | 11 de 13 |
+| Castle Walls | 0 | 10 de 18 |
+| De-Spell contra magias de campo | 0 | 11 de 16 |
+| Stop Defense | 0 | 3 de 18 |
+| Reverse Trap | 0 | 7 de 53 |
+
+Stop Defense y Reverse Trap salen poco porque solo las gasta cuando le sirven. También
+aprende a usar Dragon Capture Jar, y elige mejor cuándo jugar Change of Heart.
+
+La dificultad apenas cambia: en 40 duelos por deck, Yugi gana entre 0 y 5 puntos más. Las cartas que ya usaba bien (Trap Hole, Mirror Force,
+Waboku, las de daño directo...) no cambian.
+
+Polymerization sí la sabe usar el original, siempre que tenga los materiales y la fusión en su
+deck. Tampoco falla Remove Trap: la juega cuando hay una trampa que destruir.
+
+Con todos los ajustes en Original la IA no cambia: 96 duelos simulados, con 6 decks, salieron
+idénticos comando a comando a los de la versión anterior a estos cambios. Con la IA mejorada,
+12 de 12 repeticiones reprodujeron el mismo resultado.
+
 ## Cómo aprovecharlo
 
-- Contra Exodia no esperes: la CPU suele tener las piezas tras robar unas 20 cartas.
+- Contra Exodia no esperes: la CPU suele tener las piezas tras robar unas 20 cartas (con la baraja
+  original).
 - Coloca boca abajo monstruos con mucha DEF. Puede que la CPU sepa cuánto tienen, pero ataca
   como si no lo supiera.

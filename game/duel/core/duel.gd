@@ -50,6 +50,7 @@ func start_replay(replay: Ydr) -> void:
 	game_mode = GAME_REPLAY
 	native_version = replay.duel_version
 	options = replay.options
+	fair = options & FAIR_MASK
 	seed = replay.seed
 	for p in 2:
 		_load_deck(p, replay.decks[p])
@@ -73,6 +74,7 @@ func start_normal(decks: Array[Dictionary], opts: int, rand_seed: int, mode := G
 	game_mode = mode
 	native_version = 100
 	options = opts
+	fair = opts & FAIR_MASK if mode == GAME_NORMAL else 0
 	seed = rand_seed
 	_incoming.clear()
 	_incoming_pos = 0

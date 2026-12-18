@@ -36,9 +36,17 @@ var prize_cards := 0
 var loss_cards := 0
 ## Yugi: los premios salen antes de entre las cartas que faltan en la coleccion.
 var prize_new_first := false
-## Yugi: mazos de la IA. Los del juego, esos y los de RivalDeckChoice.YUGI, o solo estos.
-const RIVAL_DECKS := ["original", "mixed", "new"]
+## Yugi: mazos de la IA. Los del juego, todos, los nuevos y los del jugador, o los marcados uno a
+## uno en la lista (RivalDecks.enabled).
+const RIVAL_DECKS := ["original", "mixed", "new", "custom"]
 var rival_decks := "original"
+var rival_hidden := false   # la lista no enseña las cartas de un deck hasta enfrentarlo
+## Yugi: ventajas de la CPU original que se quitan (docs/TRAMPAS_DE_LA_CPU.md).
+var fair_shuffle := false   # no sube las piezas de Exodia al barajar
+var fair_blind := false     # no conoce los monstruos boca abajo del jugador
+var fair_discard := false   # usa Card Destruction segun su propia mano
+## Yugi: la CPU sabe jugar las cartas que el original desaprovecha (duel_ai.gd).
+var smart_cards := false
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -80,6 +88,11 @@ func reload_preferences() -> void:
 	prize_new_first = bool(config.get_value("launcher", "prize_new_first", false))
 	rival_decks = str(config.get_value("launcher", "rival_decks", "original"))
 	if rival_decks not in RIVAL_DECKS: rival_decks = "original"
+	fair_shuffle = bool(config.get_value("launcher", "fair_shuffle", false))
+	fair_blind = bool(config.get_value("launcher", "fair_blind", false))
+	fair_discard = bool(config.get_value("launcher", "fair_discard", false))
+	smart_cards = bool(config.get_value("launcher", "smart_cards", false))
+	rival_hidden = bool(config.get_value("launcher", "rival_hidden", false))
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -95,6 +108,11 @@ func camera_layout() -> Dictionary:
 	if camera != "custom": return DuelCamera.fixed(camera)
 	if camera_tilt == 0.0 and camera_turn == 0.0: return {}
 	return DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
+
+## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*).
+func fair_options() -> int:
+	return (DuelBase.FAIR_SHUFFLE if fair_shuffle else 0) | (DuelBase.FAIR_BLIND if fair_blind else 0) \
+			| (DuelBase.FAIR_DISCARD if fair_discard else 0) | (DuelBase.FAIR_SMART if smart_cards else 0)
 
 func save_preferences() -> void:
 	var config := ConfigFile.new()
@@ -120,6 +138,11 @@ func save_preferences() -> void:
 	config.set_value("launcher", "loss_cards", loss_cards)
 	config.set_value("launcher", "prize_new_first", prize_new_first)
 	config.set_value("launcher", "rival_decks", rival_decks)
+	config.set_value("launcher", "fair_shuffle", fair_shuffle)
+	config.set_value("launcher", "fair_blind", fair_blind)
+	config.set_value("launcher", "fair_discard", fair_discard)
+	config.set_value("launcher", "smart_cards", smart_cards)
+	config.set_value("launcher", "rival_hidden", rival_hidden)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()

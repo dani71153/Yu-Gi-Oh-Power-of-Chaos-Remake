@@ -499,7 +499,7 @@ func f57a1d0(p: int) -> int:
 func f57da00(p: int) -> int:
 	var total := 0
 	for z in range(5):
-		total += f547c60(p, z)
+		total += _seen_atk(z) if p == 0 else f547c60(p, z)
 	return total
 
 ## FUN_0057dad0: cuenta piezas de Exodia en el campo de la CPU.
@@ -811,6 +811,22 @@ func f57d2c0(p: int, id: int) -> int:
 			return i
 	return -1
 
+## Con FAIR_BLIND la CPU supone un monstruo corriente donde el original lee el real.
+const HIDDEN_ATK := 1200
+const HIDDEN_DEF := 1200
+
+## El monstruo del jugador en la zona z esta boca abajo y la CPU no puede conocerlo.
+func _unseen(z: int) -> bool:
+	if (fair & FAIR_BLIND) == 0 or z < 0 or z > 4: return false
+	var zone := DuelMem.zone(0, z)
+	return (m.u32(zone) & 0xfff) != 0 and (m.u16(zone + 6) & 2) == 0
+
+func _seen_atk(z: int) -> int:
+	return HIDDEN_ATK if _unseen(z) else f547c60(0, z)
+
+func _seen_def(z: int) -> int:
+	return HIDDEN_DEF if _unseen(z) else f547c80(0, z)
+
 ## FUN_0057d6f0: mayor ATK/DEF disponible, revelando temporalmente cartas ocultas.
 func f57d6f0(p: int, exclude: int, atk: int, defense: int) -> int:
 	return _n_best_stat(p, exclude, atk, defense, false)
@@ -836,6 +852,9 @@ func _n_best_stat(p: int, exclude: int, atk: int, defense: int, index_result: bo
 		var value := 0
 		var attack_value := _s32c(m.u32(tmp + 4))
 		var defense_value := _s32c(m.u32(tmp + 8))
+		if (p & 1) == 0 and _unseen(z):
+			attack_value = HIDDEN_ATK
+			defense_value = HIDDEN_DEF
 		if atk != 0 and attack_value >= 0:
 			value = attack_value
 		if defense != 0 and value <= defense_value:
@@ -1411,7 +1430,7 @@ func f57d330(idx: int) -> int:
 		var tmp := m.local(12)
 		for z in range(5):
 			f546470(0, z, tmp)
-			strongest = maxi(strongest, _s32c(m.u32(tmp + 4)))
+			strongest = maxi(strongest, HIDDEN_ATK if _unseen(z) else _s32c(m.u32(tmp + 4)))
 		for i in range(n):
 			var target := m.u16(0xa11624 + i * 4) & 0xfff
 			var attack := f445810(target)

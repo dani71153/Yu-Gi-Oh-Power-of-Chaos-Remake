@@ -113,6 +113,7 @@ func _ready() -> void:
 	_apply()
 	add_child(_controls)
 	_controls.exit_requested.connect(_request_exit)
+	_controls.challenge_requested.connect(_challenge)
 	_controls.update_requested.connect(_request_update)
 	add_child(_release_footer)
 	Updates.changed.connect(_update_badge)
@@ -268,7 +269,18 @@ func _choose(index: int) -> void:
 	_continue_duel.choose_game(_open_game.bind(index))
 
 
+## Duelo contra un deck de la lista del Rival; descarta antes el duelo a medias, si lo hay.
+func _challenge(key: String) -> void:
+	if _leaving: return
+	_continue_duel.choose_game(_leave_to.bind(func(cover: CanvasLayer) -> void: Game.challenge_rival(key, cover)))
+
+
 func _open_game(index: int) -> void:
+	_leave_to(func(cover: CanvasLayer) -> void: Game.open_title(Game.GAMES[index], "", cover))
+
+
+## Funde a negro y llama a `open` con la cubierta, que retira la pantalla siguiente.
+func _leave_to(open: Callable) -> void:
 	_leaving = true
 	_continue_duel.disabled = true
 	_controls.set_process_input(false)
@@ -285,7 +297,7 @@ func _open_game(index: int) -> void:
 	tween.set_parallel(true)
 	tween.tween_property(_music, "volume_db", SILENT_DB, EXIT_FADE)
 	tween.tween_property(black, "modulate:a", 1.0, EXIT_FADE)
-	tween.chain().tween_callback(Game.open_title.bind(Game.GAMES[index], "", cover))
+	tween.chain().tween_callback(open.bind(cover))
 
 
 func _process(delta: float) -> void:
