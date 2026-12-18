@@ -1259,7 +1259,7 @@ func _native_card(card_id: int, center: Vector2, size: Vector2, face_up: bool, s
 	# La cache de mano es una textura propia: el id permite reconocer la carta dibujada.
 	s.set_meta("card", card_id if face_up else -1)
 	#41f130 cachea la carta grande a escala0x8000 con muestreo discreto.
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if tex.has_meta("enlarged") else CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = size / tex.get_size()
 	s.position = center
 	s.rotation = (PI / 2 if sideways else 0.0) + (PI if flipped else 0.0)

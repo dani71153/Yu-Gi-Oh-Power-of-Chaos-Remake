@@ -88,9 +88,27 @@ def enlarge(picture, scale=SCALE, woven=False):
     return Image.fromarray(np.dstack([result[..., ::-1], alpha]))
 
 
+def card_thumbnails(resources, target):
+    """Miniaturas al doble, reducidas desde la carta completa: es detalle real, no ampliado.
+
+    A x3 se verian dentadas en la bolsa de cartas, que las dibuja al 70 % y sin mipmaps.
+    """
+    count = 0
+    (target / "common/mini").mkdir(parents=True, exist_ok=True)
+    for source in sorted((resources / "common/mini").iterdir()):
+        full = next(iter((resources / "common/card").glob(source.stem + ".*")), None)
+        if source.suffix.lower() not in (".webp", ".png") or full is None:
+            continue
+        width, height = Image.open(source).size
+        card = Image.open(full).convert("RGB").resize((width * 2, height * 2), Image.LANCZOS)
+        card.save(target / "common/mini" / (source.stem + ".webp"), quality=95, method=4)
+        count += 1
+    return count
+
+
 def build(resources, packs):
     target = packs / PACK_ID
-    count = 0
+    count = card_thumbnails(resources, target)
     for folder, skipped in GROUPS:
         for source in sorted((resources / folder).rglob("*")):
             if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped:
@@ -100,7 +118,7 @@ def build(resources, packs):
             enlarge(Image.open(source), woven=source.stem in WOVEN).save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
-    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "2", "logical_size": "original"}
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "3", "logical_size": "original"}
     (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return count
 

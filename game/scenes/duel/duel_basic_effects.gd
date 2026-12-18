@@ -51,10 +51,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 		d["hide"] = [d["center"]]
 		var texture: Texture2D = CardDB.card_texture(d.get("card", 0), true) if flags & 2 else Assets.texture("common/mini/card_ura.png")
 		if texture:
-			var image := texture.get_image().duplicate() as Image
-			var quarter_turns := (flags & 1) + p * 2
-			for turn in quarter_turns: image.rotate_90(CLOCKWISE)
-			d["special_texture"] = ImageTexture.create_from_image(image)
+			d["special_texture"] = _turned(texture.get_image().duplicate(), texture.get_size(), (flags & 1) + p * 2)
 			# 4394a0 -> 523740 pide _rand() por fila en cada fotograma dibujado entre c64 y c320:
 			# es el mismo rand() del CRT que usan las reglas, asi que el efecto avanza la
 			# aleatoriedad del duelo (traza Frida 2026-10-08: 2088 llamadas desde 52386c). El
@@ -166,9 +163,11 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 		var texture: Texture2D = CardDB.card_texture(d["card"], not hand) if flags & 2 else Assets.texture("common/card/card_ura.png" if hand else "common/mini/card_ura.png")
 		if texture:
 			var image := texture.get_image().duplicate() as Image
-			if hand: image.resize(int(Geometry.HAND_SIZE.x * float(Geometry.hand_pose(d["center"])[0])), int(Geometry.HAND_SIZE.y * float(Geometry.hand_pose(d["center"])[0])), Image.INTERPOLATE_NEAREST)
-			for turn in (flags & 1) + p * 2: image.rotate_90(CLOCKWISE)
-			d["break_texture"] = ImageTexture.create_from_image(image)
+			var size := texture.get_size()
+			if hand:
+				image.resize(int(Geometry.HAND_SIZE.x * float(Geometry.hand_pose(d["center"])[0])), int(Geometry.HAND_SIZE.y * float(Geometry.hand_pose(d["center"])[0])), Image.INTERPOLATE_NEAREST)
+				size = image.get_size()
+			d["break_texture"] = _turned(image, size, (flags & 1) + p * 2)
 		if _break_noise.is_empty():
 			# 52d6f0 explicitly calls srand(0), then stores low bytes of rand().
 			var state := 0
@@ -627,6 +626,13 @@ static func kaiba_start_banner(counter: int, source: Vector2i) -> Dictionary:
 	if counter < 64: alpha = Math.cos_fx(counter * 2 - 128) >> 8
 	elif counter > 256: alpha = Math.cos_fx(counter * 2) >> 8
 	return {"x":400-width/2, "y":300-height/2, "width":width, "height":height, "alpha":alpha}
+
+## Copia girada que se mide como la original, aunque un pack traiga la miniatura ampliada.
+static func _turned(image: Image, size: Vector2, quarter_turns: int) -> ImageTexture:
+	for turn in quarter_turns: image.rotate_90(CLOCKWISE)
+	var texture := ImageTexture.create_from_image(image)
+	texture.set_size_override(Vector2i(size) if quarter_turns % 2 == 0 else Vector2i(int(size.y), int(size.x)))
+	return texture
 
 static func _special(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var center: Vector2 = event["center"]
