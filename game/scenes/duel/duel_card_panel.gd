@@ -199,6 +199,10 @@ func _draw_type_bar(rect: Rect2, group: int, tint: Array) -> void:
 	Art.label(self, CardDB.type_name(type), rect.position + Vector2(43.5, 12), 12, Art.INK, 0.0, rect.size.x - 49, 8)
 	var kind := Art.text("normal") if group == CardDB.Group.NORMAL else CardDB.kind_name(_card)
 	Art.plate(self, rect.position + Vector2(43.5, 21), kind.to_upper(), tint[2])
+	if not _large: return
+	# La ficha ya enseña las estrellas una a una; aqui van contadas, a la derecha de la placa.
+	var count := Art.label(self, "x%d" % int(_card.get("level", 0)), rect.position + Vector2(rect.size.x - 8, 28.5), 14, Art.INK, 1.0)
+	draw_texture_rect(Art.icon("star"), Rect2(rect.position + Vector2(rect.size.x - 8 - count - 19, 20.5), Vector2(16, 16)), false)
 
 
 func _draw_bar_back(rect: Rect2, tint: Array) -> void:

@@ -48,9 +48,22 @@ var shake := "strong"            # temblor de los combates modernos (duel_shake.
 const TRIBUTE_STYLES := ["modern", "original"]
 var tribute_style := "modern"
 ## Duelo de Yugi: activacion de magias y trampas (duel_spell_fx.gd). "auto" = entera la primera vez
-## y corta si se repite la carta o ya hubo otra en el turno.
+## y corta si se repite la carta.
 const SPELL_STYLES := ["auto", "full", "short", "original"]
 var spell_style := "auto"
+## Duelo de Yugi: ritmo de esas animaciones.
+const EFFECT_SPEEDS := {"fast": 1.4, "normal": 1.0, "slow": 0.65}
+var effect_speed := "normal"
+## Duelo de Yugi: hojas, niebla, burbujas... en los bordes segun el terreno (duel_ambient.gd).
+var field_ambient := true
+## Duelo de Yugi: al pasar el cursor, a quien afecta cada carta, y el sello de los equipos
+## (duel_aids.gd); "original" = los iconos azules.
+const HOVER_AIDS := ["modern", "original"]
+var hover_aids := "modern"
+## Duelo de Yugi: marca en las magias y trampas propias que se pueden activar (duel_usable.gd).
+const USABLE_CARDS := ["both", "edge", "seal", "off"]
+var usable_cards := "both"
+var summon_marks := true         # y sello en los monstruos de la mano que se pueden invocar
 const FUSION_STYLES := ["modern", "original"]
 var fusion_style := "modern"
 ## Duelo de Yugi: dibujo de la mesa (duel_modern_field.gd).
@@ -132,6 +145,14 @@ func reload_preferences() -> void:
 	if shake not in SHAKES: shake = "strong"
 	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
 	if spell_style not in SPELL_STYLES: spell_style = "auto"
+	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
+	if not EFFECT_SPEEDS.has(effect_speed): effect_speed = "normal"
+	field_ambient = bool(config.get_value("launcher", "field_ambient", true))
+	hover_aids = str(config.get_value("launcher", "hover_aids", "modern"))
+	if hover_aids not in HOVER_AIDS: hover_aids = "modern"
+	usable_cards = str(config.get_value("launcher", "usable_cards", "both"))
+	if usable_cards not in USABLE_CARDS: usable_cards = "both"
+	summon_marks = bool(config.get_value("launcher", "summon_marks", true))
 	tribute_style = str(config.get_value("launcher", "tribute_style", "modern"))
 	if tribute_style not in TRIBUTE_STYLES: tribute_style = "modern"
 	fusion_style = str(config.get_value("launcher", "fusion_style", "modern"))
@@ -205,6 +226,11 @@ func save_preferences() -> void:
 	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "spell_style", spell_style)
+	config.set_value("launcher", "effect_speed", effect_speed)
+	config.set_value("launcher", "field_ambient", field_ambient)
+	config.set_value("launcher", "hover_aids", hover_aids)
+	config.set_value("launcher", "usable_cards", usable_cards)
+	config.set_value("launcher", "summon_marks", summon_marks)
 	config.set_value("launcher", "tribute_style", tribute_style)
 	config.set_value("launcher", "fusion_style", fusion_style)
 	config.set_value("launcher", "field", field)

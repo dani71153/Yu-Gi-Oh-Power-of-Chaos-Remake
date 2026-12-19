@@ -61,6 +61,7 @@ var _menu_action := 0
 var _menu_tries := 0
 ## El clic izquierdo final ya se envio: se suelta la carta en cuanto el motor lo lea.
 var _menu_unlock_pending := false
+var _usable: Node2D = null
 ## `start_options`: opciones de 0x5418a0 (bit 0 = quien empieza) que deja el piedra-papel-tijera
 ## en DAT_005af770; -1 = sin janken (empieza la CPU, como hasta ahora).
 var _start_options := -1
@@ -189,6 +190,16 @@ func _ready() -> void:
 		camera.visual = _visual
 		camera.phase_bar = _phase_bar
 		add_child(camera)
+	if game == "yugi" and (LauncherSettings.usable_cards != "off" or LauncherSettings.summon_marks):
+		_usable = preload("res://scenes/duel/duel_usable.gd").new()
+		_usable.style = LauncherSettings.usable_cards
+		_usable.monsters = LauncherSettings.summon_marks
+		_usable.duel = _duel
+		_usable.board = _board
+		_usable.asking = _choosing_card
+		_usable.drawing = _effect_showing
+		_usable.hand = _hand_sprite
+		add_child(_usable)
 	if not checkpoint_to_resume.is_empty():
 		if not checkpoint_to_resume.initial:
 			Checkpoint.restore_board(self, checkpoint_to_resume)
@@ -557,6 +568,26 @@ func _help_pos(h: Dictionary) -> Vector2:
 func _waiting_for_player() -> bool:
 	return (_duel.m.u16(0xa133f2) & 1) == 0 and not _duel.draw_wait_open() and not _duel.is_running() 			and _duel.m.u16(DuelMem.QUEUE_COUNT) == 0 and _duel.m.u8(0xa16180) >= 2 			and _duel.m.u8(0xa16180) < 8
 
+## El jugador puede elegir una carta suya: nada en marcha, ni cuadros, ni objetivos pendientes.
+func _choosing_card() -> bool:
+	return not _finished and (_duel.m.u8(0xa13408) & 2) == 0 and _duel.dialog_open.is_empty() and _duel.list_open.is_empty() \
+			and _waiting_for_player() and not _visual.busy()
+
+
+## Alguna capa de animacion moderna sigue dibujando.
+func _effect_showing() -> bool:
+	for layer: Node2D in [_spell_fx, _attack_fx, _tribute_fx, _fusion_fx, _draw_fx]:
+		if layer != null and layer.busy(): return true
+	return _spell_fx != null and (_spell_fx.stars.busy() or _spell_fx.families.busy() or _spell_fx.tricks.busy())
+
+
+## Carta dibujada en ese puesto de la mano propia, o null.
+func _hand_sprite(i: int) -> Sprite2D:
+	for entry: Array in _hand_sprites:
+		if entry[0] == i and is_instance_valid(entry[1]): return entry[1]
+	return null
+
+
 func _attackers_available() -> int:
 	var available := 0
 	var help := _duel.help_index
@@ -767,6 +798,7 @@ func _redraw() -> void:
 	if _duel == null:
 		return
 	super._redraw()
+	if _usable != null: _usable.dress()
 	for p in 2:
 		if _duel.m.u8(0xa11947 + p * DuelMem.PLAYER_SIZE) > 0:
 			_register_card(DuelGeometry.DECK[p], CARD_SIZE, p, 13, 0, 0, false)

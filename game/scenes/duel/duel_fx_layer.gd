@@ -12,6 +12,16 @@ const ATTRIBUTE_TONES := {
 	"fire": Color(1.0, 0.36, 0.08), "earth": Color(1.0, 0.58, 0.16), "wind": Color(0.2, 0.95, 0.5),
 }
 
+## Trazos de los jeroglificos de las magias, en una caja de -1 a 1.
+const GLYPHS := [
+	[[Vector2(0, 0.9), Vector2(0, -0.1), Vector2(-0.35, -0.5), Vector2(-0.2, -0.9), Vector2(0.2, -0.9), Vector2(0.35, -0.5), Vector2(0, -0.1)], [Vector2(-0.45, 0.1), Vector2(0.45, 0.1)]],
+	[[Vector2(-0.9, 0), Vector2(-0.3, -0.45), Vector2(0.4, -0.4), Vector2(0.9, 0.05), Vector2(0.2, 0.35), Vector2(-0.4, 0.3), Vector2(-0.9, 0)], [Vector2(0.1, 0.35), Vector2(0.0, 0.8), Vector2(0.4, 0.75)]],
+	[[Vector2(-0.8, -0.3), Vector2(-0.4, 0), Vector2(0, -0.3), Vector2(0.4, 0), Vector2(0.8, -0.3)], [Vector2(-0.8, 0.3), Vector2(-0.4, 0.6), Vector2(0, 0.3), Vector2(0.4, 0.6), Vector2(0.8, 0.3)]],
+	[[Vector2(-0.75, 0.65), Vector2(0, -0.75), Vector2(0.75, 0.65), Vector2(-0.75, 0.65)], [Vector2(-0.35, 0), Vector2(0.35, 0)]],
+	[[Vector2(-0.5, 0.8), Vector2(-0.5, -0.8), Vector2(0.5, -0.8), Vector2(0.5, 0.8)], [Vector2(0, -0.35), Vector2(0, 0.35)]],
+]
+
+var tempo := 1.0                    # ritmo de las magias (LauncherSettings.EFFECT_SPEEDS)
 var _visual: Node2D
 var _light: Node2D
 var _face: Node2D
@@ -159,6 +169,11 @@ static func _card_texture(card: int, face: bool) -> Texture2D:
 ## Tic de la simulacion dentro del evento activo, con su fraccion.
 func _tick() -> float:
 	return float(_visual.frame) + _visual.between()
+
+
+## Tics que dura un tramo con el ritmo elegido; `speed` 2 = version corta.
+func _paced(ticks: int, speed := 1.0) -> int:
+	return maxi(int(ticks / (tempo * minf(speed, 2.0))), 1)
 
 
 # --- pinceles ----------------------------------------------------------------------------------

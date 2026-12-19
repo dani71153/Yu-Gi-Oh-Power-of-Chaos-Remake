@@ -11,9 +11,14 @@ const PINK := Color(1.0, 0.16, 0.6)
 const ICE := Color(0.4, 0.8, 1.0)
 const VIOLET := Color(0.65, 0.25, 1.0)
 const Hole := preload("res://scenes/duel/duel_spell_hole.gdshader")
+const Stars := preload("res://scenes/duel/duel_spell_stars.gd")
+const Families := preload("res://scenes/duel/duel_spell_families.gd")
+const Tricks := preload("res://scenes/duel/duel_spell_tricks.gd")
 
-## Cartas con efecto propio, por id interno.
-const SIGNATURES := {335: "hole", 1002: "pit", 1056: "mirror"}
+## Cartas con efecto propio, por id interno; las demas con dibujo estan en Families.CARDS y
+## Tricks.TRICKS.
+const SIGNATURES := {335: "hole", 1002: "pit", 1056: "mirror",
+	336: "raigeki", 1008: "reborn", 347: "swords", 1027: "heart", 1010: "pot"}   # duel_spell_stars.gd
 const FULL := 30            # tics de la activacion entera y de la corta; la original son 17
 const SHORT := 12
 const AGAIN := 1            # carta que ya se activo y sigue en la mesa: solo brilla
@@ -34,18 +39,12 @@ const WALL_IDLE := 0.55
 const BEAM := 0.5
 const PANELS := 8
 
-## Trazos de los jeroglificos del circulo, en una caja de -1 a 1.
-const GLYPHS := [
-	[[Vector2(0, 0.9), Vector2(0, -0.1), Vector2(-0.35, -0.5), Vector2(-0.2, -0.9), Vector2(0.2, -0.9), Vector2(0.35, -0.5), Vector2(0, -0.1)], [Vector2(-0.45, 0.1), Vector2(0.45, 0.1)]],
-	[[Vector2(-0.9, 0), Vector2(-0.3, -0.45), Vector2(0.4, -0.4), Vector2(0.9, 0.05), Vector2(0.2, 0.35), Vector2(-0.4, 0.3), Vector2(-0.9, 0)], [Vector2(0.1, 0.35), Vector2(0.0, 0.8), Vector2(0.4, 0.75)]],
-	[[Vector2(-0.8, -0.3), Vector2(-0.4, 0), Vector2(0, -0.3), Vector2(0.4, 0), Vector2(0.8, -0.3)], [Vector2(-0.8, 0.3), Vector2(-0.4, 0.6), Vector2(0, 0.3), Vector2(0.4, 0.6), Vector2(0.8, 0.3)]],
-	[[Vector2(-0.75, 0.65), Vector2(0, -0.75), Vector2(0.75, 0.65), Vector2(-0.75, 0.65)], [Vector2(-0.35, 0), Vector2(0.35, 0)]],
-	[[Vector2(-0.5, 0.8), Vector2(-0.5, -0.8), Vector2(0.5, -0.8), Vector2(0.5, 0.8)], [Vector2(0, -0.35), Vector2(0, 0.35)]],
-]
-
 var style := "auto"                # "auto", "full" o "short"
 var attack: Node2D                 # duel_attack_fx.gd: rompe los monstruos de Fuerza de Espejo
 
+var stars: Node2D                  # los efectos de las cinco magias grandes
+var families: Node2D               # equipos, campos, daño, curacion y las de un solo objetivo
+var tricks: Node2D                 # las nueve cartas con caracter propio
 var _under: Node2D                 # el remolino, bajo todo lo demas
 var _time := 0.0
 var _act := {}                     # activacion en curso: p, z, at, object, texture, trap, full, tag, u, age, held
@@ -58,8 +57,6 @@ var _wall := {}                    # p, open, age, idle, speed, closing, ghost, 
 var _beams: Array = []             # {to, age}
 var _seen := {}                    # cartas ya vistas en este duelo, por id
 var _used: Array = []              # objetos de la mesa que ya se activaron
-var _turn := -1
-var _fresh := true                 # aun no se ha activado nada en este turno
 
 
 func _init() -> void:
@@ -71,18 +68,34 @@ func _init() -> void:
 	_under.draw.connect(_draw_under)
 	add_child(_under)
 	move_child(_under, 0)
+	stars = Stars.new()
+	add_child(stars)
+	families = Families.new()
+	add_child(families)
+	tricks = Tricks.new()
+	add_child(tricks)
 
 
 func setup(visual: Node2D) -> void:
 	_visual = visual
 	_visual.on_spell = _activate
 	_visual.on_spell_break = _take_down
+	_visual.on_spell_flight = _notice
+	for layer: Node2D in [stars, families, tricks]: layer.tempo = tempo
+	stars._visual = visual
+	families._visual = visual
+	families.attack = attack
+	tricks._visual = visual
+	tricks.attack = attack
 	reset()
 
 
 func reset() -> void:
 	_release()
 	if _visual != null: _forget(false)
+	stars.reset()
+	families.reset()
+	tricks.reset()
 	_glows.clear()
 	_effect = {}
 	_hole = {}
@@ -92,8 +105,6 @@ func reset() -> void:
 	_beams.clear()
 	_seen.clear()
 	_used.clear()
-	_turn = -1
-	_fresh = true
 	_refresh()
 
 
@@ -108,23 +119,30 @@ func _refresh() -> void:
 
 ## Un clic acaba la activacion que se esta viendo.
 func skip() -> bool:
-	if _act.is_empty() or not is_same(_visual.active.get("spell_tag"), _act["tag"]): return false
+	if not ["spell_tag", "star_tag", "family_tag", "fan_tag"].any(func(tag: String) -> bool: return _visual.active.has(tag)): return false
 	if _visual.frame >= int(_visual.active["frames"]) - 1: return false
 	_visual.active["frames"] = _visual.frame + 1
+	stars.hurry()
+	families.hurry()
+	tricks.hurry()
 	return true
 
 
 # --- avisos de la presentacion -----------------------------------------------------------------
 
+## Un vuelo, un cambio de campo o unos LP: los dibuja el efecto al que pertenezcan.
+func _notice(event: Dictionary) -> int:
+	var ticks: int = stars.notice(event)
+	if ticks <= 0: ticks = families.notice(event)
+	return ticks if ticks > 0 else tricks.notice(event)
+
+
 ## Se activa la carta de la casilla `z`. Devuelve los tics que debe durar; 0 = animacion original.
-func _activate(event: Dictionary, z: int, trap: bool, turn: int) -> int:
+func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	var p := int(event.get("p", 0)) & 1
 	var object: Dictionary = _visual.table.field[p][z]
 	var card := int(event.get("card", -1))
 	if object.is_empty() or int(object.get("card", -1)) != card: return 0
-	if turn != _turn:
-		_turn = turn
-		_fresh = true
 	var again := _used.any(func(other: Dictionary) -> bool: return is_same(other, object))
 	if again and style != "full":
 		_glows.append({"p": p, "z": z, "tone": PINK if trap else TEAL, "age": 0.0})
@@ -132,26 +150,44 @@ func _activate(event: Dictionary, z: int, trap: bool, turn: int) -> int:
 	if not again: _used.append(object)
 	var known := _seen.has(card)
 	_seen[card] = true
-	var full := style == "full" or (style == "auto" and _fresh and not known)
-	_fresh = false
+	var family := Families.kind_of(card) + Tricks.trick_of(card)
+	var full := style == "full" or (style == "auto" and not known and not Families.brief(family))
 	var tag := {}
 	event["spell_tag"] = tag
 	_release()
 	_act = {"p": p, "z": z, "at": DuelGeometry.zone(p, z), "object": object, "texture": CardDB.card_texture(card), "trap": trap,
-		"full": full, "tag": tag, "u": -1.0, "age": 0.0, "held": false}
+		"full": full, "tag": tag, "u": -1.0, "age": 0.0, "held": false, "span": float(_paced(FULL if full else SHORT))}
 	_effect = {}
-	if SIGNATURES.has(card):
-		_effect = {"kind": SIGNATURES[card], "p": p, "z": z, "object": object, "age": 0.0, "idle": 0.0, "begun": false, "speed": 1.0 if style == "full" or (style == "auto" and not known) else 2.0}
-	return FULL if full else SHORT
+	if SIGNATURES.has(card) or family != "":
+		_effect = {"kind": SIGNATURES.get(card, family), "card": card, "p": p, "z": z, "object": object, "age": 0.0, "idle": 0.0, "begun": false, "speed": 1.0 if style == "full" or (style == "auto" and not known) else 2.0}
+	var extra := int(Stars.LEAD.get(_effect.get("kind", ""), 0)) if not _effect.is_empty() else 0
+	return int(_act["span"]) + (_paced(extra, _effect["speed"]) if extra > 0 else 0)
 
 
 ## El motor destruye una carta. 0 = no es cosa de esta capa, 1 = rota, 2 = tragada (sin cristales).
 func _take_down(p: int, z: int) -> int:
+	if families.take_down(p, z): return 2
+	var fallen: int = tricks.fell(p, z)
+	if fallen > 0: return fallen
 	if _effect.is_empty() or z > 4: return 0
 	var object: Dictionary = _visual.table.field[p][z]
 	if object.is_empty() or int(object.get("card", -1)) < 0: return 0
 	var texture := _card_texture(int(object["card"]), bool(object.get("face", true)))
 	match str(_effect["kind"]):
+		"raigeki":
+			if p == int(_effect["p"]): return 0
+			# Con el primero caen todos: los demas los retira el motor despues, ya rotos.
+			if _visual._taken_at(p, z): return 1
+			if attack == null or _visual.attack_style != "modern":
+				stars.strike(p, z)
+				return 0
+			for other in 5:
+				var victim: Dictionary = _visual.table.field[p][other]
+				if int(victim.get("card", -1)) < 0 or _visual._taken_at(p, other): continue
+				stars.strike(p, other)
+				attack.break_card(p, other, Vector2(0, 1 if p == 0 else -1))
+				_spend(p, other, victim)
+			return 1
 		"hole":
 			if _hole.is_empty(): _open_hole()
 			_hole["idle"] = 0.0
@@ -211,14 +247,17 @@ func _release() -> void:
 
 func _process(delta: float) -> void:
 	if _visual == null: return
-	delta = NativeClock.ticks(delta) / NativeClock.HZ
+	var real := NativeClock.ticks(delta) / NativeClock.HZ
+	delta = real * tempo
 	_time += delta
 	if not _act.is_empty(): _advance(delta)
 	if not _effect.is_empty():
-		_effect["age"] += delta
+		_effect["age"] += real
 		if not _resolving():
-			_effect["idle"] += delta
-			if _effect["idle"] > EXPIRES: _effect = {}
+			_effect["idle"] += real
+			if _effect["idle"] > EXPIRES:
+				if _effect["kind"] == "raigeki": _forget(false)
+				_effect = {}
 	_grow(_glows, delta / GLOW)
 	_grow(_falling, delta / SWALLOW)
 	_grow(_pits, delta / PIT)
@@ -237,12 +276,12 @@ static func _grow(list: Array, step: float) -> void:
 
 func _advance(delta: float) -> void:
 	var active: Dictionary = _visual.active
-	if is_same(active.get("spell_tag"), _act["tag"]):
+	if is_same(active.get("spell_tag"), _act["tag"]) and _tick() < float(_act["span"]):
 		if not _act["held"]:
 			_act["held"] = true
 			_visual.offered.append(_act["object"])
 			_visual.table.revision += 1
-		_act["u"] = clampf(_tick() / maxf(float(active["frames"]), 1.0), 0.0, 1.0)
+		_act["u"] = clampf(_tick() / float(_act["span"]), 0.0, 1.0)
 		if float(_act["u"]) > 0.6: _begin_effect()
 	elif float(_act["u"]) >= 0.0:
 		# Termino el tramo: la carta ya esta en su casilla y el circulo se apaga.
@@ -261,6 +300,11 @@ func _begin_effect() -> void:
 	match str(_effect["kind"]):
 		"hole": _open_hole()
 		"mirror": _open_wall()
+		"raigeki", "reborn", "swords", "heart", "pot": stars.begin(_effect["kind"], _effect["p"], _effect["z"], _effect["object"], _effect["speed"])
+		_ when Families.CARDS.has(_effect["card"]): families.begin(_effect["card"], _effect["p"], _effect["z"], _effect["object"], _effect["speed"], (1.0 - float(_act["u"])) * float(_act["span"]))
+		_ when Tricks.TRICKS.has(_effect["card"]):
+			if _effect["kind"] == "anti": stars.reset()   # la tormenta del rival pasa a la trampa
+			tricks.begin(_effect["card"], _effect["p"], _effect["z"], _effect["object"], _effect["speed"], 0.0)
 
 
 ## Abre, espera mientras haya victimas y se cierra. Devuelve {} al terminar.

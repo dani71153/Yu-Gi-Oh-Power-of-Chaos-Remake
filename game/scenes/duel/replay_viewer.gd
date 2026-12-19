@@ -112,6 +112,7 @@ var _attack_fx: Node2D              # duel_attack_fx.gd
 var _tribute_fx: Node2D             # duel_tribute_fx.gd
 var _fusion_fx: Node2D              # duel_fusion_fx.gd
 var _spell_fx: Node2D               # duel_spell_fx.gd
+var _aids: Node2D                   # duel_aids.gd
 var _damage_seen := {}              # golpes ya dibujados
 var _blocked_zones: Node2D
 var _card_stats: DuelCardStats
@@ -129,6 +130,9 @@ var _tutorial: Node2D
 func _setup_presentation(conceal_hand: bool = false) -> void:
 	_duel.card_screen_position_query = _native_card_position
 	# ATK/DEF de los monstruos (0x410890): sobre las cartas y bajo las animaciones.
+	if game == "yugi" and LauncherSettings.hover_aids == "modern" and _allows_modern_panel():
+		_aids = preload("res://scenes/duel/duel_aids.gd").new()
+		add_child(_aids)           # sobre las cartas y bajo sus cifras
 	_card_stats = DuelCardStats.new()
 	add_child(_card_stats)
 	_affect = DuelAffect.new()
@@ -143,6 +147,11 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 	add_child(_visual)
 	_card_stats.setup(_duel, game, _visual.table)
 	_affect.setup(_duel, game)
+	if _aids != null:
+		_affect.hide()
+		_aids.affect = _affect
+		_aids.stats = _card_stats
+		_aids._visual = _visual
 	_card_stats.hides_at = func(pos: Vector2) -> bool: return _visual.hides(pos)
 	_visual_event_pos = 0
 	_visual.reset(_duel)
@@ -193,7 +202,12 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_spell_fx = preload("res://scenes/duel/duel_spell_fx.gd").new()
 				add_child(_spell_fx)
 			_spell_fx.style = _visual.spell_style
+			_spell_fx.tempo = LauncherSettings.EFFECT_SPEEDS[LauncherSettings.effect_speed]
 			_spell_fx.attack = _attack_fx
+			_spell_fx.families.stats = _card_stats
+			_spell_fx.families.field = _field_visual
+			_spell_fx.families.life = _life
+			_spell_fx.tricks.stats = _card_stats
 			_spell_fx.setup(_visual)
 
 
@@ -420,6 +434,10 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
 	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
+	if game == "yugi" and LauncherSettings.field_ambient and _allows_modern_panel():
+		var ambient := preload("res://scenes/duel/duel_ambient.gd").new()
+		ambient.field = _field_visual
+		add_child(ambient)
 	if game == "yugi" and LauncherSettings.attribute_glow and _allows_modern_panel():
 		_glow = preload("res://scenes/duel/duel_attribute_glow.gd").new()
 		_field_visual.add_child(_glow)
@@ -913,7 +931,7 @@ func _start(i: int) -> void:
 		if _glow != null: _glow.reset()
 		if _damage != null: _damage.reset()
 		_damage_seen.clear()
-		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx, _spell_fx]:
+		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx, _spell_fx, _aids]:
 			if layer != null: layer.reset()
 		_card_stats.setup(_duel, game, _visual.table)
 		_affect.setup(_duel, game)
@@ -960,6 +978,7 @@ func _tick_card_stats(delta: float) -> void:
 		_show_live_stats()
 		if _affect != null:
 			_affect.step(_hover_card)
+			if _aids != null and _duel != null: _aids.step(_hover_card)
 		if _life != null and _duel != null:
 			_life.step(_shown_lp())
 		if _damage != null and _duel != null: _watch_damage()
@@ -1138,6 +1157,7 @@ func _redraw() -> void:
 			var defense := z < 5 and bool(obj["defense"])
 			var aloft: bool = _visual != null and _visual.aloft(obj)
 			var card := _card(int(obj["card"]), pos, CARD_SIZE, face_up, defense, p == 1) if not aloft else null
+			if card != null and p == 0: card.set_meta("own_zone", z)
 			if card != null and face_up and game == "joey" and _duel is JoeyPresentationAdapter and int(obj["card"]) in [0x479, 0x47a]:
 				_draw_joey_trap_type(p, z, pos)
 			_register_card(pos, Vector2(CARD_SIZE.y, CARD_SIZE.x) if defense else CARD_SIZE, p, 0 if z < 5 else 5 if z < 10 else 10, z if z < 5 else z - 5 if z < 10 else 0, int(obj["card"]), face_up or p == 0)

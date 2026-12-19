@@ -185,6 +185,7 @@ func _begin(event: Dictionary) -> void:
 	_after = -1.0
 	var p := int(event["p"])
 	_start = Paint.quad(_held, HELD, 0.0) if _pull == "hold" and p == 0 else _deck_quad(p)
+	if event.has("start_quad"): _start = event["start_quad"]   # la suelta Pot of Greed
 	if p == 0: _pull = ""
 	_front = CardDB.card_texture(int(event["card"])) if int(event.get("card", -1)) >= 0 else null
 	_back = Assets.texture("common/card/card_ura.png")

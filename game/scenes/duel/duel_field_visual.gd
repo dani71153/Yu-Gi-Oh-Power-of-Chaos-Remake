@@ -24,6 +24,22 @@ void fragment() {
 }
 """
 
+## Magias de campo modernas (duel_spell_families.gd): la mesa nueva se descubre en circulo.
+const SWEEP_CODE := """
+shader_type canvas_item;
+uniform sampler2D target_image : filter_linear_mipmap, repeat_disable;
+uniform vec2 center = vec2(0.0);
+uniform float radius = 0.0;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	float shown = 1.0 - smoothstep(radius - 14.0, radius, distance(UV * vec2(570.0, 600.0), center));
+	COLOR = tint * mix(texture(TEXTURE, UV), texture(target_image, UV), shown);
+}
+"""
+
 var current_terrain := -1
 var target_terrain := -1
 var previous_terrain := -1
@@ -40,6 +56,7 @@ var _kaiba_wipe := ShaderMaterial.new()
 ## Desplazamiento de la cortinilla mezclado entre ticks de la presentacion.
 var _blend := NativeBlend.new()
 var _displacement := 0
+var _sweep: ShaderMaterial         # mientras la onda cruza la mesa; null = cortinilla original
 
 func _init() -> void:
 	position = Vector2(230, 0)
@@ -122,6 +139,7 @@ func reset(duel: Duel, game: String, tick: int = 0) -> void:
 	_last_tick = tick
 	_last_counter = -1
 	_kaiba_transition = null
+	_sweep = null
 	_show_stable()
 
 func _show_stable() -> void:
@@ -156,6 +174,9 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		_kaiba_transition = KaibaTransition.new() if game == "kaiba" else null
 		_base.texture = intermediate_texture(game)
 	if target_terrain == current_terrain: return
+	if _sweep != null:
+		_show_sweep()
+		return
 	var counter := maxi(0, tick - _start_tick) * 8
 	# Y435cc0 ya ha avanzado ocho unidades en el primer dibujo del cambio.
 	if game == "yugi": counter += 8
@@ -203,6 +224,35 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		_wipe.set_shader_parameter("height_pixels", height)
 		_displacement = int(height / 2) * wipe_progress(counter) / 256
 		_wipe.set_shader_parameter("displacement", _blend.at("wipe", _displacement))
+
+
+## El cambio de campo lo lleva la onda que sale de `at` (punto de la mesa).
+func begin_sweep(at: Vector2) -> void:
+	_sweep = ShaderMaterial.new()
+	_sweep.shader = Shader.new()
+	_sweep.shader.code = SWEEP_CODE
+	_sweep.set_shader_parameter("center", at - Vector2(DuelGeometry.FIELD_X, 0))   # inclinada, la mesa esta en el origen
+
+
+func sweep(radius: float) -> void:
+	if _sweep == null: return
+	_sweep.set_shader_parameter("radius", radius)
+	if target_terrain != current_terrain: _show_sweep()
+
+
+func end_sweep() -> void:
+	if _sweep == null: return
+	_sweep = null
+	current_terrain = target_terrain
+	_show_stable()
+
+
+func _show_sweep() -> void:
+	_base.visible = false
+	_field.texture = texture_for(_game, current_terrain)
+	_field.visible = _field.texture != null
+	_field.material = _sweep
+	_sweep.set_shader_parameter("target_image", texture_for(_game, target_terrain))
 
 
 ## `fraction`: lo que le queda a la presentacion hasta su siguiente tick.

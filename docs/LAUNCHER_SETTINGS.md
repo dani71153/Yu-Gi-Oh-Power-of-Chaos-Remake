@@ -43,6 +43,13 @@ esquina superior; el selector redundante del panel se ha retirado.
   `game/assets/fields`; las casillas no cambian de sitio (`duel_modern_field.gd`).
 - **Color de atributo** (solo Yugi; no en el tutorial ni la demo): la casilla de cada monstruo boca
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
+- **Ambiente del campo** (solo Yugi; no en el tutorial ni la demo): con una magia de campo activa,
+  hojas, niebla, burbujas, viento o arena en los bordes, entre la mesa y las cartas
+  (`duel_ambient.gd`).
+- **Ayudas del cursor** (solo Yugi; no en el tutorial ni la demo): Modernas u Originales. En
+  Modernas, al señalar un campo, un equipo o una carta continua se iluminan los monstruos a los que
+  afecta, con lo que esa carta les da o les quita según el motor, y los equipados llevan un sello
+  (`duel_aids.gd`). En Originales salen los iconos azules (`duel_affect.gd`).
 - **Daño en el campo** (solo Yugi; no en el tutorial ni la demo): la mitad de cada jugador se
   agrieta con 6000, 4000, 2000 y 1000 LP o menos, una pérdida de 1000 o más parte la piedra y
   al recuperar LP las grietas se sellan con oro. `tools/field_damage.py` genera los mapas de
@@ -62,6 +69,11 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Robo de turno** (solo Yugi en PC): Automático, como el original, o Manual: la fase de robo
   espera a que el jugador haga clic en su mazo, tire de la carta o pulse Intro
   (`DuelBase.manual_draw`). Los robos por efecto siguen solos y las repeticiones no cambian.
+- **Cartas activables** (solo Yugi): marca en tu turno las magias (verde) y trampas (rosa) que puedes
+  activar en ese momento, en la mano y en la mesa. Borde y sello, Borde, Sello o No. Lo decide el
+  motor, con la misma regla que ofrece Activar en el menú de la carta.
+- **Monstruos invocables** (solo Yugi): Sello o No. Sello azul en los monstruos de la mano que puedes
+  invocar; se apaga al gastar la invocación del turno.
 - **Animación de robo** (solo Yugi; no en el tutorial ni la demo): Giro, Destino (enseña en
   grande la carta del turno propio; el resto usa Giro) u Original (`duel_draw_fx.gd`).
 - **Ataque** (solo Yugi; no en el tutorial ni la demo): Moderno u Original (la espada). En Moderno
@@ -76,9 +88,21 @@ esquina superior; el selector redundante del panel se ha retirado.
   dos monstruos, según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
 - **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
   Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
-  entera la primera vez y corta si se repite o ya hubo otra en el turno; una carta que sigue en la
+  entera la primera vez y corta si se repite; una carta que sigue en la
   mesa solo brilla. Un clic la salta. Agujero Oscuro, Trap Hole y Fuerza de Espejo tienen efecto
   propio, que sigue las destrucciones que ordena el motor.
+  También Raigeki, Monster Reborn, Swords of Revealing Light, Change of Heart y Pot of Greed
+  (`duel_spell_stars.gd`); la olla se recorta de la carta instalada y ninguno deja nada en la mesa.
+  Otras 33 cartas van por familias (`duel_spell_families.gd`): equipos, campos, daño, curación,
+  Reinforcements, Castle Walls, Stop Defense, De-Spell y Remove Trap. Las cifras y las flechas son la
+  diferencia real de ATK/DEF que calcula el motor; equipos y curaciones usan la activación corta.
+  Las nueve restantes tienen efecto propio (`duel_spell_tricks.gd`): Fissure, Card Destruction,
+  Graceful Charity, Dragon Capture Jar, Two-Pronged Attack, Anti Raigeki, Spellbinding Circle, Waboku
+  (la cúpula vuelve un instante cada vez que para un ataque) y Reverse Trap.
+  De-Spell envuelve la carta en una cinta escrita y la borra; Remove Trap la arranca con una cadena;
+  el duelo espera a las dos (`wait_for`, en `duel_presentation.gd`).
+- **Velocidad de efectos** (solo Yugi): Rápida (1,4×), Normal o Pausada (0,65×). Ritmo de las
+  animaciones de magias y trampas; los tiempos que marca el motor no cambian.
 - **Sacrificio** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
   elegidas se levantan sobre un sello, se deshacen en energía del color de su atributo y esa energía
   trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`).

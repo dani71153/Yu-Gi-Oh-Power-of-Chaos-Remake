@@ -53,7 +53,8 @@ var on_tribute := Callable()       # (aviso, jugador, casilla o cuenta)
 var on_fusion := Callable()        # (aviso, jugador, objeto, cuenta)
 ## Magias y trampas modernas (duel_spell_fx.gd; LauncherSettings.SPELL_STYLES): "original" = 438cc0.
 var spell_style := "original"
-var on_spell := Callable()         # (evento, casilla, trampa, turno) -> tics, o 0 si no la dibuja
+var on_spell := Callable()         # (evento, casilla, trampa) -> tics, o 0 si no la dibuja
+var on_spell_flight := Callable()  # (evento) -> tics del tramo (vuelo, invocacion, campo, giro, LP), o 0 si no lo dibuja
 var on_spell_break := Callable()   # (jugador, casilla) -> 0 nada, 1 rota, 2 tragada
 ## Objetos de la mesa o la mano que esas capas tienen en el aire, y [jugador, casilla, objeto] de
 ## los que ya han deshecho y el motor va a retirar.
@@ -317,7 +318,10 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			Audio.play_sfx("%s/voice/internal/%s.wav" % [game, sound])
 			if game in ["yugi", "kaiba"]:
 				_lp_number[p] = {"zone": -1, "amount": int(e.amount), "start": visual_tick}
-				pending.append({"kind": "lp_hold", "mode": "lp_hold", "p": p, "amount": int(e.amount), "frames": 32})
+				var hold := {"kind": "lp_hold", "mode": "lp_hold", "p": p, "amount": int(e.amount), "frames": 32}
+				# La magia moderna pone su propia cifra.
+				if spell_style != "original" and on_spell_flight.is_valid() and int(on_spell_flight.call(hold)) > 0: _lp_number[p]["by_layer"] = true
+				pending.append(hold)
 				if active.is_empty(): _begin()
 		return
 	if kind == "lp_popup":
@@ -1020,6 +1024,8 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 							m["release"] = true
 					d = {"mode": "marker_wait", "kind": "cmd", "p": p, "frames": 0x7fffffff}
 				0x0b:
+					# El motor empieza a aplicar la carta: lo saben las magias modernas.
+					if spell_style != "original" and on_spell_flight.is_valid(): on_spell_flight.call({"mode": "resolve", "p": p, "zone": int(args[0])})
 					var number: int = args[1]
 					# 4151f0: número!=0 selecciona el eslabón; número0 busca jugador/zona.
 					if number == 0:
@@ -1235,11 +1241,17 @@ func _modern_fusion(d: Dictionary) -> void:
 
 ## Activacion de una carta de la fila de magias y trampas; magic_active.wav conserva su tic.
 func _modern_spell(d: Dictionary) -> void:
+	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position"]:
+		var flight := int(on_spell_flight.call(d)) if on_spell_flight.is_valid() else 0
+		if flight > 0:
+			_by_layer(d, flight)
+			d["native_silent"] = false
+		return
 	if d["mode"] != "card_effect" or d.get("large_activation", true) or d.get("monster", false) or _duel_ref == null: return
 	var loc := int(d.get("loc", -1))
 	var z := loc + int(d.get("c", 0)) if loc == 5 else loc
 	if z < 5 or z > 10: return
-	var ticks := int(on_spell.call(d, z, _duel_ref.cards.type_of(_duel_ref.cards.index_of(int(d["card"]))) == 21, _duel_ref.m.u16(0xa133f0)))
+	var ticks := int(on_spell.call(d, z, _duel_ref.cards.type_of(_duel_ref.cards.index_of(int(d["card"]))) == 21))
 	if ticks <= 0: return
 	_by_layer(d, ticks)
 	d["native_silent"] = false
@@ -1251,6 +1263,12 @@ static func _by_layer(d: Dictionary, ticks: int) -> void:
 	d["by_layer"] = true
 	d["frames"] = ticks
 	d["native_silent"] = true
+
+
+## Una capa pide que el duelo espere a su dibujo; un clic lo corta como a los demas tramos.
+func wait_for(ticks: int) -> void:
+	pending.append({"kind": "spell_hold", "mode": "lp_hold", "frames": ticks, "family_tag": {}})
+	if active.is_empty(): _begin()
 
 
 ## La capa suelta una carta: vuelve a dibujarse donde este.
@@ -1694,7 +1712,7 @@ func advance(delta: float) -> void:
 		if _active_finished():
 			_finish_objects()
 			# 0x43a970: el movimiento del comando 0x84 suena equip.wav al llegar a 0xc0.
-			if active.get("kind", "") == "cmd84":
+			if active.get("kind", "") == "cmd84" and not active.get("by_layer", false):
 				Audio.play_sfx("%s/voice/internal/equip.wav" % game)
 			if active.has("native_lifetime"):
 				overlays.append({"event": active.duplicate(true), "frame": frame})
@@ -1825,7 +1843,7 @@ func _begin_objects() -> void:
 		var dst: Array = active["dst"]
 		# Las referencias del buzon consultan45c140 antes de sacar el objeto.
 		# Resolver al comenzar, no al encolar: otros vuelos pueden cambiar la pila.
-		if src[1] in [12, 13, 14] or (game == "joey" and src[1] == DuelMem.LOC_BANISH):
+		if (src[1] in [12, 13, 14] and not active.has("start_quad")) or (game == "joey" and src[1] == DuelMem.LOC_BANISH):
 			active["from_pos"] = pile_object_position(src[0], src[1], src[2])
 		if dst[1] in [12, 13, 14] or (game == "joey" and dst[1] == DuelMem.LOC_BANISH):
 			active["to_pos"] = pile_object_position(dst[0], dst[1], dst[2])
@@ -1907,7 +1925,7 @@ func _begin_objects() -> void:
 				obj["native_turn"] = turn
 				var estimate: Dictionary = turn.duplicate()
 				while DuelCardTable.field_turn_busy(estimate): DuelCardTable.field_turn_tick(estimate)
-				active["frames"] = int(estimate.tick)
+				if not active.get("by_layer", false): active["frames"] = int(estimate.tick)
 			obj["moving"] = true
 			active["placed"] = obj
 
@@ -2520,7 +2538,7 @@ func _render() -> void:
 	for p in _lp_number:
 		var number: Dictionary = _lp_number[p]
 		var progress := (visual_tick - int(number["start"])) * 16
-		if progress < 0 or number.get("modern", false): continue
+		if progress < 0 or number.get("modern", false) or number.get("by_layer", false): continue
 		var z: int = number["zone"]
 		BasicEffects._damage_number(self, number["amount"], zone(p, z) if z >= 0 else zone(p, 7), progress)
 	# El comando 0x95 solo espera al efecto de sacrificio; lp_hold dibuja desde _lp_number arriba.
