@@ -11,7 +11,9 @@ func f575ed0() -> int:
 		return 1
 	match m.u8(0xa133fc):
 		0: issue((m.u16(0xa133f2) << 15) | 0x50, 0, 0, 0)
-		1: call("f54f470", p, 1)
+		1:
+			if not _draw_allowed(p): return 0
+			call("f54f470", p, 1)
 		2: f56a380(1 - p, 1, 0)
 		_: return 1
 	m.set_u8(0xa133fc, m.u8(0xa133fc) + 1)

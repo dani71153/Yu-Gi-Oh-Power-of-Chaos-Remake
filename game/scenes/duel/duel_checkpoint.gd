@@ -97,6 +97,7 @@ static func restore_board(scene: Node, value: Dictionary) -> void:
 	table.detached.merge(value.table[4])
 	table.revision += 1
 	scene._visual.visual_tick = value.visual_tick
+	scene._visual.draw_phase = -1
 	scene._phase_panel_set(value.phase[0], value.phase[1])
 	scene._ph_intro = 0x200
 	scene._ph_fade = 0x100

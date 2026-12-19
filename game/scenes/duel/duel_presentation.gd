@@ -29,6 +29,39 @@ var hand_positions: Dictionary = {}
 var dropped: Dictionary = {}
 ## Aviso (casilla, boca abajo, soltada) al empezar a jugarse una carta de la mano propia.
 var on_hand_play := Callable()
+## Animacion de robo (LauncherSettings.DRAW_STYLES); la dibuja duel_draw_fx.gd. "original" = 410030.
+var draw_style := "original"
+## "modern": el ataque lo dibuja duel_attack_fx.gd (LauncherSettings.ATTACK_STYLES).
+var attack_style := "original"
+const STRIKE_TICKS := 6
+## Ataque directo moderno: espera ante la pantalla, embestida, y lo que dura el golpe.
+const DIRECT_WAIT := 14
+const DIRECT_RUSH := 8
+const DIRECT_HIT := 34
+const DIRECT_FINAL := 80
+## Objetos de la mesa que esa capa lleva en el aire (siguen en su casilla, sin dibujarse), y
+## [jugador, casilla, objeto] de los que ya ha roto y esperan a que el motor los retire.
+var airborne: Array = []
+var shattered: Array = []
+## Aviso (jugador, casilla) de que una carta se destruye; true = la capa ya la ha roto.
+var on_break := Callable()
+## "modern": los dibujan duel_tribute_fx.gd y duel_fusion_fx.gd (LauncherSettings.TRIBUTE_STYLES y
+## FUSION_STYLES), que reciben los avisos y devuelven los tics que dura cada tramo.
+var tribute_style := "original"
+var fusion_style := "original"
+var on_tribute := Callable()       # (aviso, jugador, casilla o cuenta)
+var on_fusion := Callable()        # (aviso, jugador, objeto, cuenta)
+## Objetos de la mesa o la mano que esas capas tienen en el aire, y [jugador, casilla, objeto] de
+## los que ya han deshecho y el motor va a retirar.
+var offered: Array = []
+var spent: Array = []
+var _tributes := [0, 0]            # ofrecidos por cada jugador, a la espera del monstruo
+var _entrance := {}                # casilla en la que acaba de entrar: {p, zone}
+var _material_out := false         # el siguiente vuelo es el material que ya esta en el remolino
+var _fused := {}                   # monstruo de fusion que espera su sitio: {p, card}
+## Quien esta en su fase de robo; -1 = otra fase, DEALING = reparto inicial (aun no hubo fases).
+const DEALING := -2
+var draw_phase := DEALING
 var _exodia_hidden_centers: Array[Vector2] = []
 var visual_tick := 0
 ## Campo de prioridad nativa negativa: extrae MT antes de Exodia en cada tick.
@@ -87,6 +120,7 @@ func reset(duel: Duel) -> void:
 	_field_value = -1
 	_battle = {"state": 0, "counter": 0, "p": 0, "zone": -1}
 	_phase_was_battle = false
+	draw_phase = DEALING
 	_lp_number = {}
 	_shade_on = false
 	_shade_c = 0
@@ -105,6 +139,10 @@ func reset(duel: Duel) -> void:
 	active.clear()
 	_chain.clear()
 	_sacrifice.clear()
+	_tributes = [0, 0]
+	_entrance = {}
+	_material_out = false
+	_fused = {}
 	_phase_player = -1
 	_attack_player = -1
 	frame = 0
@@ -458,6 +496,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 					# la fase y 460b80 espera todo ese tramo; el dibujo del cambio dura 48.
 					pending.append({"mode": "wait", "frames": 16, "center": Vector2(525, 300)})
 			_phase_player = p
+			_tributes = [0, 0]
 		d = PortraitEffects.normalize(d, duel)
 		if d.is_empty(): return
 		# Jo4166f0(..., 1) registra el retrato en el grupo 2 y Jo416bc0 pide la voz
@@ -551,10 +590,21 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 				var loc := int(e.get("zone", 0))
 				var index := int(e.get("value", 0))
 				var material := table.fusion_material(p, loc, index)
+				if fusion_style == "modern":
+					on_fusion.call("mark", p, material, 0)
+					return
 				var fkey := "f:%d:%d:%d" % [p, loc, index]
 				if not _sacrifice.has(fkey) and not material.is_empty():
 					_sacrifice[fkey] = {"kind": "fusion", "counter": 0, "rot": 0, "release": false,
 							"p": p, "hand": loc == DuelMem.LOC_HAND, "object": material}
+				return
+			if tribute_style == "modern":
+				if int(e.get("type", 0)) == 0:
+					on_tribute.call("mark", p, int(e.get("zone", 0)))
+				else:
+					_tributes[p] += 1
+					pending.append({"mode": "offer", "p": p, "zone": int(e.get("zone", 0)), "by_layer": true})
+					if active.is_empty(): _begin()
 				return
 			var key := "%d:%d" % [p, int(e.get("zone", 0))]
 			if not _sacrifice.has(key):
@@ -567,6 +617,14 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			# FUN_00464cd0: apaga los efectos que no se han soltado.
 			for key in _sacrifice.keys():
 				if not _sacrifice[key]["release"]: _sacrifice.erase(key)
+			if tribute_style == "modern": on_tribute.call("clear", p, 0)
+			if fusion_style == "modern": on_fusion.call("clear", p, {}, 0)
+			return
+		"dialog_text":
+			# 1 y 2: cuantos sacrificios; 92 y 93: cuantos materiales.
+			var message := int(e.get("msg", 0))
+			if message in [1, 2] and tribute_style == "modern": on_tribute.call("total", p, message)
+			elif message in [92, 93] and fusion_style == "modern": on_fusion.call("total", p, {}, message - 90)
 			return
 		"draw":
 			d["mode"] = "move"
@@ -576,6 +634,12 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			# 548e80: la memoria ya tiene la carta en la mano; el objeto sale del mazo al final.
 			d["src"] = [p, DuelMem.LOC_DECK, 0]
 			d["dst"] = [p, DuelMem.LOC_HAND, -1]
+			if draw_style != "original":
+				# El reparto inicial conserva su ritmo.
+				var destiny := draw_style == "destiny" and p == 0 and draw_phase == 0
+				d["draw_fx"] = "destiny" if destiny else "deal" if draw_phase == DEALING else "arc"
+				d["frames"] = {"destiny": 48, "deal": 8, "arc": 15}[d["draw_fx"]]
+				if destiny: d["native_silent"] = true   # los sonidos van con su dibujo
 		"move":
 			d["from_pos"] = packed_position(e["from"], duel)
 			d["to_pos"] = packed_position(e["to"], duel)
@@ -938,6 +1002,11 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 					# 402cd0 -> 464ca0: suelta la marca de material de fusion de esa ubicacion
 					# (464c30: jugador y codigo + posicion) y espera mientras alguna marca
 					# soltada siga viva (464bf0 -> 464b90).
+					if fusion_style == "modern":
+						pending.append({"mode": "fusion_take", "p": p, "object": table.fusion_material(p, int(args[0]), int(args[1])), "by_layer": true})
+						_material_out = true
+						if active.is_empty(): _begin()
+						return
 					for key in _sacrifice:
 						var m: Dictionary = _sacrifice[key]
 						if m.get("kind", "") != "fusion" or int(m["p"]) != p: continue
@@ -1077,6 +1146,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		d["native_lifetime"] = 16
 		if d.get("source_op") == 0x79:
 			# 404b40 retira la carta por buzón mientras 450c30 sigue dibujando.
+			if _broken_by_layer(d): d["modern_broken"] = true
 			overlays.append({"event": d, "frame": 0})
 			played["destroy_effect"] = played.get("destroy_effect", 0) + 1
 			Audio.play_sfx("%s/voice/internal/card_normal_brake.wav" % game)
@@ -1093,8 +1163,111 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		# 548e80 escribe407830; el siguiente tick407f00 despacha407a60.
 		# El vuelo410030 mantiene sus ocho ticks; el buzon añade uno antes de crearlo.
 		pending.append({"mode": "wait", "frames": 1, "center": Vector2.ZERO})
+	if attack_style == "modern": _modern_attack(d)
+	if tribute_style == "modern": _modern_tribute(d)
+	if fusion_style == "modern": _modern_fusion(d)
 	pending.append(d)
 	if active.is_empty(): _begin()
+
+
+## Ataque moderno: mas corto, y la embestida se encola ante el resultado, que ya es firme. El
+## escudo sustituye al reflejo 0x40ccf0 (32 ticks) y las sacudidas las dibuja la capa.
+func _modern_attack(d: Dictionary) -> void:
+	if d["mode"] == "attack":
+		# Quien apunta ya tiene la carta levantada.
+		d["frames"] = 4 if int(d.get("native_attack_counter", 0)) >= 64 else 10
+		d["modern_tag"] = {}
+	elif d["mode"] == "battle_result" and d.has("source_zone"):
+		d["modern_hit"] = not d.get("shake_cards", []).is_empty()
+		d["shake_cards"] = []
+		d["reflection"] = false
+		d["frames"] = 32
+		d["modern_tag"] = {}
+		var strike := d.duplicate(true)
+		strike["mode"] = "strike"
+		strike["frames"] = STRIKE_TICKS
+		strike["modern_tag"] = {}
+		if int(d["target_zone"]) < 0:
+			var other := int(d["defender"])
+			d["final_blow"] = _duel_ref != null and int(d.get("damage", [0, 0])[other]) >= _duel_ref.m.u16(DuelMem.pl(other))
+			d["frames"] = DIRECT_FINAL if d["final_blow"] else DIRECT_HIT
+			strike["frames"] = DIRECT_WAIT + DIRECT_RUSH
+		pending.append(strike)
+
+
+## Sacrificio moderno: la capa dibuja el vuelo desde la mano y la caida; el destello original de
+## la invocacion o de la carta boca abajo se reduce a una pausa.
+func _modern_tribute(d: Dictionary) -> void:
+	var p := int(d.get("p", 0)) & 1
+	var kind: String = d.get("kind", "")
+	if kind == "hand_to_monster" and d["mode"] == "move" and _tributes[p] > 0:
+		d["tribute_tag"] = {"count": _tributes[p]}
+		_by_layer(d, on_tribute.call("land", p, _tributes[p]))
+		_entrance = {"p": p, "zone": int(d.get("zone", 0))}
+		_tributes[p] = 0
+	elif not _entrance.is_empty() and d["mode"] in ["summon", "set"]:
+		if int(_entrance["p"]) == p and int(_entrance["zone"]) == int(d.get("zone", -1)): _by_layer(d, 4)
+		_entrance = {}
+
+
+## Fusion moderna: el material ya esta en el remolino cuando sale de su sitio, y el monstruo
+## entra desde alli. fusion1.wav, fusion2.wav y las voces conservan sus tics.
+func _modern_fusion(d: Dictionary) -> void:
+	var p := int(d.get("p", 0)) & 1
+	if d["mode"] == "move" and _material_out:
+		_material_out = false
+		_by_layer(d, 2)
+	elif d["mode"] == "fusion":
+		d["fusion_tag"] = {}
+		_by_layer(d, on_fusion.call("fuse", p, {}, 0))
+		d["native_silent"] = false
+		_fused = {"p": p, "card": int(d.get("card", -1))}
+	elif not _fused.is_empty() and d["mode"] == "special" and int(_fused["p"]) == p and int(_fused["card"]) == int(d.get("card", -1)):
+		d["fusion_tag"] = {}
+		_by_layer(d, on_fusion.call("land", p, {}, 0))
+		_fused = {}
+
+
+## Un tramo que dibuja su capa: aqui solo cuenta tics.
+static func _by_layer(d: Dictionary, ticks: int) -> void:
+	d["by_layer"] = true
+	d["frames"] = ticks
+	d["native_silent"] = true
+
+
+## La capa suelta una carta: vuelve a dibujarse donde este.
+func put_down(object: Dictionary) -> void:
+	offered = offered.filter(func(other: Dictionary) -> bool: return not is_same(other, object))
+	table.revision += 1
+
+
+## Alguna capa tiene la carta en el aire: ni la mesa ni la mano la dibujan.
+func aloft(object: Dictionary) -> bool:
+	for list: Array in [airborne, offered]:
+		for other: Dictionary in list:
+			if is_same(other, object): return true
+	return false
+
+
+## La casilla guarda una carta que una capa ya ha deshecho.
+func _taken_at(p: int, z: int) -> bool:
+	for entry: Array in spent:
+		if entry[0] == p and entry[1] == z and is_same(table.field[p][z], entry[2]): return true
+	return false
+
+
+## La casilla guarda una carta que la capa de ataque ya ha roto.
+func _shattered_at(p: int, z: int) -> bool:
+	for entry: Array in shattered:
+		if entry[0] == p and entry[1] == z and is_same(table.field[p][z], entry[2]): return true
+	return false
+
+
+func _broken_by_layer(event: Dictionary) -> bool:
+	if attack_style != "modern" or not event.has("zone"): return false
+	var p := int(event.get("p", 0)) & 1
+	var z := clampi(int(event["zone"]), 0, 10)
+	return _shattered_at(p, z) or (on_break.is_valid() and bool(on_break.call(p, z)))
 
 ## Pasos 0-4 de 0x406a30 (comando 0x05, Exodia) antes del efecto 0x43eda0:
 ## - paso 0: con la CPU suena Yugi_65 (0x1000005e);
@@ -1151,6 +1324,10 @@ static func lp_ticks(amount: int) -> int:
 ## Los movimientos no ocultan nada: el objeto ya no esta en su origen (ver `table`).
 func hides(pos: Vector2) -> bool:
 	if pos in _exodia_hidden_centers: return true
+	for entry: Array in shattered:
+		if is_same(table.field[entry[0]][entry[1]], entry[2]) and pos.distance_to(zone(entry[0], entry[1])) < 1: return true
+	for entry: Array in spent:
+		if entry[1] >= 0 and is_same(table.field[entry[0]][entry[1]], entry[2]) and pos.distance_to(zone(entry[0], entry[1])) < 1: return true
 	for overlay: Dictionary in overlays:
 		if _event_hides(overlay["event"], pos): return true
 	if active.get("mode", "") == "battle_result":
@@ -1182,6 +1359,7 @@ func _battle_event(kind: String, e: Dictionary, p: int) -> void:
 			_battle["state"] = 0
 			_battle["zone"] = -1
 		"phase":
+			draw_phase = p if int(e.get("phase", -1)) == 0 else -1
 			if int(e.get("phase", -1)) == 3:
 				_battle = {"state": 1, "counter": 0, "p": p, "zone": -1}
 			elif _battle["state"] != 0 and _phase_was_battle:
@@ -1268,7 +1446,7 @@ func _tick_battle() -> void:
 ## atacante gira hacia el raton en proporcion al contador.
 func _render_battle() -> void:
 	var st: int = _battle["state"]
-	if st == 0 or _duel_ref == null:
+	if st == 0 or _duel_ref == null or (st >= 3 and attack_style == "modern"):
 		return
 	var p: int = _battle["p"]
 	for i in 5:
@@ -1814,6 +1992,9 @@ func _begin() -> void:
 			active["base_on_table"] = true
 			active.erase("hide")
 	_begin_objects()
+	match active["mode"]:
+		"offer": active["frames"] = on_tribute.call("offer", active["p"], active["zone"])
+		"fusion_take": active["frames"] = on_fusion.call("take", active["p"], active["object"], 0)
 	if active["mode"] == "sacrifice_release":
 		if _sacrifice.has(active["key"]): _sacrifice[active["key"]]["release"] = true
 	var mode: String = active["mode"]
@@ -1821,7 +2002,7 @@ func _begin() -> void:
 	# Y40f250 activa 5af884 en modo 0, paso 32, también en duelo normal.
 	if (game == "yugi" and mode == "summon_portrait") \
 			or (game == "yugi" and mode == "gofu_portrait" and _duel_ref != null and _duel_ref.game_mode == 5) \
-			or (game == "yugi" and mode == "fusion" and _duel_ref != null and _duel_ref.game_mode in [0, 1, 5]) \
+			or (game == "yugi" and mode == "fusion" and not active.get("by_layer", false) and _duel_ref != null and _duel_ref.game_mode in [0, 1, 5]) \
 			or (game == "joey" and mode == "fusion"):
 		# Y4379d0 / Jo4520e0 detienen el avance del motor y los efectos durante el fundido.
 		active["demo_shade"] = true
@@ -1871,11 +2052,13 @@ func _begin() -> void:
 			# 40ccf0/40cf20: el segundo daño se coloca en el lado real del objetivo (+20).
 			var recipient: int = active["defender"] if game != "joey" and side != active["p"] else side
 			_lp_number[recipient] = {"zone": -1 if int(active["target_zone"]) == -1 else z,
+				"modern": active.has("modern_tag") and int(active["target_zone"]) == -1,
 				"amount": -int(active["damage"][side]), "start": visual_tick + (32 if active.get("reflection", false) else 0)}
 	var settled := false
 	if mode == "lp_total":
 		active["number_zone"] = _lp_number.get(active["p"], {}).get("zone", -1)
 		settled = _lp_number.has(active["p"])
+		active["modern_number"] = _lp_number.get(active["p"], {}).get("modern", false)
 		active["settled"] = settled
 		# 45d840 conserva el popup retenido del combate; 45d750 cuenta el daño
 		# completo aunque los LP lleguen a cero antes de terminar el descuento.
@@ -1920,9 +2103,18 @@ func _begin() -> void:
 	if mode == "change_position" and game in ["yugi", "kaiba"]: sound = "card_open"
 	# 0x84 (equipar): solo equip.wav al llegar (Y43a970/Ka/Jo456490), sin card_move al empezar el vuelo.
 	if mode == "move" and active.get("kind", "") == "cmd84": sound = ""
-	if mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":
+	if active.has("modern_tag"):
+		# El silbido de attack.wav acompaña a la embestida.
+		sound = {"attack": "card_move", "strike": "attack"}.get(mode, sound)
+		if mode == "strike" and int(active["target_zone"]) < 0:
+			sound = "card_move"
+			active["sounds"] = [[DIRECT_WAIT - 2, "yugi/voice/internal/attack.wav"]]
+	elif mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":
 		sound = ""
 		active["sounds"] = [[12, "yugi/voice/internal/attack.wav"]]
+	if mode == "explosion" and _broken_by_layer(active):
+		active["modern_broken"] = true
+		sound = ""
 	if mode == "move" and int(active.get("frames", 0)) == 0: sound = "" # Sin objeto que mover.
 	if mode == "move" and active.get("instant", false): sound = "" # 414810 no suena.
 	if mode == "exodia": sound = "" # Y43bff0/Ka43e760/Jo454010 disparan exodia_a en active["sounds"].
@@ -1930,7 +2122,7 @@ func _begin() -> void:
 	if mode == "battle_result" and active.has("damage"):
 		# 40ccf0, estado7: damage.wav tambien suena con flags&6 aunque no se pierdan LP.
 		# Con reflejo, el impacto espera los32 ticks del estado6 antes de la sacudida.
-		var hit: bool = not active.get("shake_cards", []).is_empty()
+		var hit: bool = not active.get("shake_cards", []).is_empty() or active.get("modern_hit", false)
 		var damage := int(active["damage"][0]) != 0 or int(active["damage"][1]) != 0
 		if hit or damage:
 			active["sounds"] = [[32 if active.get("reflection", false) else 0, "%s/voice/internal/damage.wav" % game]]
@@ -2268,7 +2460,7 @@ func _render() -> void:
 		shade_progress = 0.0
 	# La ilustracion exterior vive en otro viewport; comparte el estado del dibujo.
 	var margin_alpha := 0.5 * shade_progress / 256.0
-	if active.get("mode", "") == "fusion" and not active.get("demo_shade", false):
+	if active.get("mode", "") == "fusion" and not active.get("demo_shade", false) and not active.get("by_layer", false):
 		margin_alpha = 1.0 - (1.0 - margin_alpha) * 0.5
 	background_shade_changed.emit(margin_alpha, shade_progress if start_shade_draw else -1.0)
 	# Las espadas de ataque son objetos de la mesa: quedan bajo el sombreado y el rótulo de fin,
@@ -2305,7 +2497,7 @@ func _render() -> void:
 	for p in _lp_number:
 		var number: Dictionary = _lp_number[p]
 		var progress := (visual_tick - int(number["start"])) * 16
-		if progress < 0: continue
+		if progress < 0 or number.get("modern", false): continue
 		var z: int = number["zone"]
 		BasicEffects._damage_number(self, number["amount"], zone(p, z) if z >= 0 else zone(p, 7), progress)
 	# El comando 0x95 solo espera al efecto de sacrificio; lp_hold dibuja desde _lp_number arriba.
@@ -2317,6 +2509,7 @@ func _render() -> void:
 	# Sonidos con fotograma propio de los efectos ("sounds": [[fotograma, wav]]), p. ej. fusion.
 	var effect_frame := _effect_frame()
 	if active.has("sounds"): PortraitEffects._timed_sounds(active, effect_frame)
+	if active.get("by_layer", false): return
 	if active["mode"] == "exodia_hand":
 		_render_exodia_hand(frame)
 		return
@@ -2351,6 +2544,7 @@ func _render() -> void:
 				BasicEffects._asset(self, "chinka_mark2", center, 65536, 256, -4 * visual_tick)
 				BasicEffects._asset(self, "chinka_mark1", center, 65536, 256, -8 * visual_tick)
 		"move":
+			if active.has("draw_fx"): return
 			var from: Vector2 = active["from_pos"]
 			var to: Vector2 = active["to_pos"]
 			var size_from: Vector2 = active["from_size"]
@@ -2424,7 +2618,8 @@ func _render() -> void:
 		"chain_disable":
 			_asset("cha_mukou%d" % ((frame / 2) % 6 + 1), center, 1.0, 1.0, PI / 2 if active.get("defense", 0) else 0.0, "chain")
 		"lp_total":
-			_draw_lp_amount(active["p"], int(active["remaining_amount"]))
+			# Tras un ataque directo moderno la cifra es de duel_direct_fx.gd.
+			if not active.get("modern_number", false): _draw_lp_amount(active["p"], int(active["remaining_amount"]))
 
 ## FUN_0045d890 (primer bloque): la cantidad pendiente del cambio de LP (+0x28) sobre la
 ## ubicacion 5, posicion 2 del jugador (0x442130), con damage00 (resta, cuadro 6 de

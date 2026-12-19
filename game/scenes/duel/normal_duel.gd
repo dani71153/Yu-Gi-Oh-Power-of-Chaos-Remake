@@ -156,6 +156,7 @@ func _ready() -> void:
 		_log.visible = true
 		return
 	_duel.manual_zones = _zone_picker != null and LauncherSettings.manual_zones
+	_duel.manual_draw = game == "yugi" and LauncherSettings.manual_draw and not is_instance_valid(Game._mobile_pointer)
 	if checkpoint_enabled:
 		_checkpoint_image = Checkpoint.image_id(_duel)
 	if checkpoint_to_resume.is_empty():
@@ -180,6 +181,8 @@ func _ready() -> void:
 	_duel.input_right_held_query = func() -> bool: return PlatformInput.mouse_pressed(MOUSE_BUTTON_RIGHT)
 	_setup_presentation(true)
 	if _drag != null: _visual.on_hand_play = _on_hand_play
+	if _attack_fx != null and _phase_bar != null: _attack_fx.shake.table.append(_phase_bar)
+	if _fusion_fx != null and _phase_bar != null: _fusion_fx.stage.append([_phase_bar, 0.0])
 	if DuelCamera.enabled():
 		var camera := DuelCamera.new()
 		camera.board = _board
@@ -333,6 +336,7 @@ func _process(_delta: float) -> void:
 		elif _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
 			_card_menu_release()
 	if _drag != null: _watch_drag()
+	if _draw_fx != null: _draw_fx.set_waiting(_draw_waiting())
 	if _zone_picker != null:
 		_zone_picker.set_zones(_duel.zone_pick["zones"] if _zone_picking() else [])
 		_zone_picker.point(_pointer_pos)
@@ -551,7 +555,7 @@ func _help_pos(h: Dictionary) -> Vector2:
 
 ## El turno del humano espera su entrada: fase principal o de batalla sin comandos en curso.
 func _waiting_for_player() -> bool:
-	return (_duel.m.u16(0xa133f2) & 1) == 0 and not _duel.is_running() 			and _duel.m.u16(DuelMem.QUEUE_COUNT) == 0 and _duel.m.u8(0xa16180) >= 2 			and _duel.m.u8(0xa16180) < 8
+	return (_duel.m.u16(0xa133f2) & 1) == 0 and not _duel.draw_wait_open() and not _duel.is_running() 			and _duel.m.u16(DuelMem.QUEUE_COUNT) == 0 and _duel.m.u8(0xa16180) >= 2 			and _duel.m.u8(0xa16180) < 8
 
 func _attackers_available() -> int:
 	var available := 0
@@ -675,6 +679,8 @@ func _cursor_action() -> int:
 
 
 func _input(event: InputEvent) -> void:
+	if _draw_waiting() and _draw_input(event):
+		return
 	if _drag != null and _drag_input(event):
 		return
 	if _card_menu != null and (event is InputEventMouseButton or event is InputEventMouseMotion) and _card_menu_input(event):
@@ -907,7 +913,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass   # con una carta en la mano del raton, el teclado espera
 	elif event is InputEventKey and event.pressed and not event.echo and _duel != null:
 		var bit: int = preload("res://core/duel_input.gd").bits(event, game)
-		if _zone_picking():
+		if _draw_waiting() and bit & 1:
+			_duel.answer_draw()
+		elif _zone_picking():
 			_zone_key(bit)
 		elif bit != 0:
 			_press_bits |= bit
@@ -921,6 +929,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not PointerGlide.drove(event.position):
 			PointerGlide.cancel()
 			_duel.ui_key_cursor = false
+
+
+# --- Robo manual (solo Yugi en PC; no existe en el original) ---------------------------------
+
+## El motor espera que el jugador robe la carta de su turno.
+func _draw_waiting() -> bool:
+	return _draw_fx != null and _duel != null and not _finished and _duel.draw_wait_open() \
+			and _duel.dialog_open.is_empty() and _duel.list_open.is_empty()
+
+
+## Clic en el mazo, o tirar de la carta y soltarla. Devuelve true si el evento se queda aqui.
+func _draw_input(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion:
+		_draw_fx.point(event.position)
+		if not _draw_fx.pulling(): return false
+		_pointer_pos = event.position
+		_refresh_cursor(true)
+		return true
+	if event is not InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT: return false
+	if event.pressed: return _draw_fx.press(event.position)
+	if _draw_fx.release(): _duel.answer_draw()
+	return false
 
 
 # --- Eleccion de casilla (solo Yugi en PC; no existe en el original) -------------------------

@@ -234,6 +234,8 @@ static func timings(event: Dictionary) -> int:
 	return 0
 
 static func render(owner: Node2D, event: Dictionary, frame: int) -> bool:
+	# Ataque moderno: lo dibuja duel_attack_fx.gd.
+	if event.get("modern_broken", false) or (event.has("modern_tag") and event["mode"] in ["attack", "strike"]): return true
 	match event.get("mode", ""):
 		"joey_hand_shuffle", "joey_field_shuffle": _joey_shuffle(owner, event, frame)
 		"joey_exodia_piece":

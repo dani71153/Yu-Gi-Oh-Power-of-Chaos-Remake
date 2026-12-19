@@ -169,6 +169,35 @@ func cancel_zone() -> void:
 
 func zone_pick_open() -> bool:
 	return not zone_pick.is_empty() and not zone_pick.has("answer")
+
+
+# --- Robo manual (no existe en el original) -----------------------------------------------------
+# Con `manual_draw` la fase de robo del jugador humano espera, antes de emitir el comando 0x61, a
+# que la escena llame a answer_draw(). Lo grabado es identico: solo cambia cuando se emite.
+
+enum {DRAW_IDLE, DRAW_WAIT, DRAW_READY}
+var manual_draw := false
+var draw_state := DRAW_IDLE
+
+
+func answer_draw() -> void:
+	if draw_state == DRAW_WAIT: draw_state = DRAW_READY
+
+
+func draw_wait_open() -> bool:
+	return draw_state == DRAW_WAIT
+
+
+## Si la fase de robo de `p` puede seguir. Sin mazo no hay nada que tocar: se pierde como siempre.
+func _draw_allowed(p: int) -> bool:
+	if not manual_draw or p != 0 or m.u8(DuelMem.pl(p) + 3) == 0: return true
+	if draw_state == DRAW_READY:
+		draw_state = DRAW_IDLE
+		return true
+	draw_state = DRAW_WAIT
+	return false
+
+
 ## Sustituciones del texto del cuadro, en el orden en que el original las aplica:
 ## {"card": indice} (FUN_0053fac0 con FUN_00401010: nombre de la carta en el primer "%s"),
 ## {"msg": id} (FUN_0053fac0 con un id pequeno: el texto del mensaje id en el primer "%s") y

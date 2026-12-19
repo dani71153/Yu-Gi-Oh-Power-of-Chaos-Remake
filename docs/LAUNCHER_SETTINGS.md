@@ -1,7 +1,8 @@
 # Ajustes del launcher
 
-El engranaje abre un panel con cinco pestañas: **General** (volumen, imagen, velocidad,
+El engranaje abre un panel con seis pestañas: **General** (volumen, imagen, velocidad,
 textos, gráficos y partida), **Duelo** (interfaz, panel de carta y manejo, en los duelos de Yugi),
+**Efectos** (animaciones de robo, ataque, sacrificio y fusión, también de Yugi),
 **Mesa** (mano, cámara, campo y daño, también de Yugi),
 **Premios** (cartas por duelo) y
 **Rival** (mazos de la IA de Yugi y sus trampas). El silencio se controla con el botón
@@ -40,6 +41,8 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Campo** (solo Yugi): Egipcio, Limpio u Original. Los dos modernos tienen una mesa por cada
   magia de campo. Las imágenes son propias, las dibuja `tools/modern_fields.py` y van en
   `game/assets/fields`; las casillas no cambian de sitio (`duel_modern_field.gd`).
+- **Color de atributo** (solo Yugi; no en el tutorial ni la demo): la casilla de cada monstruo boca
+  arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
 - **Daño en el campo** (solo Yugi; no en el tutorial ni la demo): la mitad de cada jugador se
   agrieta con 6000, 4000, 2000 y 1000 LP o menos, una pérdida de 1000 o más parte la piedra y
   al recuperar LP las grietas se sellan con oro. `tools/field_damage.py` genera los mapas de
@@ -56,6 +59,24 @@ esquina superior; el selector redundante del panel se ha retirado.
   jugarla; el clic derecho sin soltarla alterna las acciones que permite el motor
   (`duel_card_drag.gd`). Con «Casillas: Automáticas» también decide la casilla. El clic normal
   no cambia.
+- **Robo de turno** (solo Yugi en PC): Automático, como el original, o Manual: la fase de robo
+  espera a que el jugador haga clic en su mazo, tire de la carta o pulse Intro
+  (`DuelBase.manual_draw`). Los robos por efecto siguen solos y las repeticiones no cambian.
+- **Animación de robo** (solo Yugi; no en el tutorial ni la demo): Giro, Destino (enseña en
+  grande la carta del turno propio; el resto usa Giro) u Original (`duel_draw_fx.gd`).
+- **Ataque** (solo Yugi; no en el tutorial ni la demo): Moderno u Original (la espada). En Moderno
+  la carta se levanta, una flecha señala el objetivo con el resultado previsto según los ATK/DEF a
+  la vista (sin contar efectos ni cartas ocultas) y embiste (`duel_attack_fx.gd`). Al chocar dos
+  monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
+  El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
+  (`duel_direct_fx.gd`).
+- **Temblor** (solo Yugi; con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla cuando chocan
+  dos monstruos, según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
+- **Sacrificio** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
+  elegidas se levantan sobre un sello, se deshacen en energía del color de su atributo y esa energía
+  trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`).
+- **Fusión** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno los materiales
+  giran sobre un remolino, se funden y el monstruo sale de la silueta (`duel_fusion_fx.gd`).
 - **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
   1 a 5: esa cantidad por duelo y el doble por match.
 - **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder

@@ -4,6 +4,7 @@ extends Node2D
 ## casillas valen y ejecuta la accion con los mismos clics que el menu contextual.
 
 const Art := preload("res://scenes/duel/duel_panel_art.gd")
+const Paint := preload("res://scenes/duel/duel_card_paint.gd")
 const MENU_TEXT: Dictionary = preload("res://core/mobile_pointer.gd").MENU_TEXT
 const RIGHT_CLICK := {"s": "Clic derecho: %s", "e": "Right-click: %s", "f": "Clic droit : %s",
 	"g": "Rechtsklick: %s", "i": "Clic destro: %s", "j": "右クリック：%s"}
@@ -198,53 +199,11 @@ func _process(delta: float) -> void:
 
 # --- dibujo ------------------------------------------------------------------------------------
 
-static func _quad(center: Vector2, size: Vector2, angle: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
-		out.append(center + (corner * size).rotated(angle))
-	return out
-
-
 ## La carta ya colocada en la casilla, en la perspectiva de la camara.
 func _table_quad(z: int, down: bool) -> PackedVector2Array:
-	var out := _quad(DuelGeometry.zone(0, z), Vector2(50, 72), PI / 2 if down and z < 5 else 0.0)
+	var out := Paint.quad(DuelGeometry.zone(0, z), Vector2(50, 72), PI / 2 if down and z < 5 else 0.0)
 	for i in 4: out[i] = DuelCamera.project(out[i])
 	return out
-
-
-## Textura deformada a cuatro esquinas, en rejilla para que la perspectiva no la parta.
-func _paint(q: PackedVector2Array, texture: Texture2D, tint := Color.WHITE) -> void:
-	if texture == null: return
-	const CELLS := 6
-	for y in CELLS:
-		for x in CELLS:
-			var points := PackedVector2Array()
-			var uvs := PackedVector2Array()
-			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				var uv := (Vector2(x, y) + corner) / CELLS
-				uvs.append(uv)
-				points.append(q[0].lerp(q[1], uv.x).lerp(q[3].lerp(q[2], uv.x), uv.y))
-			draw_primitive(points, PackedColorArray([tint, tint, tint, tint]), uvs, texture)
-
-
-func _glow(q: PackedVector2Array, color: Color, power: float) -> void:
-	var line := q.duplicate()
-	line.append(q[0])
-	for k in 5: draw_polyline(line, Color(color, 0.1 * power), 3.0 + 4.0 * k, true)
-	draw_polyline(line, Color(color.lightened(0.4), power), 2.0, true)
-
-
-func _shade(q: PackedVector2Array, offset: Vector2, alpha: float) -> void:
-	var mid := (q[0] + q[2]) / 2.0
-	for k in 5:
-		var out := PackedVector2Array()
-		for point_at in q: out.append(mid + (point_at - mid) * (1.0 + 0.03 * k) + offset)
-		_fill(out, Color(0, 0, 0, alpha / 5.0))
-
-
-## Cuadrilatero relleno; de canto no se puede triangular y tampoco se veria.
-func _fill(q: PackedVector2Array, color: Color) -> void:
-	draw_primitive(q, PackedColorArray([color, color, color, color]), PackedVector2Array())
 
 
 func _draw() -> void:
@@ -256,30 +215,30 @@ func _draw() -> void:
 			q.append(DuelCamera.project(_center(z) + HALF * corner))
 		var on := z == hot
 		var shown := minf(_time / LIFT, 1.0)
-		_fill(q, Color(BLUE, (0.4 if on else 0.2) * shown))
-		_glow(q, Color.WHITE if on else BLUE, (1.0 if on else 0.75) * shown)
+		Paint.fill(self, q, Color(BLUE, (0.4 if on else 0.2) * shown))
+		Paint.glow(self, q, Color.WHITE if on else BLUE, (1.0 if on else 0.75) * shown)
 	if state == "drag" and hot >= 0:
-		_paint(_table_quad(hot, _turned), _back if _turned else _front, Color(1, 1, 1, 0.8))
+		Paint.card(self, _table_quad(hot, _turned), _back if _turned else _front, Color(1, 1, 1, 0.8))
 	if state == "hold":
-		_paint(_table_quad(_land, _turned), _back if _turned else _front)
+		Paint.card(self, _table_quad(_land, _turned), _back if _turned else _front)
 		return
 	var squeeze := maxf(absf(cos(_turn * PI)), 0.02)
 	var down := _turned if _turn >= 0.5 else not _turned
 	var texture := _back if down else _front
-	var card := _quad(_at, DuelGeometry.HAND_SIZE * _size * Vector2(squeeze, 1.0), _tilt)
+	var card := Paint.quad(_at, DuelGeometry.HAND_SIZE * _size * Vector2(squeeze, 1.0), _tilt)
 	if state == "fall":
 		var t := clampf(_time / FALL, 0.0, 1.0)
 		var land := _table_quad(_land, _turned)
-		_shade(land, Vector2(0, 2), 0.45 * t)
+		Paint.shade(self, land, Vector2(0, 2), 0.45 * t)
 		t = t * t
 		# De la mano a la mesa: se mueve, se encoge y gira hacia la postura final.
 		var angle := lerpf(_from_tilt, PI / 2 if _turned and _land < 5 else 0.0, t)
-		var upright := _quad(_from.lerp(DuelCamera.project(DuelGeometry.zone(0, _land)), t) - Vector2(0, 26.0 * sin(t * PI)),
+		var upright := Paint.quad(_from.lerp(DuelCamera.project(DuelGeometry.zone(0, _land)), t) - Vector2(0, 26.0 * sin(t * PI)),
 				DuelGeometry.HAND_SIZE * lerpf(_size, 0.5, t) * Vector2(squeeze, 1.0), angle)
 		for i in 4: card[i] = upright[i].lerp(land[i], t)
-	else: _shade(card, Vector2(10, 15), 0.45)
-	_paint(card, texture)
-	if state != "back": _glow(card, GOLD, 0.7)
+	else: Paint.shade(self, card, Vector2(10, 15), 0.45)
+	Paint.card(self, card, texture)
+	if state != "back": Paint.glow(self, card, GOLD, 0.7)
 	if state == "drag" and known: _draw_caption()
 
 
@@ -316,7 +275,7 @@ func _draw_ring() -> void:
 		for i in 49: points.append(DuelCamera.project(mid + Vector2.from_angle(i * TAU / 48.0) * radius))
 		for g in 4: draw_polyline(points, Color(GOLD, (0.16 - 0.03 * k) * fade), 2.0 + g * 4.0, true)
 		draw_polyline(points, Color(GOLD.lightened(0.5), (0.9 - 0.28 * k) * fade), 2.0, true)
-	_glow(_table_quad(_ring_zone, _ring_down), GOLD, fade)
+	Paint.glow(self, _table_quad(_ring_zone, _ring_down), GOLD, fade)
 	for spark: Array in _sparks:
 		var at := DuelCamera.project(mid + spark[0] * float(spark[1]) * ease(t, 0.5)) - Vector2(0, float(spark[2]) * sin(t * PI))
 		draw_circle(at, float(spark[3]) * 3.0, Color(GOLD, 0.16 * fade))

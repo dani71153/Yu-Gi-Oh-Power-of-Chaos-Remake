@@ -31,11 +31,29 @@ var camera_shadow := true   # sombra de la mano del rival de pie
 var manual_zones := true
 ## Arrastrar cartas de la mano al campo con el raton (duel_card_drag.gd; solo Yugi en PC).
 var drag_cards := true
+## Duelo de Yugi en PC: el robo de turno espera a que el jugador toque su mazo.
+var manual_draw := false
+## Duelo de Yugi: animacion al robar (duel_draw_fx.gd).
+const DRAW_STYLES := ["arc", "destiny", "original"]
+var draw_style := "arc"
+## Duelo de Yugi: la carta se levanta y embiste (duel_attack_fx.gd) o la espada original.
+const ATTACK_STYLES := ["modern", "original"]
+var attack_style := "modern"
+## Duelo de Yugi: sellos y energia de los sacrificios (duel_tribute_fx.gd) y remolino de la fusion
+## (duel_fusion_fx.gd), o las animaciones originales.
+const SHAKES := ["strong", "soft", "off"]
+var shake := "strong"            # temblor de los combates modernos (duel_shake.gd)
+const TRIBUTE_STYLES := ["modern", "original"]
+var tribute_style := "modern"
+const FUSION_STYLES := ["modern", "original"]
+var fusion_style := "modern"
 ## Duelo de Yugi: dibujo de la mesa (duel_modern_field.gd).
 const FIELDS := ["egyptian", "clean", "original"]
 var field := "egyptian"
 ## Duelo de Yugi: la mesa se agrieta segun los LP (duel_field_damage.gd).
 var field_damage := true
+## Duelo de Yugi: la casilla brilla con el atributo de su monstruo (duel_attribute_glow.gd).
+var attribute_glow := true
 ## Duelo de Yugi: panel de la carta y los LP (duel_card_panel.gd), y retratos junto a los LP.
 const CARD_PANELS := ["sheet", "large", "original"]
 var card_panel := "sheet"
@@ -95,7 +113,19 @@ func reload_preferences() -> void:
 	camera_shadow = bool(config.get_value("launcher", "camera_shadow", true))
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
 	field_damage = bool(config.get_value("launcher", "field_damage", true))
+	attribute_glow = bool(config.get_value("launcher", "attribute_glow", true))
 	drag_cards = bool(config.get_value("launcher", "drag_cards", true))
+	manual_draw = bool(config.get_value("launcher", "manual_draw", false))
+	draw_style = str(config.get_value("launcher", "draw_style", "arc"))
+	if draw_style not in DRAW_STYLES: draw_style = "arc"
+	attack_style = str(config.get_value("launcher", "attack_style", "modern"))
+	if attack_style not in ATTACK_STYLES: attack_style = "modern"
+	shake = str(config.get_value("launcher", "shake", "strong"))
+	if shake not in SHAKES: shake = "strong"
+	tribute_style = str(config.get_value("launcher", "tribute_style", "modern"))
+	if tribute_style not in TRIBUTE_STYLES: tribute_style = "modern"
+	fusion_style = str(config.get_value("launcher", "fusion_style", "modern"))
+	if fusion_style not in FUSION_STYLES: fusion_style = "modern"
 	field = str(config.get_value("launcher", "field", "egyptian"))
 	if field not in FIELDS: field = "egyptian"
 	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
@@ -157,7 +187,14 @@ func save_preferences() -> void:
 	config.set_value("launcher", "camera_shadow", camera_shadow)
 	config.set_value("launcher", "manual_zones", manual_zones)
 	config.set_value("launcher", "field_damage", field_damage)
+	config.set_value("launcher", "attribute_glow", attribute_glow)
 	config.set_value("launcher", "drag_cards", drag_cards)
+	config.set_value("launcher", "manual_draw", manual_draw)
+	config.set_value("launcher", "draw_style", draw_style)
+	config.set_value("launcher", "attack_style", attack_style)
+	config.set_value("launcher", "shake", shake)
+	config.set_value("launcher", "tribute_style", tribute_style)
+	config.set_value("launcher", "fusion_style", fusion_style)
 	config.set_value("launcher", "field", field)
 	config.set_value("launcher", "card_panel", card_panel)
 	config.set_value("launcher", "portraits", portraits)

@@ -160,6 +160,11 @@ func _modern_marks() -> Array:
 	return marks
 
 
+## Los mismos desde el lado de `p`.
+func marks_for(p: int) -> Array:
+	return _modern_marks().map(func(mark: int) -> int: return 3 - mark if p == 1 and mark in [1, 2] else mark)
+
+
 func _draw_modern() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for p in 2:
@@ -167,10 +172,8 @@ func _draw_modern() -> void:
 		if compact:
 			draw_set_transform(at + Vector2(0, Art.LIFE_SIZE.y * (1.0 - Art.COMPACT) / 2.0), 0.0, Vector2(Art.COMPACT, Art.COMPACT))
 			at = Vector2.ZERO
-		var marks := _modern_marks()
-		if p == 1: marks = marks.map(func(mark: int) -> int: return 3 - mark if mark in [1, 2] else mark)
 		var tint := Color(Color("8be36b") if _trend[p] > 0 else Color("ff5a4a"), _shake[p] / 31.0)
-		Art.life_box(self, at, p, _lp[p], LauncherSettings.portraits, tint, marks)
+		Art.life_box(self, at, p, _lp[p], LauncherSettings.portraits, tint, marks_for(p))
 
 
 func _draw_match_marks(p: int) -> void:

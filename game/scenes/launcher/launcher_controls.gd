@@ -28,12 +28,13 @@ const MOBILE_ROW_PITCH := 37.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const TABS := ["tab_general", "tab_duel", "tab_table", "tab_prizes", "tab_rival"]
+const TABS := ["tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival"]
 ## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
-	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards"],
-	"tab_table": ["hand_style", "camera", "field", "field_damage"],
+	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards", "manual_draw"],
+	"tab_effects": ["draw_style", "attack_style", "shake", "tribute_style", "fusion_style"],
+	"tab_table": ["hand_style", "camera", "field", "field_damage", "attribute_glow"],
 	"tab_prizes": ["prizes", "loss_cards", "new_first"],
 	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
 }
@@ -199,8 +200,8 @@ func _is_option(key: String) -> bool:
 
 func _tab_rect(tab: String) -> Rect2:
 	var r := _panel_rect()
-	var width := (r.size.x - 72.0 - 8.0 * (TABS.size() - 1)) / TABS.size()
-	return Rect2(r.position.x + 36 + TABS.find(tab) * (width + 8.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
+	var width := (r.size.x - 48.0 - 6.0 * (TABS.size() - 1)) / TABS.size()
+	return Rect2(r.position.x + 24 + TABS.find(tab) * (width + 6.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
 
 
 func _select_tab(tab: String) -> void:
@@ -391,7 +392,7 @@ func _input(event: InputEvent) -> void:
 				_save_pointer_mode()
 			"hand_style_adjust", "camera_adjust", "portraits_adjust":
 				_open_editor(hit.trim_suffix("_adjust"))
-			"tab_general", "tab_duel", "tab_table", "tab_prizes", "tab_rival":
+			"tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival":
 				_select_tab(hit)
 			"rival_list":
 				_open_rival_decks()
@@ -529,6 +530,8 @@ func _cycle_option(key: String, step: int) -> void:
 			LauncherSettings.field = fields[wrapi(fields.find(LauncherSettings.field) + step, 0, fields.size())]
 		"field_damage":
 			LauncherSettings.field_damage = not LauncherSettings.field_damage
+		"attribute_glow":
+			LauncherSettings.attribute_glow = not LauncherSettings.attribute_glow
 		"card_panel":
 			var panels := LauncherSettings.CARD_PANELS
 			LauncherSettings.card_panel = panels[wrapi(panels.find(LauncherSettings.card_panel) + step, 0, panels.size())]
@@ -538,6 +541,20 @@ func _cycle_option(key: String, step: int) -> void:
 			LauncherSettings.manual_zones = not LauncherSettings.manual_zones
 		"drag_cards":
 			LauncherSettings.drag_cards = not LauncherSettings.drag_cards
+		"manual_draw":
+			LauncherSettings.manual_draw = not LauncherSettings.manual_draw
+		"draw_style":
+			var draws := LauncherSettings.DRAW_STYLES
+			LauncherSettings.draw_style = draws[wrapi(draws.find(LauncherSettings.draw_style) + step, 0, draws.size())]
+		"attack_style":
+			LauncherSettings.attack_style = "original" if LauncherSettings.attack_style == "modern" else "modern"
+		"shake":
+			var shakes := LauncherSettings.SHAKES
+			LauncherSettings.shake = shakes[wrapi(shakes.find(LauncherSettings.shake) + step, 0, shakes.size())]
+		"tribute_style":
+			LauncherSettings.tribute_style = "original" if LauncherSettings.tribute_style == "modern" else "modern"
+		"fusion_style":
+			LauncherSettings.fusion_style = "original" if LauncherSettings.fusion_style == "modern" else "modern"
 		"prizes":
 			var amounts := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.prize_cards = amounts[wrapi(amounts.find(LauncherSettings.prize_cards) + step, 0, amounts.size())]
@@ -742,14 +759,14 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	for tab: String in TABS:
-		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival" if spanish else "Opponent"}[tab])
+		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "shake": "Temblor", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "shake": "Shake", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -767,10 +784,17 @@ func _draw_panel() -> void:
 		"camera": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
 		"field": {"egyptian": "Egipcio" if spanish else "Egyptian", "clean": "Limpio" if spanish else "Clean", "original": "Original"}[LauncherSettings.field],
 		"field_damage": ("Sí" if spanish else "On") if LauncherSettings.field_damage else "No" if spanish else "Off",
+		"attribute_glow": ("Sí" if spanish else "On") if LauncherSettings.attribute_glow else "No" if spanish else "Off",
 		"card_panel": {"sheet": "Ficha" if spanish else "Card sheet", "large": "Carta grande" if spanish else "Large card", "original": "Original"}[LauncherSettings.card_panel],
 		"portraits": ("Sí" if spanish else "On") if LauncherSettings.portraits else "No" if spanish else "Off",
 		"zones": ("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
 		"drag_cards": ("Sí" if spanish else "On") if LauncherSettings.drag_cards else "No" if spanish else "Off",
+		"manual_draw": "Manual" if LauncherSettings.manual_draw else "Automático" if spanish else "Automatic",
+		"draw_style": {"arc": "Giro" if spanish else "Spin", "destiny": "Destino" if spanish else "Destiny", "original": "Original"}[LauncherSettings.draw_style],
+		"attack_style": "Original" if LauncherSettings.attack_style == "original" else "Moderno" if spanish else "Modern",
+		"shake": {"strong": "Fuerte" if spanish else "Strong", "soft": "Suave" if spanish else "Soft", "off": "No" if spanish else "Off"}[LauncherSettings.shake],
+		"tribute_style": "Original" if LauncherSettings.tribute_style == "original" else "Moderno" if spanish else "Modern",
+		"fusion_style": "Original" if LauncherSettings.fusion_style == "original" else "Moderno" if spanish else "Modern",
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
 			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
 		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",
@@ -853,8 +877,8 @@ func _draw_tab(tab: String, label: String) -> void:
 	if selected and _keyboard_focus and _focused_row == -1:
 		_round_rect(box.grow(3), Color(GOLD, 0.0), 10, GOLD_LIGHT)
 	var font := _bold_font if _bold_font != null else _font
-	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 16, Color.WHITE if selected else Color(GOLD_LIGHT, 0.8), true)
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.8), true)
 
 
 ## Selector: valor centrado entre dos chevrones que indican que se puede cambiar.
