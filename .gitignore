@@ -27,3 +27,6 @@ content.cfg
 PoC Data/
 android-builder.json
 *.import
+!game/assets/fields/*.import
+!game/assets/panel/*.import
+!game/assets/damage/*.import

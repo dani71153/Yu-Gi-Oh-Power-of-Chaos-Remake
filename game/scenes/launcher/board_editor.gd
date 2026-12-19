@@ -5,6 +5,7 @@ extends Node2D
 
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 const PhaseBar = preload("res://scenes/duel/duel_phase_bar.gd")
+const FieldVisual = preload("res://scenes/duel/duel_field_visual.gd")
 const BOARD := Vector2(800, 600)
 const PANEL_WIDTH := 230.0
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -98,7 +99,8 @@ func _layout() -> void:
 
 func _build_board() -> void:
 	var field := Sprite2D.new()
-	field.texture = Assets.texture("yugi/duel/field/fie_normal.png")
+	field.texture = FieldVisual.texture_for("yugi", 0)
+	if LauncherSettings.field != "original": field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	field.centered = false
 	field.position = DuelCamera.FIELD.position
 	_field = DuelCamera.tilt_field(field) if DuelCamera.enabled() else field

@@ -28,11 +28,13 @@ const MOBILE_ROW_PITCH := 37.0      # una fila mas: control tactil
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
-const TABS := ["tab_general", "tab_duel", "tab_rival"]
+const TABS := ["tab_general", "tab_duel", "tab_table", "tab_prizes", "tab_rival"]
 ## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
-	"tab_duel": ["duel_ui", "card_viewer", "hand_style", "camera", "zones", "prizes", "loss_cards", "new_first"],
+	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards"],
+	"tab_table": ["hand_style", "camera", "field", "field_damage"],
+	"tab_prizes": ["prizes", "loss_cards", "new_first"],
 	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
 }
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
@@ -77,10 +79,11 @@ var _reset_result := AcceptDialog.new()
 var _cloud_dialog: AcceptDialog = preload("res://scenes/launcher/cloud_dialog.gd").new()
 const DialogTheme = preload("res://scenes/launcher/dialog_theme.gd")
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
-## Filas cuyo valor "custom" tiene un editor que se abre con el boton "Ajustar".
+## Filas con un editor propio: "Ajustar" con el valor "custom", o "Elegir" con los retratos puestos.
 const EDITORS := {
 	"hand_style": preload("res://scenes/launcher/hand_editor.gd"),
 	"camera": preload("res://scenes/launcher/camera_editor.gd"),
+	"portraits": preload("res://scenes/launcher/portrait_picker.gd"),
 }
 const AssetPacks = preload("res://core/asset_packs.gd")
 var _textures := "missing"   # pack de menus HD: missing, off u on
@@ -263,9 +266,10 @@ func _option_rect(key: String) -> Rect2:
 	return box
 
 
-## Boton "Ajustar" de una fila: solo con su valor personalizado y los datos de Yugi.
+## Boton del editor de una fila: solo si su valor lo usa y estan los datos de Yugi.
 func _adjustable(key: String) -> bool:
-	return key in EDITORS and key in _rows() and LauncherSettings.get(key) == "custom" and Paths.has_game("yugi")
+	if key not in EDITORS or key not in _rows() or not Paths.has_game("yugi"): return false
+	return LauncherSettings.portraits and LauncherSettings.card_panel != "original" if key == "portraits" else LauncherSettings.get(key) == "custom"
 
 
 func _adjust_rect(key: String) -> Rect2:
@@ -385,9 +389,9 @@ func _input(event: InputEvent) -> void:
 				pointer_mode = hit
 				_focused_row = _rows().find("touch")
 				_save_pointer_mode()
-			"hand_style_adjust", "camera_adjust":
+			"hand_style_adjust", "camera_adjust", "portraits_adjust":
 				_open_editor(hit.trim_suffix("_adjust"))
-			"tab_general", "tab_duel", "tab_rival":
+			"tab_general", "tab_duel", "tab_table", "tab_prizes", "tab_rival":
 				_select_tab(hit)
 			"rival_list":
 				_open_rival_decks()
@@ -520,8 +524,20 @@ func _cycle_option(key: String, step: int) -> void:
 		"camera":
 			var cameras := LauncherSettings.CAMERAS
 			LauncherSettings.camera = cameras[wrapi(cameras.find(LauncherSettings.camera) + step, 0, cameras.size())]
+		"field":
+			var fields := LauncherSettings.FIELDS
+			LauncherSettings.field = fields[wrapi(fields.find(LauncherSettings.field) + step, 0, fields.size())]
+		"field_damage":
+			LauncherSettings.field_damage = not LauncherSettings.field_damage
+		"card_panel":
+			var panels := LauncherSettings.CARD_PANELS
+			LauncherSettings.card_panel = panels[wrapi(panels.find(LauncherSettings.card_panel) + step, 0, panels.size())]
+		"portraits":
+			LauncherSettings.portraits = not LauncherSettings.portraits
 		"zones":
 			LauncherSettings.manual_zones = not LauncherSettings.manual_zones
+		"drag_cards":
+			LauncherSettings.drag_cards = not LauncherSettings.drag_cards
 		"prizes":
 			var amounts := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.prize_cards = amounts[wrapi(amounts.find(LauncherSettings.prize_cards) + step, 0, amounts.size())]
@@ -726,14 +742,14 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	for tab: String in TABS:
-		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_rival": "Rival" if spanish else "Opponent"}[tab])
+		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival" if spanish else "Opponent"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "zones": "Casillas", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "zones": "Card zones", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -749,7 +765,12 @@ func _draw_panel() -> void:
 		"card_viewer": ("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
 		"hand_style": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
 		"camera": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
+		"field": {"egyptian": "Egipcio" if spanish else "Egyptian", "clean": "Limpio" if spanish else "Clean", "original": "Original"}[LauncherSettings.field],
+		"field_damage": ("Sí" if spanish else "On") if LauncherSettings.field_damage else "No" if spanish else "Off",
+		"card_panel": {"sheet": "Ficha" if spanish else "Card sheet", "large": "Carta grande" if spanish else "Large card", "original": "Original"}[LauncherSettings.card_panel],
+		"portraits": ("Sí" if spanish else "On") if LauncherSettings.portraits else "No" if spanish else "Off",
 		"zones": ("Elegir" if spanish else "Choose") if LauncherSettings.manual_zones else ("Automáticas" if spanish else "Automatic"),
+		"drag_cards": ("Sí" if spanish else "On") if LauncherSettings.drag_cards else "No" if spanish else "Off",
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
 			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
 		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",
@@ -784,7 +805,7 @@ func _draw_panel() -> void:
 		if not _adjustable(key): continue
 		var adjust := _adjust_rect(key)
 		_round_rect(adjust, GOLD.lightened(0.25) if _hover == key + "_adjust" else GOLD, 9, GOLD_LIGHT)
-		var adjust_text := "Ajustar" if spanish else "Adjust"
+		var adjust_text := ("Elegir" if spanish else "Choose") if key == "portraits" else ("Ajustar" if spanish else "Adjust")
 		var adjust_font := _bold_font if _bold_font != null else _font
 		var adjust_width := adjust_font.get_string_size(adjust_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		draw_string(adjust_font, adjust.get_center() + Vector2(-adjust_width / 2.0, _baseline(15)), adjust_text,

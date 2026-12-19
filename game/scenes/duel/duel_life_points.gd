@@ -29,11 +29,18 @@ extends Node2D
 ##   El contador avanza siempre 1 por fotograma (sin el 2 de la agitacion de Yugi).
 ## - Cifras con LP_123 (19 px), borde derecho en x = 143 y arriba en y = 23 / 561.
 
+## Con el panel de carta moderno (`modern`) los LP van en recuadros con nombre, retrato y barra.
+
+const Art = preload("res://scenes/duel/duel_panel_art.gd")
 const CRYSTAL := Vector2(28, 0)
 const CRYSTAL_Y := [549, 13]
 const DIGITS_RIGHT := 222
 const DIGITS_Y := [563, 26]
 
+var modern := false
+var compact := false
+var _trend := [0, 0]   # signo del ultimo cambio de LP
+var _drawn := []       # lo que enseña el ultimo dibujo moderno
 var _game := "yugi"
 var _crystal: Texture2D
 var _water: Array[Texture2D] = []
@@ -92,11 +99,16 @@ func step(lp: Array) -> void:
 		if _shown[p] >= 0 and value != _shown[p]:
 			# Yugi 0x45d750 / Kaiba 0x45f430: cuando cambia la cantidad mostrada el agua se agita (0x1f).
 			_shake[p] = 0x1f
+			_trend[p] = signi(value - _shown[p])
 		_shown[p] = value
 		var speed := 1 if _game == "kaiba" else 1 + int(_shake[p] != 0)
 		_wave[p] = (_wave[p] + speed) & 0x7f
 		_shake[p] -= int(_shake[p] > 0)
 		_lp[p] = value
+	if modern:
+		var state := [_lp.duplicate(), _shake.duplicate(), _modern_marks()]
+		if state == _drawn: return
+		_drawn = state
 	queue_redraw()
 
 
@@ -107,6 +119,9 @@ func show_between(fraction: float) -> void:
 
 
 func _draw() -> void:
+	if modern:
+		_draw_modern()
+		return
 	if _game == "kaiba":
 		_draw_kaiba()
 		return
@@ -133,6 +148,29 @@ func _draw() -> void:
 		_draw_digits(lp, DIGITS_RIGHT, DIGITS_Y[p])
 		if Game.duel_mode == 1:
 			_draw_match_marks(p)
+
+
+## Duelos del match para Art.life_box: 0 sin jugar, 1 ganado, 2 perdido, 3 empate, 4 en curso.
+func _modern_marks() -> Array:
+	if Game.duel_mode != 1: return []
+	var marks := []
+	for i in 3:
+		var result: int = Game.match_results[i] if i < Game.match_duel else 0
+		marks.append(4 if i == Game.match_duel - 1 and result == 0 and (_frame >> 4) & 1 == 1 else result)
+	return marks
+
+
+func _draw_modern() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for p in 2:
+		var at: Vector2 = Art.LIFE_AT[p]
+		if compact:
+			draw_set_transform(at + Vector2(0, Art.LIFE_SIZE.y * (1.0 - Art.COMPACT) / 2.0), 0.0, Vector2(Art.COMPACT, Art.COMPACT))
+			at = Vector2.ZERO
+		var marks := _modern_marks()
+		if p == 1: marks = marks.map(func(mark: int) -> int: return 3 - mark if mark in [1, 2] else mark)
+		var tint := Color(Color("8be36b") if _trend[p] > 0 else Color("ff5a4a"), _shake[p] / 31.0)
+		Art.life_box(self, at, p, _lp[p], LauncherSettings.portraits, tint, marks)
 
 
 func _draw_match_marks(p: int) -> void:

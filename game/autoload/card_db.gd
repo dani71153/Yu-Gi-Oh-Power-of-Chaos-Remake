@@ -118,10 +118,18 @@ func type_text(card: Dictionary) -> String:
 			return "[%s]" % type_name(22)
 		"trap":
 			return "[%s]" % type_name(21)
+	return "[%s%s]" % [type_name(int(card["type_id"])), _kind_suffix(card)]
+
+
+## "/Efecto", "/Fusión" o "/Ritual"; vacio en los monstruos normales.
+func _kind_suffix(card: Dictionary) -> String:
 	var kind := str(card.get("monster_kind", ""))
-	var suffix_index: int = {"effect": 550, "fusion": 551, "ritual": 552}.get(kind, -1)
-	var suffix := _dialog_label(suffix_index, KIND_SUFFIX.get(kind, "")) if suffix_index >= 0 else ""
-	return "[%s%s]" % [type_name(int(card["type_id"])), suffix]
+	var index: int = {"effect": 550, "fusion": 551, "ritual": 552}.get(kind, -1)
+	return _dialog_label(index, KIND_SUFFIX.get(kind, "")) if index >= 0 else ""
+
+
+func kind_name(card: Dictionary) -> String:
+	return _kind_suffix(card).lstrip("/・／ ").strip_edges()
 
 
 func _filter(bits: int) -> Array[Dictionary]:

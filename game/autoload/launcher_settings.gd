@@ -29,6 +29,19 @@ var camera_turn: float = DuelCamera.CUSTOM_PRESETS["deep"]["turn"]
 var camera_shadow := true   # sombra de la mano del rival de pie
 ## Duelo de Yugi en PC: el jugador elige la casilla de las cartas que juega desde la mano.
 var manual_zones := true
+## Arrastrar cartas de la mano al campo con el raton (duel_card_drag.gd; solo Yugi en PC).
+var drag_cards := true
+## Duelo de Yugi: dibujo de la mesa (duel_modern_field.gd).
+const FIELDS := ["egyptian", "clean", "original"]
+var field := "egyptian"
+## Duelo de Yugi: la mesa se agrieta segun los LP (duel_field_damage.gd).
+var field_damage := true
+## Duelo de Yugi: panel de la carta y los LP (duel_card_panel.gd), y retratos junto a los LP.
+const CARD_PANELS := ["sheet", "large", "original"]
+var card_panel := "sheet"
+var portraits := true
+const DEFAULT_PORTRAIT := "2034"   # Mago Oscuro
+var player_portrait := DEFAULT_PORTRAIT   # id interno de una carta u "own" (imagen del jugador)
 ## Yugi: cartas que se ganan por victoria; 0 = las del original (1 por duelo, 3 por match).
 const PRIZE_CARDS := [0, 1, 2, 3, 4, 5]
 var prize_cards := 0
@@ -81,6 +94,15 @@ func reload_preferences() -> void:
 	camera_turn = float(config.get_value("launcher", "camera_turn", DuelCamera.CUSTOM_PRESETS["deep"]["turn"]))
 	camera_shadow = bool(config.get_value("launcher", "camera_shadow", true))
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
+	field_damage = bool(config.get_value("launcher", "field_damage", true))
+	drag_cards = bool(config.get_value("launcher", "drag_cards", true))
+	field = str(config.get_value("launcher", "field", "egyptian"))
+	if field not in FIELDS: field = "egyptian"
+	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
+	if card_panel not in CARD_PANELS: card_panel = "sheet"
+	portraits = bool(config.get_value("launcher", "portraits", true))
+	player_portrait = str(config.get_value("launcher", "player_portrait", DEFAULT_PORTRAIT))
+	if player_portrait != "own" and not player_portrait.is_valid_int(): player_portrait = DEFAULT_PORTRAIT
 	prize_cards = int(config.get_value("launcher", "prize_cards", 0))
 	if prize_cards not in PRIZE_CARDS: prize_cards = 0
 	loss_cards = int(config.get_value("launcher", "loss_cards", 0))
@@ -134,6 +156,12 @@ func save_preferences() -> void:
 	config.set_value("launcher", "camera_turn", camera_turn)
 	config.set_value("launcher", "camera_shadow", camera_shadow)
 	config.set_value("launcher", "manual_zones", manual_zones)
+	config.set_value("launcher", "field_damage", field_damage)
+	config.set_value("launcher", "drag_cards", drag_cards)
+	config.set_value("launcher", "field", field)
+	config.set_value("launcher", "card_panel", card_panel)
+	config.set_value("launcher", "portraits", portraits)
+	config.set_value("launcher", "player_portrait", player_portrait)
 	config.set_value("launcher", "prize_cards", prize_cards)
 	config.set_value("launcher", "loss_cards", loss_cards)
 	config.set_value("launcher", "prize_new_first", prize_new_first)

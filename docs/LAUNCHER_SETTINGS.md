@@ -1,7 +1,9 @@
 # Ajustes del launcher
 
-El engranaje abre un panel con tres pestañas: **General** (volumen, imagen, velocidad,
-textos, gráficos y partida), **Duelo** (interfaz, mano, cámara y premios de Yugi) y
+El engranaje abre un panel con cinco pestañas: **General** (volumen, imagen, velocidad,
+textos, gráficos y partida), **Duelo** (interfaz, panel de carta y manejo, en los duelos de Yugi),
+**Mesa** (mano, cámara, campo y daño, también de Yugi),
+**Premios** (cartas por duelo) y
 **Rival** (mazos de la IA de Yugi y sus trampas). El silencio se controla con el botón
 de sonido exterior, sin una casilla duplicada en ajustes. Se conserva el idioma de la
 esquina superior; el selector redundante del panel se ha retirado.
@@ -35,6 +37,25 @@ esquina superior; el selector redundante del panel se ha retirado.
   falla, se usan los textos importados. Desactivarlo restaura esos textos.
   Ver [fuentes y cobertura](CARD_TRANSLATIONS.md).
 
+- **Campo** (solo Yugi): Egipcio, Limpio u Original. Los dos modernos tienen una mesa por cada
+  magia de campo. Las imágenes son propias, las dibuja `tools/modern_fields.py` y van en
+  `game/assets/fields`; las casillas no cambian de sitio (`duel_modern_field.gd`).
+- **Daño en el campo** (solo Yugi; no en el tutorial ni la demo): la mitad de cada jugador se
+  agrieta con 6000, 4000, 2000 y 1000 LP o menos, una pérdida de 1000 o más parte la piedra y
+  al recuperar LP las grietas se sellan con oro. `tools/field_damage.py` genera los mapas de
+  `game/assets/damage` y `duel_field_damage.gdshader` los anima (`duel_field_damage.gd`).
+- **Panel de carta** (solo Yugi): Ficha, Carta grande u Original (`duel_card_panel.gd`). Los
+  modernos enseñan ATK y DEF en grande, en verde o rojo si en el campo han cambiado, y los LP en
+  recuadros (`DuelLifePoints.modern`). El tutorial y la demo conservan el original porque
+  señalan sitios de ese panel. Los iconos son propios, los dibuja `tools/panel_icons.py` y van en
+  `game/assets/panel`.
+- **Retratos en los LP** (solo Yugi, con el panel moderno): Yugi sale de los datos del juego; el
+  del jugador es la ilustración de una carta o una imagen propia, que se copia como
+  `portrait.webp` junto a los ajustes (`portrait_picker.gd`). En LAN el rival lleva su inicial.
+- **Arrastrar cartas** (solo Yugi en PC): se suelta una carta de la mano en una casilla para
+  jugarla; el clic derecho sin soltarla alterna las acciones que permite el motor
+  (`duel_card_drag.gd`). Con «Casillas: Automáticas» también decide la casilla. El clic normal
+  no cambia.
 - **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
   1 a 5: esa cantidad por duelo y el doble por match.
 - **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder

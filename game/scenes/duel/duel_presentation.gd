@@ -24,6 +24,11 @@ var played: Dictionary = {}
 var _chain: Dictionary = {}
 var _phase_player := -1
 var hand_positions: Dictionary = {}
+## Carta de la mano propia que el jugador ya ha soltado en su casilla (duel_card_drag.gd), o {}:
+## {"object": objeto de la mano}. Su vuelo no se repite: aparece directamente en el destino.
+var dropped: Dictionary = {}
+## Aviso (casilla, boca abajo, soltada) al empezar a jugarse una carta de la mano propia.
+var on_hand_play := Callable()
 var _exodia_hidden_centers: Array[Vector2] = []
 var visual_tick := 0
 ## Campo de prioridad nativa negativa: extrae MT antes de Exodia en cada tick.
@@ -1624,6 +1629,8 @@ func _begin_objects() -> void:
 		if dst[1] in [12, 13, 14] or (game == "joey" and dst[1] == DuelMem.LOC_BANISH):
 			active["to_pos"] = pile_object_position(dst[0], dst[1], dst[2])
 		if active.get("instant", false): active["from_pos"] = active["to_pos"]
+		var from_drop: bool = not dropped.is_empty() and src[0] == 0 and src[1] == DuelMem.LOC_HAND \
+				and int(src[2]) < table.hand[0].size() and is_same(table.hand[0][src[2]], dropped["object"])
 		var obj := table.take(_duel_ref, src[0], src[1], src[2])
 		if obj.is_empty() or int(obj.get("card", -1)) < 0:
 			if int(active.get("card", -1)) in [-1, 0xffff] or (active.get("from_mailbox", false) and src[1] < 12):
@@ -1659,6 +1666,13 @@ func _begin_objects() -> void:
 		obj["moving"] = true
 		active["face_to"] = _shown_face(dst[0], dst_loc, obj)
 		if active.get("instant", false): active["face_from"] = active["face_to"]
+		if from_drop and int(dst[1]) < 11:
+			active["from_pos"] = active["to_pos"]
+			active["from_size"] = active["to_size"]
+			active["from_angle"] = active.get("to_angle", 0.0)
+			active["face_from"] = active["face_to"]
+		if src[0] == 0 and src[1] == DuelMem.LOC_HAND and dst[0] == 0 and int(dst[1]) < 11 and on_hand_play.is_valid():
+			on_hand_play.call(int(dst[1]) + int(dst[2]), not face_to, from_drop)
 		active["placed"] = obj
 		table.place(dst[0], dst_loc, dst[2], obj)
 	elif mode == "zone_counter":

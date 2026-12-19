@@ -72,6 +72,10 @@ var _detail_reveal := preload("res://core/card_detail_reveal.gd").new()
 ## "ATK/%4d DEF/%4d" de los monstruos, aparte y abajo a la derecha (0x412410, tamano 0xd).
 var _detail_stats := Label.new()
 var _detail_icons: Node2D
+## Panel moderno de Yugi (LauncherSettings.card_panel); null con el original.
+var _card_panel: Node2D
+## Monstruo del campo que enseña el panel moderno: [jugador, zona, indice de carta]; vacio si no lo es.
+var _preview_zone := []
 var _preview_card_id := -1
 var _preview_from_rival_hand := false
 var _rival_hand_face_up := false
@@ -91,12 +95,18 @@ var _hand_positions: Dictionary = {}
 ## Índices de cartas por hueco: la compactación del núcleo no cambia su posición visual.
 var _hand_cards := [[], []]
 var _hand_clock := 0.0
+## Carta de la mano propia que se esta arrastrando (objeto de la mesa) o {}: no se dibuja en la
+## mano, y las demas ocupan su hueco salvo con `_drag_gap`, cuando vuelve.
+var _drag_object: Dictionary = {}
+var _drag_gap := false
 var _classic_hand_steps := 0  # pasos de suavizado de la mano pendientes del fotograma (D49)
 var _hand_flush_queued := false
 ## Las manos se recolocan 3/4 por tick: se dibujan mezcladas entre ticks (clave p * 256 + i).
 var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
+var _damage: Node2D                 # duel_field_damage.gd
+var _damage_seen := {}              # golpes ya dibujados
 var _blocked_zones: Node2D
 var _card_stats: DuelCardStats
 ## Iconos de vinculo con el cursor sobre una carta (FUN_00408360, affect.txt).
@@ -120,6 +130,8 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 	if _life == null:
 		_life = DuelLifePoints.new()
 		add_child(_life)
+	_life.modern = _card_panel != null
+	_life.compact = _phase_column()
 	_life.setup(game)
 	_visual = preload("res://scenes/duel/duel_presentation.gd").new(game, conceal_hand)
 	add_child(_visual)
@@ -339,11 +351,34 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
 	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
+	if game == "yugi" and LauncherSettings.field_damage and _allows_modern_panel():
+		_damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
+		_field_visual.add_child(_damage)
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
 
+## El tutorial y la demo conservan el panel original: señalan sitios de el.
+func _allows_modern_panel() -> bool:
+	return kind == "replay"
+
+
+## Si la columna de fases original pisa el borde derecho del panel.
+func _phase_column() -> bool:
+	return false
+
+
 func _setup_detail() -> void:
+	if game == "yugi" and LauncherSettings.card_panel != "original" and _allows_modern_panel():
+		_card_panel = preload("res://scenes/duel/duel_card_panel.gd").new()
+		add_child(_card_panel)
+		_card_panel.setup(_description, _phase_column())
+		# Los controles del panel original quedan ocultos, como hijos para que se liberen con el.
+		for unused: CanvasItem in [_preview, _detail_stats]:
+			unused.visible = false
+			_card_panel.add_child(unused)
+		_card_panel.show_card(-1, {})
+		return
 	var detail := Sprite2D.new()
 	detail.texture = Assets.texture("%s/duel/detail/detail.png" % game)
 	detail.centered = false
@@ -438,6 +473,8 @@ func _detail_event(data: Dictionary) -> void:
 
 func _set_preview(id: int, from_rival_hand := false) -> void:
 	_preview_from_rival_hand = from_rival_hand and id >= 0
+	_preview_zone = []
+	if _card_panel != null: _card_panel.set_live([])
 	if id == _preview_card_id: return
 	_preview_card_id = id
 	_preview.texture = CardDB.card_texture(id) if id >= 0 else Assets.texture("common/card/card_ura.png")
@@ -445,6 +482,12 @@ func _set_preview(id: int, from_rival_hand := false) -> void:
 	var card := CardDB.by_id(id)
 	var has_stats: bool = id >= 0 and card.get("category", "") == "monster"
 	if _detail_icons != null: _detail_icons.show_card(card if id >= 0 else {})
+	if _card_panel != null:
+		_card_panel.show_card(id, card)
+		_description.text = _bb(CardDB.text(card, "descriptions").strip_edges()) if id >= 0 and not card.is_empty() else ""
+		_detail_reveal.reset(_description.get_parsed_text(), Assets.lang == "j")
+		_description.visible_characters = 0
+		return
 	_description.text = _detail_text(card) if id >= 0 and not card.is_empty() else ""
 	_detail_reveal.reset(_description.get_parsed_text(), Assets.lang == "j")
 	_description.visible_characters = 0
@@ -579,14 +622,25 @@ func _smooth_hands() -> bool:
 	for p in 2:
 		var count: int = _hand_cards[p].size()
 		var up: int = _hover_card.get("i", -1) if _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 else -1
+		var dragged := _dragged_index() if p == 0 and not _drag_gap else -1
 		for i in count:
 			var key := p * 256 + i
 			var target := DuelGeometry.hand_target(p, i, count, up)
+			if dragged >= 0 and i != dragged: target = DuelGeometry.hand(p, i - int(i > dragged), count - 1)
 			var previous: Vector2 = _hand_positions.get(key, target)
 			var next := target + Vector2(int((previous.x - target.x) * 3) / 4, int((previous.y - target.y) * 3) / 4)
 			changed = changed or previous != next
 			_hand_positions[key] = next
 	return changed
+
+## Posicion en la mano de la carta que se arrastra, o -1.
+func _dragged_index() -> int:
+	if _drag_object.is_empty() or _visual == null: return -1
+	var cards: Array = _visual.table.hand[0]
+	for i in cards.size():
+		if is_same(cards[i], _drag_object): return i
+	return -1
+
 
 ##Jo44dbc0/Ka437e50/Yu4378a0: cuatro consultas inmoviles; el reparto no selecciona.
 func _tick_preview_hover() -> void:
@@ -596,6 +650,7 @@ func _tick_preview_hover() -> void:
 	var classic := game in ["yugi", "kaiba"]
 	var preview := -2
 	var from_rival_hand := false
+	var zone := []
 	# Yu4378a0/Ka437e50 consultan primero el cuadro y después el tablero.
 	if is_instance_valid(_dialog_box) and (classic or (game == "joey" and _dialog_box.type == 6)):
 		if game == "joey" and _dialog_box._t > 0: return
@@ -606,6 +661,7 @@ func _tick_preview_hover() -> void:
 		if not hover.is_empty():
 			preview = int(hover.id) if hover.known else -1
 			from_rival_hand = _is_rival_hand_card(hover)
+			zone = _monster_zone(hover)
 	# Yu4378a0, Ka437e50 y Jo44dbc0 solo actualizan posición y contador
 	# sobre una carta. Pasar por una zona vacía no rearma el mismo objetivo.
 	if preview == -2:
@@ -626,6 +682,24 @@ func _tick_preview_hover() -> void:
 	# primero y conserva su carta (Red Medicine). Yu/Ka ya consultan en orden nativo.
 	if detail: return
 	_set_preview(preview, from_rival_hand)
+	_preview_zone = zone
+
+
+## Zona de monstruo de una carta a la vista, para seguir sus ATK y DEF en el panel moderno.
+func _monster_zone(card: Dictionary) -> Array:
+	if _card_panel == null or int(card.get("loc", -1)) != 0 or not card.get("known", false): return []
+	var p := int(card["p"])
+	var z := int(card["i"])
+	return [p, z, _duel.m.u16(DuelMem.zone(p, z)) & 0xfff]
+
+
+func _show_live_stats() -> void:
+	if _card_panel == null or _preview_zone.is_empty(): return
+	var values: Array = _card_stats.shown(_preview_zone[0], _preview_zone[1])
+	if values.is_empty() or values[0] != _preview_zone[2]:
+		_preview_zone = []
+		_card_panel.set_live([])
+	else: _card_panel.set_live([values[1], values[2]])
 
 
 static func _is_rival_hand_card(card: Dictionary) -> bool:
@@ -764,6 +838,8 @@ func _start(i: int) -> void:
 		_visual_event_pos = 0
 		_visual.reset(_duel)
 		if _field_visual != null: _field_visual.reset(_duel, game)
+		if _damage != null: _damage.reset()
+		_damage_seen.clear()
 		_card_stats.setup(_duel, game, _visual.table)
 		_affect.setup(_duel, game)
 	if _duel is JoeyPresentationAdapter:
@@ -806,11 +882,35 @@ func _tick_card_stats(delta: float) -> void:
 	while _stats_clock >= 1.0:
 		_stats_clock -= 1.0
 		_card_stats.step(_visual.visual_tick if _visual != null else 0)
+		_show_live_stats()
 		if _affect != null:
 			_affect.step(_hover_card)
 		if _life != null and _duel != null:
 			_life.step(_shown_lp())
+		if _damage != null and _duel != null: _watch_damage()
 	_show_stats(_stats_clock)
+
+
+## Las grietas siguen a los LP que se ven; una perdida de 1000 o mas parte ademas la piedra.
+func _watch_damage() -> void:
+	_damage.show_lp(_shown_lp())
+	if _visual == null: return
+	for p in 2:
+		# Cifra del combate: sale con el impacto y trae la casilla del monstruo (-1 = ataque directo).
+		var blow: Dictionary = _visual._lp_number.get(p, {})
+		if blow.is_empty() or is_same(blow, _damage_seen.get(p)) or _visual.visual_tick < int(blow.start): continue
+		_damage_seen[p] = blow
+		_field_hit(p, int(blow.zone), -int(blow.amount))
+	var total: Dictionary = _visual.active
+	if total.get("mode", "") != "lp_total" or is_same(total, _damage_seen.get("total")): return
+	_damage_seen["total"] = total
+	if not total.get("settled", false): _field_hit(int(total.p), -1, int(total.from) - int(total.to))
+
+
+func _field_hit(p: int, zone: int, amount: int) -> void:
+	if amount < _damage.STRONG_HIT: return
+	var at: Vector2 = DuelGeometry.zone(p, zone, game) if zone >= 0 else Vector2(525, [405, 198][p])
+	_damage.hit(p, at - Vector2(DuelGeometry.FIELD_X, 0), amount)
 
 
 func _show_stats(fraction: float) -> void:
@@ -1009,7 +1109,7 @@ func _redraw() -> void:
 				_register_hand_card(p, raised, hand_n, int(table.hand[p][raised]["card"]), known, true)
 		for i: int in order:
 			var obj: Dictionary = table.hand[p][i]
-			if obj.has("moving"): continue
+			if obj.has("moving") or (p == 0 and not _drag_object.is_empty() and is_same(obj, _drag_object)): continue
 			var hid := int(obj["card"])
 			var pos: Vector2 = _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, hand_n))
 			var sprite := _card(hid, pos, HAND_SIZE, face_up, false, p == 1)

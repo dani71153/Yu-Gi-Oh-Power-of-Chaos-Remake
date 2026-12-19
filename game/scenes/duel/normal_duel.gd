@@ -38,6 +38,17 @@ const CardMenu := preload("res://scenes/duel/duel_card_menu.gd")
 var _card_menu: Node2D = null
 ## Casillas elegibles al jugar una carta de la mano (duel_zone_picker.gd); null = automatica.
 const ZonePicker := preload("res://scenes/duel/duel_zone_picker.gd")
+## Arrastrar cartas de la mano al campo (duel_card_drag.gd); null = desactivado.
+const CardDrag := preload("res://scenes/duel/duel_card_drag.gd")
+const DRAG_START := 8.0   # lo que se mueve el raton con el boton pulsado para que sea un arrastre
+var _drag: Node2D = null
+## Carta de la mano con el boton pulsado, hasta que se suelta: clic normal o arrastre.
+var _drag_card: Dictionary = {}
+var _drag_from := Vector2.ZERO
+var _drag_steps := 0
+## Casilla donde se solto la carta que se esta jugando, o -1. Contesta a DuelBase.zone_pick.
+var _drop_zone := -1
+var _drop_steps := -1   # pasos del motor desde que se solto; -1 = nada pendiente
 var _zone_picker: Node2D = null
 ## Vista de cementerio, excluidas y mazo de fusion (duel_card_viewer.gd).
 const CardViewer := preload("res://scenes/duel/duel_card_viewer.gd")
@@ -84,6 +95,14 @@ func _create_duel() -> Duel:
 func _prepare_duel_decks(decks: Array[Dictionary]) -> Array[Dictionary]:
 	return decks
 
+func _allows_modern_panel() -> bool:
+	return true
+
+
+func _phase_column() -> bool:
+	return not LauncherSettings.centered_phase_bar
+
+
 func _ready() -> void:
 	var dialogs: Variant = Assets.dialog_texts()
 	_dialogs = dialogs if dialogs is Array else []
@@ -105,9 +124,15 @@ func _ready() -> void:
 		add_child(_phase_bar)
 		if not is_instance_valid(Game._mobile_pointer):
 			_phase_bar.shortcuts = _phase_shortcuts()
-	if game == "yugi" and LauncherSettings.manual_zones and not is_instance_valid(Game._mobile_pointer):
+	var draggable: bool = game == "yugi" and LauncherSettings.drag_cards and not is_instance_valid(Game._mobile_pointer)
+	if game == "yugi" and (LauncherSettings.manual_zones or draggable) and not is_instance_valid(Game._mobile_pointer):
 		_zone_picker = ZonePicker.new()
 		add_child(_zone_picker)
+	if draggable:
+		_drag = CardDrag.new()
+		_drag.landed.connect(_drop_play)
+		_drag.returned.connect(_drag_release)
+		add_child(_drag)
 	_setup_cursor()
 	# En movil el menu tactil (mobile_pointer.gd) ya simula estos clics: no se duplica.
 	if game == "yugi" and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
@@ -130,7 +155,7 @@ func _ready() -> void:
 		_log.text = "Faltan los datos del motor de duelo."
 		_log.visible = true
 		return
-	_duel.manual_zones = _zone_picker != null
+	_duel.manual_zones = _zone_picker != null and LauncherSettings.manual_zones
 	if checkpoint_enabled:
 		_checkpoint_image = Checkpoint.image_id(_duel)
 	if checkpoint_to_resume.is_empty():
@@ -154,6 +179,7 @@ func _ready() -> void:
 	_phase_mask = Assets.pixels(mask_tex) if mask_tex != null else null
 	_duel.input_right_held_query = func() -> bool: return PlatformInput.mouse_pressed(MOUSE_BUTTON_RIGHT)
 	_setup_presentation(true)
+	if _drag != null: _visual.on_hand_play = _on_hand_play
 	if DuelCamera.enabled():
 		var camera := DuelCamera.new()
 		camera.board = _board
@@ -267,6 +293,8 @@ func _start_duel() -> bool:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _drag != null:
+		_drag_cancel()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_save_checkpoint(true)
 
@@ -304,6 +332,7 @@ func _process(_delta: float) -> void:
 			_card_menu_release()
 		elif _finished or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
 			_card_menu_release()
+	if _drag != null: _watch_drag()
 	if _zone_picker != null:
 		_zone_picker.set_zones(_duel.zone_pick["zones"] if _zone_picking() else [])
 		_zone_picker.point(_pointer_pos)
@@ -378,6 +407,7 @@ func _process(_delta: float) -> void:
 	if not _duel.list_open.is_empty():
 		_show_list()
 		return
+	_drive_card_drag()
 	_drive_card_menu()
 	var hover := _hover_input()
 	var phase_hover := _phase_hover()
@@ -556,7 +586,7 @@ func _hover_input() -> Dictionary:
 ## hoja 0 (pha_s_dr) no transparente (vtable +0x6c). Las fichas se solapan 8 px: gana la
 ## primera con pixel opaco.
 func _phase_hover() -> int:
-	if _phase_busy() or _card_menu_active():
+	if _phase_busy() or _card_menu_active() or not _drag_card.is_empty():
 		return -1
 	if _phase_bar != null:
 		return PhaseBar.hit(DuelCamera.affine_at(PhaseBar.CENTER).affine_inverse() * _pointer_pos)
@@ -630,7 +660,7 @@ func _show_list() -> void:
 
 ## Con la vista de cartas abierta, el detalle lo decide ella y no el tablero que tapa.
 func _tick_preview_hover() -> void:
-	if is_instance_valid(_list_window) and _list_window is CardViewer:
+	if (is_instance_valid(_list_window) and _list_window is CardViewer) or (_drag != null and _drag.active()):
 		_detail_this_tick = false
 		return
 	super._tick_preview_hover()
@@ -639,12 +669,14 @@ func _tick_preview_hover() -> void:
 func _cursor_action() -> int:
 	if _duel == null or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty():
 		return -1
-	if _card_menu != null and _card_menu.is_open():
+	if (_card_menu != null and _card_menu.is_open()) or (_drag != null and _drag.active()):
 		return -1
 	return _duel.cursor_action if _duel.cursor_action > 0 else -1
 
 
 func _input(event: InputEvent) -> void:
+	if _drag != null and _drag_input(event):
+		return
 	if _card_menu != null and (event is InputEventMouseButton or event is InputEventMouseMotion) and _card_menu_input(event):
 		return
 	super._input(event)
@@ -717,6 +749,7 @@ func _collect_events() -> void:
 			_hover_card = _hit_card(PointerGlide.hover(_pointer_pos))
 			if not _hover_card.is_empty():
 				_set_preview(_hover_card["id"] if _hover_card["known"] else -1, _is_rival_hand_card(_hover_card))
+				_preview_zone = _monster_zone(_hover_card)
 		var message: int = int(data.get("message", data.get("msg", -1)))
 		if message >= 0:
 			var pages := _dialog(message)
@@ -870,6 +903,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _duel == null:
 		Audio.stop_music()
 		Game.open_title(game, "duel")
+	elif _drag != null and not _drag_card.is_empty():
+		pass   # con una carta en la mano del raton, el teclado espera
 	elif event is InputEventKey and event.pressed and not event.echo and _duel != null:
 		var bit: int = preload("res://core/duel_input.gd").bits(event, game)
 		if _zone_picking():
@@ -908,7 +943,7 @@ func _zone_key(bit: int) -> void:
 # --- Menu contextual de acciones (solo Yugi en PC; no existe en el original) -----------------
 
 func _card_menu_active() -> bool:
-	return _card_menu != null and (_card_menu.is_open() or not _menu_request.is_empty() \
+	return (_card_menu != null or _drag != null) and ((_card_menu != null and _card_menu.is_open()) or not _menu_request.is_empty() \
 			or _menu_action != 0 or _menu_unlock_pending)
 
 
@@ -959,7 +994,7 @@ func _card_menu_input(event: InputEvent) -> bool:
 
 ## Un paso por fotograma del motor, antes de enviarle la entrada.
 func _drive_card_menu() -> void:
-	if _card_menu == null:
+	if _card_menu == null and _drag == null:
 		return
 	if not _menu_request.is_empty():
 		# La mascara 0xa1340a se calcula al senalar la carta: se espera un paso con la carta fijada.
@@ -983,15 +1018,20 @@ func _drive_card_menu() -> void:
 		_card_menu_release()
 
 
-func _open_card_menu(mask: int) -> void:
-	var card: Dictionary = _menu_request["card"]
-	_menu_request = {}
-	var labels: Array = CardMenu.MENU_TEXT.get(Assets.lang, CardMenu.MENU_TEXT["e"])
+## Acciones (como cursor_action: indice + 1) de la mascara 0xa1340a, en el orden del original.
+func _card_actions(mask: int) -> Array[int]:
 	var ordered: Array[int] = []
 	for i in 12:
 		var action := _duel.m.u8(0x59df1c + i * 4)
-		if (mask & (1 << action)) != 0 and action + 1 < labels.size():
+		if (mask & (1 << action)) != 0 and action + 1 < CardMenu.MENU_TEXT["e"].size():
 			ordered.append(action + 1)
+	return ordered
+
+
+func _open_card_menu(mask: int) -> void:
+	var card: Dictionary = _menu_request["card"]
+	_menu_request = {}
+	var ordered := _card_actions(mask)
 	if ordered.is_empty():
 		_card_menu_release()
 		return
@@ -1019,3 +1059,198 @@ func _card_menu_release() -> void:
 		_hover_card = hover
 		_redraw()
 	_refresh_cursor(true)
+
+
+# --- Arrastrar cartas de la mano (solo Yugi en PC; no existe en el original) -----------------
+
+## Raton y Esc mientras hay una carta pulsada o en el aire. Devuelve true si el evento se queda aqui.
+func _drag_input(event: InputEvent) -> bool:
+	if _drag_card.is_empty():
+		# Mientras la carta cae, vuelve o la coloca el juego, los clics se pierden, como en las
+		# demas animaciones.
+		if _drag.active() and event is InputEventMouseButton:
+			return true
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+				and not _card_menu_active() and not _zone_picking():
+			var card := _card_menu_target(event.position)
+			if int(card.get("loc", -1)) == DuelMem.LOC_HAND:
+				super._input(event)
+				_duel.ui_key_cursor = false
+				_drag_card = card
+				_drag_from = event.position
+				_drag_steps = 0
+				_menu_lock = card   # el motor sigue viendo esta carta bajo el puntero
+				return true
+		return false
+	if event.is_action_pressed("ui_cancel"):
+		_drag_cancel()
+		get_viewport().set_input_as_handled()
+		return true
+	if event is InputEventMouseMotion:
+		_pointer_pos = event.position
+		if not _drag.active() and event.position.distance_to(_drag_from) > DRAG_START:
+			_drag_begin()
+		if _drag.active(): _drag.point(event.position)
+		_refresh_cursor(true)
+		return true
+	if event is not InputEventMouseButton:
+		return false
+	_pointer_pos = event.position
+	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_pointer_pressed = false
+		if _drag.active():
+			_drag.point(event.position)
+			_drag_drop()
+		else:
+			# Sin moverla es el clic de siempre: ejecuta la accion que muestra el cursor.
+			_hover_card = _drag_card
+			_drag_card = {}
+			_menu_lock = {}
+			_press_bits |= 0x200
+		_refresh_cursor(true)
+	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _drag.active():
+		_drag.next_action()
+		_drag.zones = _drop_zones(_drag.action)
+		_drag.point(event.position)
+	return true
+
+
+func _drag_begin() -> void:
+	var i := int(_drag_card["i"])
+	var cards: Array = _visual.table.hand[0]
+	if i >= cards.size():
+		_drag_cancel()
+		return
+	var id := int(_drag_card["id"])
+	var at: Vector2 = _hand_positions.get(i, DuelGeometry.hand(0, i, cards.size()))
+	_drag_object = cards[i]
+	_drag_gap = false
+	_drag.start(id, at, float(DuelGeometry.hand_pose(DuelGeometry.hand(0, i, cards.size()))[0]), _pointer_pos, _card_type(i) < 21)
+	_hover_card = {}
+	_set_preview(id)
+	_redraw()
+
+
+func _hand_prop(i: int) -> int:
+	return _duel.f401a20(_duel.m.u16(_duel.f5419b0(0, DuelMem.LOC_HAND, i)) & 0xfff)
+
+
+func _card_type(i: int) -> int:
+	return (_hand_prop(i) >> 20) & 0x1f
+
+
+## Casillas donde se puede soltar la carta para hacer `action`. Las ocupadas tambien valen para un
+## monstruo con sacrificio: pueden quedar libres antes de colocarlo.
+func _drop_zones(action: int) -> Array[int]:
+	var zones: Array[int] = []
+	if action == 0: return zones
+	var i := int(_drag_card["i"])
+	if _card_type(i) < 21:
+		var tribute: bool = int(CardDB.by_id(int(_drag_card["id"])).get("level", 0)) > 4 or action > 10
+		for z in 5:
+			if _duel.f543260(0, z) != 0 or (tribute and (_duel.m.u16(DuelMem.zone(0, z)) & 0xfff) != 0): zones.append(z)
+	elif _card_type(i) == 0x16 and ((_hand_prop(i) >> 17) & 7) == 2:
+		zones.append(10)
+	else:
+		for z in range(5, 10):
+			if _duel.f543520(0, z) != 0: zones.append(z)
+	return zones
+
+
+## Un paso por fotograma del motor: la mascara de acciones se calcula al senalar la carta.
+func _drive_card_drag() -> void:
+	if _drag == null: return
+	if _drop_steps >= 0: _drop_steps += 1
+	if _drag_card.is_empty() or not _drag.active() or _drag.known: return
+	_drag_steps += 1
+	var ready := (_duel.m.u8(0xa13408) & 1) != 0 and _duel.m.u16(0xa1340a) != 0 and _duel.cursor_action > 0
+	if _drag_steps < 3 or (not ready and _drag_steps < 10): return
+	var actions := _card_actions(_duel.m.u16(0xa1340a) if ready else 0)
+	_drag.set_actions(actions, _duel.cursor_action if _duel.cursor_action in actions else 0 if actions.is_empty() else actions[0])
+	_drag.zones = _drop_zones(_drag.action)
+	_drag.point(_pointer_pos)
+
+
+func _drag_drop() -> void:
+	var z: int = _drag.hot
+	if z < 0:
+		_drag_cancel()
+		return
+	_drop_zone = z
+	_duel.manual_zones = true
+	var free: bool = z == 10 or (_duel.f543520(0, z) if z > 4 else _duel.f543260(0, z)) != 0
+	if _drag.monster and (int(CardDB.by_id(int(_drag_card["id"])).get("level", 0)) > 4 or not free):
+		# Antes hay que elegir los sacrificios: la carta espera en la mano.
+		_drop_play()
+		_drag_return()
+	else:
+		_drag.fall(z)
+
+
+## Ejecuta la accion elegida, igual que el menu contextual.
+func _drop_play() -> void:
+	if _drag.state == "hold": _visual.dropped = {"object": _drag_object}
+	_drop_steps = 0
+	_menu_lock = _drag_card
+	_on_card_menu_chosen(_drag.action)
+	_drag_card = {}
+
+
+func _drag_return() -> void:
+	_visual.dropped = {}
+	_drag_gap = true
+	var i := _dragged_index()
+	if i < 0 or not _drag.active():
+		_drag.finish()
+		_drag_release()
+		return
+	_drag.go_back(DuelGeometry.hand(0, i, _visual.table.hand[0].size()))
+
+
+## La carta vuelve a la mano sin jugarse.
+func _drag_cancel() -> void:
+	if _drag_card.is_empty(): return
+	_drag_card = {}
+	_menu_lock = {}
+	_drag_return()
+
+
+## La mano vuelve a dibujar la carta, o ya no la tiene.
+func _drag_release() -> void:
+	_drag_object = {}
+	_drag_gap = false
+	_hover_card = _hit_card(_pointer_pos)
+	_redraw()
+	_refresh_cursor(true)
+
+
+## La presentacion empieza a colocar una carta de la mano.
+func _on_hand_play(z: int, face_down: bool, from_drop: bool) -> void:
+	if from_drop:
+		_visual.dropped = {}
+		_drag.finish()
+		_drag_release.call_deferred()
+	elif _drop_steps >= 0:
+		_drag.impact(z, face_down, 8.0 / NativeClock.HZ)   # tras el vuelo original (410030)
+	_drop_end()
+
+
+func _drop_end() -> void:
+	_drop_zone = -1
+	_drop_steps = -1
+	_duel.manual_zones = LauncherSettings.manual_zones
+
+
+func _watch_drag() -> void:
+	if not _drag_card.is_empty() and (_finished or not _waiting_for_player() or not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty()):
+		if _drag.state != "fall": _drag_cancel()
+	if _drop_steps < 0: return
+	if _drop_zone >= 0 and _duel.zone_pick_open():
+		# Si la casilla soltada ya no vale (no se sacrifico ese monstruo), se elige a mano.
+		_duel.answer_zone(_drop_zone)
+		_drop_zone = -1
+	# Una pregunta, una lista o un objetivo van antes de colocarla: la carta espera en la mano.
+	var asking := not _duel.dialog_open.is_empty() or not _duel.list_open.is_empty() or _zone_picking()
+	if _drag.state == "hold" and (asking or _drag._time > 1.0): _drag_return()
+	if _drop_steps > 20 and _menu_action == 0 and not asking and _waiting_for_player() and (_duel.m.u8(0xa13408) & 2) == 0:
+		_drop_end()   # se anulo sin jugarla

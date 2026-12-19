@@ -113,6 +113,11 @@ func step(tick: int) -> void:
 	queue_redraw()
 
 
+## [indice de carta, ATK, DEF] que enseña una zona de monstruo; vacio sin carta.
+func shown(p: int, z: int) -> Array:
+	return (_shown.get(p * 5 + z, []) as Array).slice(0, 3)
+
+
 ## ATK y DEF reales de la carta de la zona (FUN_00546470).
 func _current(p: int, z: int) -> Array[int]:
 	var buf := _duel.m.local(0x10)

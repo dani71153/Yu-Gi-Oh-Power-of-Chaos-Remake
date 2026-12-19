@@ -2,6 +2,7 @@ extends Node2D
 ## FUN_00402fa0 / 00435cc0: terreno global, independiente del propietario de la carta.
 const Math = preload("res://scenes/duel/duel_visual_math.gd")
 const JoeyTransition = preload("res://scenes/duel/duel_joey_field_transition.gd")
+const ModernField = preload("res://scenes/duel/duel_modern_field.gd")
 const KaibaTransition = preload("res://scenes/duel/duel_kaiba_field_transition.gd")
 const TERRAIN_ADDR := 0xa133ec
 const NAMES := ["normal", "mori", "kouya", "yama", "sougen", "umi", "yami", "sanctu", "gaia", "water", "burn", "desert", "shine", "dark", "fusion"]
@@ -66,6 +67,9 @@ void fragment() {
 	add_child(_base)
 	add_child(_field)
 
+func _exit_tree() -> void:
+	ModernField.release()
+
 static func terrain(duel: Duel) -> int:
 	return duel.m.u16(TERRAIN_ADDR) & 15
 
@@ -79,15 +83,25 @@ static func _texture(game: String, filename: String) -> Texture2D:
 	var assets := _assets()
 	return assets.texture("%s/duel/field/%s.png" % [game, filename])
 
+## Campo moderno de Yugi elegido en los ajustes; "" = el original.
+static func modern_style(game: String) -> String:
+	if game != "yugi": return ""
+	var style: String = Engine.get_main_loop().root.get_node("LauncherSettings").field
+	return "" if style == "original" else style
+
 static func texture_for(game: String, id: int) -> Texture2D:
 	# IDs sin entrada nativa no son archivos perdidos. Una entrada válida sigue
 	# pasando por Assets.texture, que avisa si falta su PNG esperado.
 	if id < 0 or id >= int(TERRAIN_COUNTS.get(game, 0)): return null
+	var style := modern_style(game)
+	if style != "": return ModernField.texture(ModernField.path(style, NAMES[id]))
 	return _texture(game, resource_name(id))
 
 static func intermediate_texture(game: String) -> Texture2D:
 	# Recurso 0 de field.txt; null.bmp de Joey representa ausencia de dibujo.
 	if game == "joey": return null
+	# Entre dos terrenos se ve la mesa moderna vacia, en vez de las espirales del original.
+	if modern_style(game) != "": return texture_for(game, 0)
 	return _texture(game, "fie_tri1" if game == "kaiba" else "fie_eff")
 
 static func wipe_progress(counter: int) -> int:
@@ -98,6 +112,9 @@ static func wipe_progress(counter: int) -> int:
 
 func reset(duel: Duel, game: String, tick: int = 0) -> void:
 	_game = game
+	var modern := modern_style(game) != ""
+	for sprite: Sprite2D in [_base, _field]:
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if modern else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	current_terrain = terrain(duel)
 	target_terrain = current_terrain
 	previous_terrain = current_terrain
@@ -134,6 +151,8 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		target_terrain = active
 		_start_tick = tick
 		_last_counter = -1
+		if modern_style(game) != "" and target_terrain < int(TERRAIN_COUNTS[game]):
+			ModernField.request(ModernField.path(modern_style(game), NAMES[target_terrain]))
 		_kaiba_transition = KaibaTransition.new() if game == "kaiba" else null
 		_base.texture = intermediate_texture(game)
 	if target_terrain == current_terrain: return

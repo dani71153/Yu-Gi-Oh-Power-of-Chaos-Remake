@@ -265,7 +265,8 @@ static func affine_at(center: Vector2, on_table := false) -> Transform2D:
 static func tilt_field(field: Node2D) -> Node:
 	var root := Node2D.new()
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(FIELD.size) * 2
+	# Los campos modernos tienen el triple de detalle que los originales.
+	viewport.size = Vector2i(FIELD.size) * (2 if Engine.get_main_loop().root.get_node("LauncherSettings").field == "original" else 3)
 	viewport.size_2d_override = Vector2i(FIELD.size)
 	viewport.size_2d_override_stretch = true
 	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR

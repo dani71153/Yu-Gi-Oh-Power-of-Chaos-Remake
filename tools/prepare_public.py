@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_LICENSE_FILES = {"LICENSES/Apache-2.0.txt", "NOTICE"}
 TOP = PROJECT_LICENSE_FILES | {"docs/ANDROID_UPDATES.md", "docs/PRIVACY.md","RELEASE_NOTES.md", "README.md", "README.es.md", "THIRD_PARTY_NOTICES.md", ".gitattributes", "docs/LAUNCHER_SETTINGS.md", "docs/CARD_TRANSLATIONS.md", "docs/CUSTOM_PACKS.md", "game/translations/spanish-card-catalog.json"}
-TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
+TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/modern_fields.py", "tools/panel_icons.py", "tools/field_damage.py", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
             "tools/tests/test_public_import.py", "tools/tests/test_media_import.py",
             "tools/tests/test_compact_import.py", "tools/configure_android_builder.py", "tools/tests/test_android_builder.py", "tools/tests/test_android_toolchain.py", "tools/tests/test_updater.py", "tools/tests/test_card_translations.py", "tools/tests/test_reviewed_card_pack.py",
             "tools/prepare_android_public.py", "tools/public_android/README.md", "tools/public_android/README.es.md",
@@ -25,6 +25,16 @@ OWN_ASSETS = {"game/assets/music/launcher_theme.mp3",
               "game/assets/backgrounds/yugi_duel.jpg",
               "game/assets/backgrounds/joey_duel.png",
               "game/assets/backgrounds/kaiba_duel.png"}
+# Drawn by tools/modern_fields.py; the .import files tell Godot to export them untouched.
+OWN_ASSETS |= {f"game/assets/fields/{style}_{terrain}.webp{suffix}" for style in ("egyptian", "clean")
+               for terrain in ("normal", "mori", "kouya", "yama", "sougen", "umi", "yami") for suffix in ("", ".import")}
+# Drawn by tools/panel_icons.py, exported the same way.
+OWN_ASSETS |= {f"game/assets/panel/{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ["atk", "def", "star"] + [f"type_{n:02d}" for n in range(1, 21)]
+               + [f"attr_{a}" for a in ("light", "dark", "water", "fire", "earth", "wind", "spell", "trap")]}
+# Drawn by tools/field_damage.py, exported the same way.
+OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ["smoke", "marks_0", "marks_1"] + [f"{m}_{t}" for m in ("cracks", "slabs", "glow", "haze") for t in ("0", "1", "hit")]}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",
@@ -82,7 +92,7 @@ def prepare(output: Path) -> dict:
               "data/\nextracted/\nsamples/\nsaves/\nimports/\nartifacts/\nre/\n"
               ".godot/\n__pycache__/\n*.pyc\n*.uid\n*.iso\n*.exe\n*.dat\n*.bin\n"
               "*.pck\n*.apk\n*.keystore\n*.jks\n.env*\n.venv/\n*.egg-info/\n"
-              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n")
+              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n")
     (output / ".gitignore").write_text(ignore, encoding="utf-8", newline="\n")
     manifest[".gitignore"] = hashlib.sha256((output / ".gitignore").read_bytes()).hexdigest()
     (output / ".gitattributes").write_bytes(b"* text=auto eol=lf\n")
