@@ -51,6 +51,10 @@ var tribute_style := "original"
 var fusion_style := "original"
 var on_tribute := Callable()       # (aviso, jugador, casilla o cuenta)
 var on_fusion := Callable()        # (aviso, jugador, objeto, cuenta)
+## Magias y trampas modernas (duel_spell_fx.gd; LauncherSettings.SPELL_STYLES): "original" = 438cc0.
+var spell_style := "original"
+var on_spell := Callable()         # (evento, casilla, trampa, turno) -> tics, o 0 si no la dibuja
+var on_spell_break := Callable()   # (jugador, casilla) -> 0 nada, 1 rota, 2 tragada
 ## Objetos de la mesa o la mano que esas capas tienen en el aire, y [jugador, casilla, objeto] de
 ## los que ya han deshecho y el motor va a retirar.
 var offered: Array = []
@@ -1149,7 +1153,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			if _broken_by_layer(d): d["modern_broken"] = true
 			overlays.append({"event": d, "frame": 0})
 			played["destroy_effect"] = played.get("destroy_effect", 0) + 1
-			Audio.play_sfx("%s/voice/internal/card_normal_brake.wav" % game)
+			if not d.get("quiet", false): Audio.play_sfx("%s/voice/internal/card_normal_brake.wav" % game)
 			_render_frame()
 			return
 		d["frames"] = 4 # 43eb60 libera al64; break438d00 dura256.
@@ -1166,6 +1170,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 	if attack_style == "modern": _modern_attack(d)
 	if tribute_style == "modern": _modern_tribute(d)
 	if fusion_style == "modern": _modern_fusion(d)
+	if spell_style != "original": _modern_spell(d)
 	pending.append(d)
 	if active.is_empty(): _begin()
 
@@ -1228,6 +1233,19 @@ func _modern_fusion(d: Dictionary) -> void:
 		_fused = {}
 
 
+## Activacion de una carta de la fila de magias y trampas; magic_active.wav conserva su tic.
+func _modern_spell(d: Dictionary) -> void:
+	if d["mode"] != "card_effect" or d.get("large_activation", true) or d.get("monster", false) or _duel_ref == null: return
+	var loc := int(d.get("loc", -1))
+	var z := loc + int(d.get("c", 0)) if loc == 5 else loc
+	if z < 5 or z > 10: return
+	var ticks := int(on_spell.call(d, z, _duel_ref.cards.type_of(_duel_ref.cards.index_of(int(d["card"]))) == 21, _duel_ref.m.u16(0xa133f0)))
+	if ticks <= 0: return
+	_by_layer(d, ticks)
+	d["native_silent"] = false
+	d["hide"] = []
+
+
 ## Un tramo que dibuja su capa: aqui solo cuenta tics.
 static func _by_layer(d: Dictionary, ticks: int) -> void:
 	d["by_layer"] = true
@@ -1264,9 +1282,14 @@ func _shattered_at(p: int, z: int) -> bool:
 
 
 func _broken_by_layer(event: Dictionary) -> bool:
-	if attack_style != "modern" or not event.has("zone"): return false
+	if not event.has("zone"): return false
 	var p := int(event.get("p", 0)) & 1
 	var z := clampi(int(event["zone"]), 0, 10)
+	var taken := int(on_spell_break.call(p, z)) if on_spell_break.is_valid() else 0
+	if taken > 0:
+		event["quiet"] = taken == 2
+		return true
+	if attack_style != "modern": return false
 	return _shattered_at(p, z) or (on_break.is_valid() and bool(on_break.call(p, z)))
 
 ## Pasos 0-4 de 0x406a30 (comando 0x05, Exodia) antes del efecto 0x43eda0:

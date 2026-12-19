@@ -111,6 +111,7 @@ var _draw_fx: Node2D                # duel_draw_fx.gd
 var _attack_fx: Node2D              # duel_attack_fx.gd
 var _tribute_fx: Node2D             # duel_tribute_fx.gd
 var _fusion_fx: Node2D              # duel_fusion_fx.gd
+var _spell_fx: Node2D               # duel_spell_fx.gd
 var _damage_seen := {}              # golpes ya dibujados
 var _blocked_zones: Node2D
 var _card_stats: DuelCardStats
@@ -165,6 +166,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.direct = preload("res://scenes/duel/duel_direct_fx.gd").new()
 				_attack_fx.add_child(_attack_fx.direct)
 				add_child(_attack_fx)
+			_attack_fx.arrow.style = LauncherSettings.attack_arrow
 			_attack_fx.setup(_visual, _card_stats)
 			_attack_fx.direct.setup(_visual, _life)
 			_attack_fx.shake.stop()
@@ -185,6 +187,14 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_fusion_fx.stage = [[_card_stats, 0.35]]
 				add_child(_fusion_fx)
 			_fusion_fx.setup(_visual)
+		_visual.spell_style = LauncherSettings.spell_style
+		if _visual.spell_style != "original":
+			if _spell_fx == null:
+				_spell_fx = preload("res://scenes/duel/duel_spell_fx.gd").new()
+				add_child(_spell_fx)
+			_spell_fx.style = _visual.spell_style
+			_spell_fx.attack = _attack_fx
+			_spell_fx.setup(_visual)
 
 
 ## Lo que tiembla con la mesa en un choque: el campo, las cartas y sus efectos.
@@ -903,7 +913,7 @@ func _start(i: int) -> void:
 		if _glow != null: _glow.reset()
 		if _damage != null: _damage.reset()
 		_damage_seen.clear()
-		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx]:
+		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx, _spell_fx]:
 			if layer != null: layer.reset()
 		_card_stats.setup(_duel, game, _visual.table)
 		_affect.setup(_duel, game)

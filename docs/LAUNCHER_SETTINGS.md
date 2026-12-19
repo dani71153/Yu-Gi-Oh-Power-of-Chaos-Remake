@@ -70,8 +70,15 @@ esquina superior; el selector redundante del panel se ha retirado.
   monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
   El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
   (`duel_direct_fx.gd`).
+- **Flecha de ataque** (solo Yugi; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
+  atributo del atacante). Siempre recta (`duel_attack_arrow.gd`).
 - **Temblor** (solo Yugi; con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla cuando chocan
   dos monstruos, según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
+- **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
+  Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
+  entera la primera vez y corta si se repite o ya hubo otra en el turno; una carta que sigue en la
+  mesa solo brilla. Un clic la salta. Agujero Oscuro, Trap Hole y Fuerza de Espejo tienen efecto
+  propio, que sigue las destrucciones que ordena el motor.
 - **Sacrificio** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
   elegidas se levantan sobre un sello, se deshacen en energía del color de su atributo y esa energía
   trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`).

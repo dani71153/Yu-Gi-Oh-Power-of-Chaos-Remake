@@ -693,6 +693,7 @@ func _input(event: InputEvent) -> void:
 			_duel.cancel_zone()
 		return
 	if event is InputEventMouseButton and event.pressed and _duel != null:
+		if event.button_index == MOUSE_BUTTON_LEFT and _spell_fx != null and _spell_fx.skip(): return
 		if not _duel.dialog_open.is_empty() and int(_duel.dialog_open.get("type", 0)) not in [8, 9]:
 			return  # la ventana del cuadro atiende sus propios clics
 		if event.button_index == MOUSE_BUTTON_LEFT:

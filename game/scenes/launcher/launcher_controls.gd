@@ -33,7 +33,7 @@ const TABS := ["tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prize
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
 	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards", "manual_draw"],
-	"tab_effects": ["draw_style", "attack_style", "shake", "tribute_style", "fusion_style"],
+	"tab_effects": ["draw_style", "attack_style", "attack_arrow", "shake", "spell_style", "tribute_style", "fusion_style"],
 	"tab_table": ["hand_style", "camera", "field", "field_damage", "attribute_glow"],
 	"tab_prizes": ["prizes", "loss_cards", "new_first"],
 	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
@@ -548,9 +548,15 @@ func _cycle_option(key: String, step: int) -> void:
 			LauncherSettings.draw_style = draws[wrapi(draws.find(LauncherSettings.draw_style) + step, 0, draws.size())]
 		"attack_style":
 			LauncherSettings.attack_style = "original" if LauncherSettings.attack_style == "modern" else "modern"
+		"attack_arrow":
+			var arrows := LauncherSettings.ATTACK_ARROWS
+			LauncherSettings.attack_arrow = arrows[wrapi(arrows.find(LauncherSettings.attack_arrow) + step, 0, arrows.size())]
 		"shake":
 			var shakes := LauncherSettings.SHAKES
 			LauncherSettings.shake = shakes[wrapi(shakes.find(LauncherSettings.shake) + step, 0, shakes.size())]
+		"spell_style":
+			var spells := LauncherSettings.SPELL_STYLES
+			LauncherSettings.spell_style = spells[wrapi(spells.find(LauncherSettings.spell_style) + step, 0, spells.size())]
 		"tribute_style":
 			LauncherSettings.tribute_style = "original" if LauncherSettings.tribute_style == "modern" else "modern"
 		"fusion_style":
@@ -762,11 +768,11 @@ func _draw_panel() -> void:
 		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "shake": "Temblor", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "shake": "Temblor", "spell_style": "Magias y trampas", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "shake": "Shake", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "shake": "Shake", "spell_style": "Spells and traps", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -792,7 +798,9 @@ func _draw_panel() -> void:
 		"manual_draw": "Manual" if LauncherSettings.manual_draw else "Automático" if spanish else "Automatic",
 		"draw_style": {"arc": "Giro" if spanish else "Spin", "destiny": "Destino" if spanish else "Destiny", "original": "Original"}[LauncherSettings.draw_style],
 		"attack_style": "Original" if LauncherSettings.attack_style == "original" else "Moderno" if spanish else "Modern",
+		"attack_arrow": {"lance": "Lanza" if spanish else "Lance", "chevrons": "Galones" if spanish else "Chevrons", "beam": "Rayo" if spanish else "Beam"}[LauncherSettings.attack_arrow],
 		"shake": {"strong": "Fuerte" if spanish else "Strong", "soft": "Suave" if spanish else "Soft", "off": "No" if spanish else "Off"}[LauncherSettings.shake],
+		"spell_style": {"auto": "Automático" if spanish else "Automatic", "full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.spell_style],
 		"tribute_style": "Original" if LauncherSettings.tribute_style == "original" else "Moderno" if spanish else "Modern",
 		"fusion_style": "Original" if LauncherSettings.fusion_style == "original" else "Moderno" if spanish else "Modern",
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",

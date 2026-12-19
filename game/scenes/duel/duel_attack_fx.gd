@@ -1,6 +1,6 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
 ## Ataque moderno (LauncherSettings.attack_style; no existe en el original; solo Yugi): la carta
-## se levanta de la mesa, apunta con una flecha, embiste y vuelve a su casilla.
+## se levanta de la mesa, apunta con una flecha (duel_attack_arrow.gd), embiste y vuelve a su casilla.
 ##
 ## La presentacion marca los tramos y aqui solo se dibujan:
 ## - objeto de batalla en estado 3: el jugador apunta;
@@ -42,6 +42,7 @@ const TEXT := {
 }
 
 var _stats: DuelCardStats
+var arrow := preload("res://scenes/duel/duel_attack_arrow.gd").new()
 ## Carta enemiga bajo el puntero: casilla de monstruo 0-4 o -1.
 var hovered := Callable()
 var shake: Node                    # duel_shake.gd
@@ -61,6 +62,7 @@ var _target := -1                  # casilla atacada; -1 = ataque directo
 var _goal := Vector2.ZERO
 var _seen: Dictionary = {}         # ultimo evento atendido
 var _pointed := -1                 # objetivo al apuntar
+var _tip := Vector2.ZERO            # punta de la flecha, en pantalla
 var _forecast: Array = []          # [titulo, detalle, color]
 var _numbers: Array = []           # ATK y DEF del cartel de la defensa
 var _tail: Array = []              # posturas anteriores en la embestida
@@ -167,6 +169,7 @@ func _take(p: int, z: int) -> bool:
 	_object = object
 	_texture = CardDB.card_texture(int(object["card"]))
 	_pose = REST.merged({"at": DuelGeometry.zone(p, z), "roll": _rest_roll(), "loom": 0.0, "big_at": Vector2.ZERO, "big": 1.0})
+	_tip = DuelCamera.project(DuelGeometry.zone(p, z))
 	_visual.airborne = [object]
 	_visual.table.revision += 1
 	return true
@@ -273,6 +276,15 @@ func _shatter(quad: PackedVector2Array, object: Dictionary, push: Vector2, p: in
 	_visual.table.revision += 1
 
 
+## Otra capa (duel_spell_fx.gd) rompe un monstruo de la mesa, o el que espera en el aire.
+func break_card(p: int, z: int, push: Vector2) -> bool:
+	if _visual == null or _visual.attack_style != "modern": return false
+	if _visual._shattered_at(p, z) or _break_in_air(p, z): return true
+	var object: Dictionary = _visual.table.field[p][z]
+	_shatter(_foe_quad(p, z, 1.0), object, push, p, z)
+	return true
+
+
 ## Una trampa destruye al atacante mientras espera: se rompe donde esta. true = ya se ha dibujado.
 func _break_in_air(p: int, z: int) -> bool:
 	if _mode not in ["hold", "strike", "hit", "home"] or p != _p or z != _zone or not _on_table(): return false
@@ -287,10 +299,12 @@ func _move(delta: float) -> void:
 		"aim":
 			_ease_to(AIM, home + Vector2(0, 8), delta * 14.0)
 			_aim()
+			_track(delta)
 		"hold":
 			# De pie hacia la camara y un poco atras, cogiendo impulso.
 			_ease_to(HOLD, home + Vector2(0, 24 if _p == 0 else -24), delta * 11.0)
 			_pose["h"] += sin(_time * 5.0) * 6.0 * delta
+			_track(delta)
 		"strike" when _target < 0: _charge()
 		"strike":
 			var t := clampf((float(_visual.frame) + _visual.between()) / maxf(float(_visual.active.get("frames", 1)), 1.0), 0.0, 1.0) if _visual.active.get("mode", "") == "strike" else 1.0
@@ -444,7 +458,7 @@ func _draw_light() -> void:
 	if _mode != "" and float(_pose["loom"]) <= 0.0:
 		var quad := _quad(_pose)
 		var near := _near(_pose["at"])
-		var tone := Color(RED, 0.7 * _glow * (0.9 + 0.1 * sin(_time * 7.0)))
+		var tone := Color(_aura(), 0.7 * _glow * (0.9 + 0.1 * sin(_time * 7.0)))
 		_blob(_light, (quad[0] + quad[2]) / 2.0, Vector2(190, 200) * near, tone)
 		_blob(_light, DuelCamera.project(_pose["at"]), Vector2(150, 90) * near, tone)
 	if _mode in ["strike", "hit"] and _target >= 0 and _streak.size() == 2:
@@ -483,7 +497,7 @@ func _draw_face() -> void:
 	if not _wall.is_empty(): _draw_wall(_face, 0.35)
 	if _mode != "" and not loomed:
 		var quad := _quad(_pose)
-		var tone := GOLD if _mode in ["strike", "hit", "home"] else RED
+		var tone := GOLD if _mode in ["strike", "hit", "home"] else _aura()
 		Paint.glow(_face, quad, tone, _glow)
 		Paint.card(_face, quad, _texture)
 		Paint.glow(_face, quad, tone, 0.45 * _glow)
@@ -502,48 +516,34 @@ func _draw_note(title: String, detail: String, tone: Color, at: Vector2, alpha: 
 	Art.label(_face, detail, box.position + Vector2(width / 2.0, 32), 12, Color(tone, alpha), 0.5)
 
 
-## Flecha que se curva sobre la mesa hasta el objetivo, o hasta el puntero si no hay ninguno.
+## Flecha recta hasta el objetivo, o hasta el puntero si no hay ninguno. La punta se queda en el
+## borde cercano de la carta para no taparla.
 func _draw_arrow() -> void:
-	var from := DuelGeometry.zone(_p, _zone)
+	var from := DuelCamera.project(DuelGeometry.zone(_p, _zone))
+	# Con el rival enfrente casi no hay hueco: nace mas atras, sobre la propia carta.
+	from += (_tip - from).normalized() * remap(clampf(from.distance_to(_tip), 80.0, 140.0), 80.0, 140.0, -16.0, 7.0)
+	arrow.tone = _tone(int(_object["card"]))
+	arrow.draw(_face, from, _tip, _near(DuelGeometry.zone(_p, _zone).lerp(_goal if _mode == "hold" else DuelGeometry.zone(1, 2), 0.5)) / 0.9, _glow, _time)
+
+
+func _track(delta: float) -> void:
+	var home := DuelGeometry.zone(_p, _zone)
 	var to := _goal
-	if _mode == "aim": to = DuelGeometry.zone(1, _pointed) + Vector2(0, 8) if _pointed >= 0 else _visual.pointer
-	from += (to - from).normalized() * 16.0
-	var length := from.distance_to(to)
-	if length < 40.0 or (_mode == "aim" and to.y > from.y + 10.0): return
-	const CUT := 24
-	var arc := 46.0 * clampf(length / 150.0, 0.25, 1.0)
-	# Hacia la carta de enfrente se abre a un lado; si no, quedaria de canto.
-	var bow := (to - from).normalized().orthogonal() * -44.0 * (1.0 - minf(absf(to.x - from.x) / 70.0, 1.0))
-	var middle: Array = []
-	var width: Array = []
-	for i in 33:
-		var t := i / 32.0
-		var at := from.lerp(to, t) + bow * sin(t * PI)
-		middle.append(_lift(at, 8.0 + arc * sin(pow(t, 0.8) * PI)))
-		width.append(_near(at) * lerpf(8.0, 15.0, t))
-		if i < CUT: _face.draw_circle(DuelCamera.project(at) + Vector2(3, 5), 5, Color(0, 0, 0, 0.1 * _glow))
-	for pass_at in [[1.5, Color(0.25, 0, 0, 0.55)], [1.05, Color(0.78, 0.03, 0.04, 0.95)], [0.5, Color(1.0, 0.33, 0.22, 0.9)]]:
-		_ribbon(middle, width, CUT, pass_at[0], Color(pass_at[1], pass_at[1].a * _glow))
-	var tip: Vector2 = middle[32]
-	var base: Vector2 = middle[CUT]
-	var ahead := (tip - base).normalized()
-	var side := ahead.orthogonal() * float(width[CUT]) * 2.3
-	var back := base - ahead * 8.0
-	for layer in [[1.2, Color(0.25, 0, 0, 0.6 * _glow)], [1.0, Color(0.86, 0.04, 0.05, _glow)]]:
-		var k: float = layer[0]
-		var tone: Color = layer[1]
-		_blend(_face, [tip + ahead * 30.0 * (k - 1.0), back + side * k, base, back - side * k], [tone, tone, tone, tone])
-	var bright := Color(1, 0.28, 0.2, _glow)
-	_blend(_face, [tip - ahead * 5.0, base + side * 0.42, base + ahead * 3.0, base - side * 0.42], [Color(1, 0.5, 0.35, _glow), bright, bright, bright])
+	var gap := 17.0
+	if _mode == "aim":
+		to = DuelGeometry.zone(1, _pointed) if _pointed >= 0 else _visual.pointer
+		if _pointed < 0: gap = 4.0
+		# Señalando hacia atras no hay a quien atacar: se recoge en la carta.
+		if to.y > home.y + 10.0: to = home
+	var start := DuelCamera.project(home)
+	var end := DuelCamera.project(to)
+	end -= (end - start).limit_length(gap)
+	_tip = _tip.lerp(end, 1.0 - exp(-delta * 24.0))
 
 
-func _ribbon(middle: Array, width: Array, last: int, wide: float, color: Color) -> void:
-	for i in last:
-		var side_a: Vector2 = (middle[i + 1] - middle[maxi(i - 1, 0)]).normalized().orthogonal() * width[i] * wide
-		var side_b: Vector2 = (middle[mini(i + 2, middle.size() - 1)] - middle[i]).normalized().orthogonal() * width[i + 1] * wide
-		var a := Color(color, color.a * lerpf(0.15, 1.0, float(i) / last))
-		var b := Color(color, color.a * lerpf(0.15, 1.0, float(i + 1) / last))
-		_blend(_face, [middle[i] + side_a, middle[i] - side_a, middle[i + 1] - side_b, middle[i + 1] + side_b], [a, a, b, b])
+## Brillo de la carta que ataca, a juego con su flecha.
+func _aura() -> Color:
+	return _tone(int(_object["card"])) if arrow.style == "beam" else GOLD
 
 
 func _draw_reticle(p: int, z: int, alpha: float) -> void:

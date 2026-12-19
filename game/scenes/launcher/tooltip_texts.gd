@@ -242,6 +242,14 @@ const COPY := {
 		"Duelli di Yugi: con Moderno la carta si alza dal tavolo, una freccia indica il bersaglio e il risultato previsto, poi carica. Originale è la spada classica.",
 		"遊戯のデュエル：「モダン」ではカードがテーブルから浮き上がり、矢印が対象と予想結果を示してから突撃します。「オリジナル」は従来の剣です。",
 	],
+	"attack_arrow": [
+		"Duelos de Yugi, con el ataque Moderno: la flecha que señala el objetivo. Lanza es dorada, Galones avanza hacia el rival y Rayo toma el color del atributo de tu monstruo.",
+		"Yugi duels, with the Modern attack: the arrow that marks the target. Lance is golden, Chevrons march toward the opponent and Beam takes your monster's attribute color.",
+		"Yugi-Duelle, mit modernem Angriff: der Pfeil zum Ziel. Lanze ist golden, Winkel marschieren auf den Gegner zu und Strahl hat die Farbe des Attributs deines Monsters.",
+		"Duels de Yugi, avec l'attaque Moderne : la flèche vers la cible. Lance est dorée, Chevrons avance vers l'adversaire et Rayon prend la couleur de l'attribut du monstre.",
+		"Duelli di Yugi, con l'attacco Moderno: la freccia verso il bersaglio. Lancia è dorata, Galloni avanza verso l'avversario e Raggio prende il colore dell'attributo del mostro.",
+		"遊戯のデュエル（攻撃「モダン」）：対象を示す矢印です。「ランス」は金色、「シェブロン」は相手へ進み、「ビーム」は自分のモンスターの属性の色になります。",
+	],
 	"shake": [
 		"Duelos de Yugi, con el ataque Moderno: la mesa tiembla cuando chocan dos monstruos, más cuanto mayor es la diferencia, y toda la pantalla en un ataque directo.",
 		"Yugi duels, with the Modern attack: the table shakes when two monsters clash, harder the bigger the gap, and the whole screen on a direct attack.",
@@ -249,6 +257,14 @@ const COPY := {
 		"Duels de Yugi, avec l'attaque Moderne : la table tremble quand deux monstres s'affrontent, plus fort si l'écart est grand, et tout l'écran lors d'une attaque directe.",
 		"Duelli di Yugi, con l'attacco Moderno: il tavolo trema quando due mostri si scontrano, di più se il divario è grande, e tutto lo schermo in un attacco diretto.",
 		"遊戯のデュエル（攻撃「モダン」）：モンスター同士がぶつかるとテーブルが揺れ、差が大きいほど強くなります。直接攻撃では画面全体が揺れます。",
+	],
+	"spell_style": [
+		"Duelos de Yugi: animación al activar magias y trampas. Automático la muestra entera la primera vez y corta si se repite; Completo, siempre entera; Corto, siempre rápida. Un clic la salta.",
+		"Yugi duels: animation when spells and traps activate. Automatic plays it in full the first time and short when repeated; Full, always whole; Short, always quick. Click to skip it.",
+		"Yugi-Duelle: Animation beim Aktivieren von Zaubern und Fallen. Automatisch zeigt sie beim ersten Mal ganz, danach kurz; Voll immer ganz; Kurz immer schnell. Ein Klick überspringt sie.",
+		"Duels de Yugi : animation des magies et pièges. Automatique la montre entière la première fois, puis courte ; Complète, toujours entière ; Courte, toujours rapide. Un clic la passe.",
+		"Duelli di Yugi: animazione di magie e trappole. Automatico la mostra intera la prima volta e breve se si ripete; Completo, sempre intera; Breve, sempre rapida. Un clic la salta.",
+		"遊戯のデュエル：魔法・罠を発動したときの演出です。「自動」は初回だけ全部、以後は短縮。「フル」は毎回全部、「ショート」は毎回短縮。クリックで飛ばせます。",
 	],
 	"tribute_style": [
 		"Duelos de Yugi: en Moderno las cartas sacrificadas se levantan sobre un sello y su energía trae al monstruo nuevo; con dos sacrificios la entrada es mayor. Original es el brillo de siempre.",

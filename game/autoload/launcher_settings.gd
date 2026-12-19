@@ -39,12 +39,18 @@ var draw_style := "arc"
 ## Duelo de Yugi: la carta se levanta y embiste (duel_attack_fx.gd) o la espada original.
 const ATTACK_STYLES := ["modern", "original"]
 var attack_style := "modern"
+const ATTACK_ARROWS := ["lance", "chevrons", "beam"]
+var attack_arrow := "lance"       # flecha del ataque moderno (duel_attack_arrow.gd)
 ## Duelo de Yugi: sellos y energia de los sacrificios (duel_tribute_fx.gd) y remolino de la fusion
 ## (duel_fusion_fx.gd), o las animaciones originales.
 const SHAKES := ["strong", "soft", "off"]
 var shake := "strong"            # temblor de los combates modernos (duel_shake.gd)
 const TRIBUTE_STYLES := ["modern", "original"]
 var tribute_style := "modern"
+## Duelo de Yugi: activacion de magias y trampas (duel_spell_fx.gd). "auto" = entera la primera vez
+## y corta si se repite la carta o ya hubo otra en el turno.
+const SPELL_STYLES := ["auto", "full", "short", "original"]
+var spell_style := "auto"
 const FUSION_STYLES := ["modern", "original"]
 var fusion_style := "modern"
 ## Duelo de Yugi: dibujo de la mesa (duel_modern_field.gd).
@@ -120,8 +126,12 @@ func reload_preferences() -> void:
 	if draw_style not in DRAW_STYLES: draw_style = "arc"
 	attack_style = str(config.get_value("launcher", "attack_style", "modern"))
 	if attack_style not in ATTACK_STYLES: attack_style = "modern"
+	attack_arrow = str(config.get_value("launcher", "attack_arrow", "lance"))
+	if attack_arrow not in ATTACK_ARROWS: attack_arrow = "lance"
 	shake = str(config.get_value("launcher", "shake", "strong"))
 	if shake not in SHAKES: shake = "strong"
+	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
+	if spell_style not in SPELL_STYLES: spell_style = "auto"
 	tribute_style = str(config.get_value("launcher", "tribute_style", "modern"))
 	if tribute_style not in TRIBUTE_STYLES: tribute_style = "modern"
 	fusion_style = str(config.get_value("launcher", "fusion_style", "modern"))
@@ -192,7 +202,9 @@ func save_preferences() -> void:
 	config.set_value("launcher", "manual_draw", manual_draw)
 	config.set_value("launcher", "draw_style", draw_style)
 	config.set_value("launcher", "attack_style", attack_style)
+	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "shake", shake)
+	config.set_value("launcher", "spell_style", spell_style)
 	config.set_value("launcher", "tribute_style", tribute_style)
 	config.set_value("launcher", "fusion_style", fusion_style)
 	config.set_value("launcher", "field", field)
