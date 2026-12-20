@@ -4,7 +4,7 @@ extends Node
 ## su instalación en el sistema (core/updates_android.gd).
 signal changed
 
-const REPOSITORY := "https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake"
+const REPOSITORY := "https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake"
 const _FORWARDED := [&"current", &"available", &"release_notes", &"release_history", &"state", &"detail", &"_http"]
 
 # Por el script y no por el autoload: las pruebas pueden compilar este archivo antes.

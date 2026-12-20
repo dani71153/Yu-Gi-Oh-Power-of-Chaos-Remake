@@ -2,8 +2,8 @@ extends Node
 ## Sólo actualiza el ejecutable Windows; la biblioteca y los guardados son externos.
 signal changed
 
-const REPOSITORY := "https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake"
-const API := "https://api.github.com/repos/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases?per_page=100"
+const REPOSITORY := "https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake"
+const API := "https://api.github.com/repos/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake/releases?per_page=100"
 const HEADERS := ["Accept: application/vnd.github+json", "User-Agent: PowerOfChaos-Updater"]
 const HELPER = preload("res://core/update_helper.gd")
 var current := "v" + str(ProjectSettings.get_setting("application/config/version", "0.0.0"))

@@ -3,8 +3,8 @@ extends Node
 ## app storage, verifies it against ANDROID_RELEASE.json and opens the system installer, which
 ## always asks the user to confirm. A failed download or install falls back to the browser.
 signal changed
-const REPOSITORY := "https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake"
-const API := "https://api.github.com/repos/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases?per_page=100"
+const REPOSITORY := "https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake"
+const API := "https://api.github.com/repos/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake/releases?per_page=100"
 const HEADERS := ["Accept: application/vnd.github+json", "User-Agent: PowerOfChaos-AndroidUpdater"]
 const APK := "PowerOfChaos-Android.apk"
 const APK_ARMV7 := "PowerOfChaos-Android-ARMv7.apk"
