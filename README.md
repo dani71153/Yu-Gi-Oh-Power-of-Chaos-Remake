@@ -1,114 +1,156 @@
 <p align="center">
-  <img src="game/assets/icons/launcher.svg" width="112" height="112" alt="PoC Remake icon">
+  <img src="docs/images/logo.webp" width="720" alt="Yu-Gi-Oh! Power of Chaos, Yugi the Destiny: Millennium Awakening logo">
 </p>
 
-# Yu-Gi-Oh! Power of Chaos Remake
+# Yugi the Destiny: Millennium Awakening
 
 **English** | [Español](README.es.md)
 
-[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.6/PowerOfChaos.exe)
+**Millennium Awakening** is an unofficial fan project: a fork of [Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake) by **Johanfer12** that modernizes the duels in **Yugi the Destiny**: a tilted table, a fanned hand, new effects for spells and traps, HD menus and cards, and more varied opponents. The rules are still those of the original engine, and the classic presentation remains available in the settings.
 
-[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.6/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.6/PowerOfChaos-Android-ARMv7.apk)
+![A duel on the Egyptian table, with the playable cards in hand marked](docs/images/duel-table.jpg)
 
-**Direct download · Windows & Android · v0.1.0-beta.6 · No ZIP required**
+> **Status:** beta, in development. This fork does not publish an EXE yet; for now, [run it from source](#run-from-source). If you just want to play the original remake, download it from [Johanfer12's project](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases).
 
-Play **Yugi the Destiny**, **Kaiba the Revenge**, and **Joey the Passion** from one modern launcher on Windows and Android, using your own copies of the original games.
-
-**New in 0.1.0-beta.6.** Improved gamepad button layout and Android D-pad navigation, fixed touch Special Summons (e.g. The Fiend Megacyber), added smooth opponent hand-reveal flips, fixed graveyard window drag flicker, and restored Joey's phase banner rotation. [Release notes](RELEASE_NOTES.md)
-
-![English launcher with Yugi, Kaiba and Joey ready to play](docs/images/launcher-library-en.png)
-
-![English import screen with ISO and folder selection](docs/images/launcher-import-en.png)
-
-> **Note:** No original game files, card art, voices, or in-game music are included in the download. You provide your own compatible ISO or installed game folder, and the launcher prepares everything locally on your device.
+> **You need your own copy of the game.** This repository does not include the original card, voice, or music files; the screenshots only show the game running.
 
 ---
 
-## Get started on Windows
+## What this fork adds
 
-1. [Download **`PowerOfChaos.exe`**](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.6/PowerOfChaos.exe) and place it in any writable folder (no installer needed).
-2. Open it, hover over a game, and pick **ISO** or **Folder** to select your copy. One game is enough to start — you can add the others anytime.
-3. Click **Build** and wait a moment while the launcher prepares your game locally.
-4. Click the game's logo to play.
+Everything in this section applies to **Yugi** duels. Kaiba and Joey stay as they are in the original project.
 
-Keep **`PowerOfChaos.exe`** and its **`PoC Data`** folder together when moving or backing up your games.
+### See it in action
 
-## Get started on Android
+Recorded in the game, with full animations:
 
-1. In the Windows launcher (with at least one game prepared or selected), click **Android → Create .pck** to generate your private resource pack in `PoC Data/android/pck/`.
-2. Under **Android**, download the APK for your phone (**ARM64 64-bit** for most modern phones, or **ARMv7 32-bit** for older devices).
-3. Copy the APK and the `.pck` file to your phone, install the APK, open it, and pick your `.pck` once.
-4. **Adding more games later:** add them on PC, run **Create .pck** again, copy it to your phone, and open **Settings → Save data → Import .pck…**.
-
-When a new version comes out, use the circular **Update** button in the launcher (on Windows or Android) to update without losing your games or saves.
-
----
-
-## Features
-
-- **All three games in one place.** Start with Yugi, Kaiba, or Joey and add the rest later without losing progress. Your card collection carries across games with the original compatibility, while each game keeps its own active deck.
-- **Continue a duel anytime.** Leave a CPU duel (or tournament match) and pick it right back up from **Continue** in the launcher. Results, unlocked cards, and deck edits save automatically.
-- **Optional Google Drive sync.** Link your account from the cloud button to sync your saves, decks, replays, and in-progress duel between PC and Android. [Privacy policy](docs/PRIVACY.md)
-- **Joey LAN multiplayer.** Play Joey duels over your local network between PC↔PC and PC↔Android (no legacy DirectPlay needed).
-- **Import extras & custom packs.** Open **Import more resources** to add extra voice packs (`Voice.dat`), decks (`.ydc`), replays (`.ydr`), saves (`system.dat` / `system.json`), custom duel backgrounds, or `.zip` **Asset packs** (HD cards, sleeves, mats, voices) on both PC and Android. [Custom packs guide](docs/CUSTOM_PACKS.md)
-- **Android touch controls.** Choose between **Hold** (tap to view, tap again to act, hold to set) and **Menu** (tap a card to open its list of actions) under **Settings → Touch controls**.
-- **6 languages.** English, Spanish, German, French, Italian, and Japanese (availability of in-game text/voices depends on your imported edition).
-
-## Launcher settings
-
-Open the **gear** button in the bottom-left corner to customize how you play (press **F11** or **Alt+Enter** on PC for fullscreen):
-
-| Setting | Options |
+| Fusion | Tribute Summon |
 |---|---|
-| **Aspect** | **Stretched**, **Original, no background** (4:3), or **Overlay** (16:9 decorative side panels or your own imported duel background). |
-| **FPS** | **30**, **60**, or **Display** (matches your screen refresh rate). |
-| **Simulation** | **Normal** or **2×** speed (independent of FPS). |
-| **Quick play** | Skips character intros, outros, portrait reactions, voices, and scene wipes while keeping music and sound effects. |
-| **Translations** | **Original** or **Improved (ES)** — optional community Spanish names and descriptions for all 771 cards (~110 MB one-time download when enabled, then works offline). |
+| ![Gaia and Curse of Dragon spin in a vortex and merge](docs/images/effect-fusion.webp) | ![Two monsters turn into energy that brings Dark Magician](docs/images/effect-tribute.webp) |
+| **Mirror Force** | **Raigeki** |
+| ![A crystal barrier turns the attack back](docs/images/effect-mirror-force.webp) | ![Lightning strikes the opponent's monsters](docs/images/effect-raigeki.webp) |
+| **Swords of Revealing Light** | **Change of Heart** |
+| ![Three swords of light fall in front of the opponent](docs/images/effect-swords.webp) | ![The figure from the card carries an opponent's monster to your side](docs/images/effect-change-of-heart.webp) |
 
----
+### The table
+- **Tilted camera and fanned hand**, in the style of Master Duel or Duel Links, or set up your own way with an editor.
+- **New tables**, Egyptian and Clean, with a version for each field spell and ambience around the edges.
+- **A table that reacts:** it cracks as LP drop, glows with each monster's attribute, and shakes when a strong monster lands.
+- **New card panel** with large ATK and DEF, plus portraits next to the LP.
 
-## Technical details & developers
 
-### Supported editions & compatibility
-- **Windows:** requires OpenGL 3.3 / Compatibility renderer support. The packaged EXE bundles Godot, the local converter, and 7-Zip.
-- **Original game copies:** an installed folder needs `Data.dat` (or an unpacked `data/` folder), `Voice.dat`, `Region.dat`, and the original `.exe` (read only for engine tables, never executed). Yugi supports EU/Spanish and US editions (for the original 165-card US disc, the importer prompts for the Dec 2003 US Kaiba disc to update it automatically). Kaiba and Joey support their English editions. MSI/CAB discs extract automatically; Inno Setup discs require `innoextract` on `PATH` (or installing first and selecting the folder).
-- **Compression & updates:** imported graphics use lossless WebP and audio uses OGG Vorbis (~44% smaller on Yugi). The built-in updater verifies SHA-256 checksums before replacing the EXE or opening Android's installer (keeping `PoC Data` and saves intact). See [Android update guide](docs/ANDROID_UPDATES.md).
-- **Status:** this is an active **beta**. Gameplay, effects, AI, and timing are continuously compared against the originals, but edge cases may still exist. Please report bugs on [GitHub Issues](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/issues) without attaching original game files.
+### Three tables and a field for each spell
+Choose the Egyptian, Clean, or Original table:
 
-### Portable folder layout (`PoC Data/`)
-| Content | Location |
-|---|---|
-| Converted game resources & engine data | `PoC Data/resources/` |
-| Custom `.zip` asset & HD texture packs | `PoC Data/packs/` |
-| Saves, decks, replays & duel checkpoints | `PoC Data/saves/` |
-| Launcher settings | `PoC Data/content.cfg` |
-| Bundled converter tools & licenses | `PoC Data/tools/` |
-| Android `.pck`, tools & build logs | `PoC Data/android/` |
-| Import / update diagnostic logs | `PoC Data/import-last-error.log`, `PoC Data/updates/last-update.log` |
+![The same duel on the Egyptian, Clean, and Original tables](docs/images/tables-en.jpg)
 
-### Run from source
-Requires **Godot 4.7.2**, **Python 3.12+** (CI uses 3.13), and **7-Zip** on `PATH` (for local ISO imports):
+When you activate a field spell, the whole table changes. Here are normal, Umi, forest, mountain, Yami, and wasteland on the Egyptian table:
+
+![The Egyptian table with six different fields](docs/images/duel-fields.png)
+
+And on the Clean one:
+
+![The Clean table with the same six fields](docs/images/duel-fields-clean.jpg)
+
+### Master Duel mode, Duel Links mode, or the classic view
+Camera and hand each have their own setting, so you can mix them.
+
+![The same duel in Master Duel style, Duel Links style, and the original view](docs/images/views-en.jpg)
+
+### Or set up your own camera
+The editor includes six starting angles. From any of them you can tilt the table up to 50° and turn it up to 15° either way.
+
+![The same duel from six angles: from above, gentle, deep, low, left side, and right side](docs/images/cameras-en.jpg)
+
+### The duels
+- **50 animated spells and traps**, from Dark Hole to Change of Heart. In Automatic mode they play in full the first time and get shorter when repeated; one click skips them.
+- **New animations** for attacks, tributes, and fusions.
+- **Easier controls:** a menu on each card, drag to play, zone selection, a phase bar with shortcuts, and a graveyard viewer.
+- **Visual hints:** which cards you can activate or summon, what each card affects, and which equips a monster carries.
+
+### New windows
+- **Camera and hand editors** with an instant preview.
+- **Rival decks:** browse them, choose which ones are in play, and challenge any of them.
+- **Your portrait:** a card illustration or your own picture.
+- **Graveyard** with filters, sorting, and grid or list view.
+- **Card panel** in three styles: Card sheet, Large card, and Original.
+
+![Six windows: camera editor, hand editor, rival decks, portrait, graveyard, and large card panel](docs/images/windows-en.jpg)
+
+### HD menus and cards
+- **Menus, buttons, dialogs, the pointer, and the deck builder** at three times the size, with clean edges. In Spanish, the deck builder labels are also redrawn from scratch.
+- **Yugi's cards with their modern images**, thumbnails included.
+- **Cards in hand are drawn whole** instead of cropped.
+
+Before on the left, after on the right (Spanish version shown):
+
+![Deck builder, main menu, and card list labels: blurry before, sharp after](docs/images/hd-menus.jpg)
+
+![Dark Magician and other cards in hand: original and modern](docs/images/hd-cards.jpg)
+
+These images are not in the repository: each player builds them on their own PC from their copy of the game, and the modern cards are downloaded from YGOPRODeck. Once the game is imported:
 
 ```powershell
-git clone https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake.git
+python -m pip install numpy opencv-python Pillow
+python tools/hd_textures.py "PoC Data/resources" "PoC Data/packs"
+python tools/modern_cards.py "PoC Data/resources" "PoC Data/packs"
+```
+
+Then turn them on in the settings, under **General → Textures** and **General → Cards**.
+
+### Opponents and prizes
+- **Eight new CPU decks**, and an editor to build your own and challenge them.
+- **Fairer duels, if you want them:** turn off the original CPU's [hidden advantages](docs/TRAMPAS_DE_LA_CPU.md) one by one (document in Spanish) and let it play its cards better.
+- **Prizes your way:** 1 to 5 cards per win, optional cards for losing, and missing cards first.
+
+![Effects tab in the settings](docs/images/settings-effects-en.png)
+
+Change any of these from the **gear** in the launcher. The [settings guide](docs/LAUNCHER_SETTINGS.md) (in Spanish) covers them one by one.
+
+## What comes from the original project
+
+- **Three games in one launcher:** Yugi the Destiny, Kaiba the Revenge, and Joey the Passion.
+- **Continue a duel** where you left off, with automatic saves.
+- **Joey LAN duels** and an Android version.
+- **Asset packs** in `.zip`, voice packs, decks, and replays. [Custom packs guide](docs/CUSTOM_PACKS.md)
+- **Six languages** in the launcher.
+
+This fork is tested on Windows with Yugi. Android, LAN, Kaiba, and Joey have not been checked here with real games. Google Drive sync needs credentials that are not published, so it does not work when running from source.
+
+---
+
+## Run from source
+
+Requires **Godot 4.7.2**, **Python 3.12 or later**, and **7-Zip** on `PATH` to import an ISO:
+
+```powershell
+git clone https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake.git
 cd Yu-Gi-Oh-Power-of-Chaos-Remake
 python -m pip install ./tools
 godot --editor --path game
 ```
 
-Run synthetic importer tests (no original game files required):
-```powershell
-$env:PYTHONPATH = "tools"
-python -m unittest discover -s tools/tests -p "test_*import.py" -v
-```
+Run the project, hover over a game, pick **ISO** or **Folder** to select your copy, and click **Build**. When it finishes, click the game's logo.
 
-For manual voice imports via CLI:
-```powershell
-python -m pocx.import_games --base "existing-data" --voice "joey=C:\My Joey Copy\Voice.dat" --out "new-data"
-```
+### Supported editions
+An installed folder needs `Data.dat` (or an unpacked `data/` folder), `Voice.dat`, `Region.dat`, and the original `.exe`, which is only read and never executed. Yugi supports the EU/Spanish and US editions; Kaiba and Joey support their English editions. The original 165-card US Yugi disc also needs the December 2003 US Kaiba disc.
 
-### Builds, licenses & legal notices
-- **CI builds:** [GitHub Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml) builds and signs the public Windows EXE and Android APKs (ARM64/ARMv7) from source on every release tag, with no original game resources included.
-- **Unofficial project:** PoC Remake is an independent engine reimplementation, not affiliated with or endorsed by the original games' publishers or rights holders. "Remake" refers to the engine reconstruction — original card art, voices, and in-game music are supplied by each player.
-- **Licenses:** project-authored build and publication tools listed in [NOTICE](NOTICE) are licensed under [Apache-2.0](LICENSES/Apache-2.0.txt). Third-party components (Godot, 7-Zip, libsndfile, Feather icons, Cinzel Decorative, game-icons.net Egyptian icons) keep their respective licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) or **Licenses** in the launcher.
+### Where everything is stored
+| Content | Location |
+|---|---|
+| Converted resources | `PoC Data/resources/` |
+| `.zip` packs and HD textures | `PoC Data/packs/` |
+| Saves, decks, and replays | `PoC Data/saves/` |
+| Launcher settings | `PoC Data/content.cfg` |
+
+### Reporting a bug
+If the bug is in the modern duels, report it in [this fork](https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake/issues). If it also happens in the original version, [Johanfer12's project](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/issues) is the better place. Do not attach game files.
+
+---
+
+## Credits and licenses
+
+- **Based on [Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake) by Johanfer12** and contributors, who made the engine, the launcher, the importer, and the Android version.
+- **Modern Yugi duels:** [dani71153](https://github.com/dani71153).
+- **Licenses:** the tools listed in [NOTICE](NOTICE) are offered under [Apache-2.0](LICENSES/Apache-2.0.txt). The rest of the original project's code does not state a license. Third-party components keep their own; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Unofficial project**, not affiliated with or endorsed by the rights holders of Yu-Gi-Oh! or the original games. Cards and characters shown in the screenshots belong to their respective owners.

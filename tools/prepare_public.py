@@ -47,7 +47,16 @@ LAUNCHER_ART = {
     "game/assets/icons/egypt/great-pyramid.svg",
     "game/assets/icons/egypt/horus.svg",
 }
-README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launcher-import-en.png"}
+README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launcher-import-en.png", "docs/images/duel-fields.png",
+                      "docs/images/settings-effects-en.png", "docs/images/settings-effects-es.png",
+                      "docs/images/duel-table.jpg", "docs/images/logo.webp", "docs/images/views-en.jpg", "docs/images/views-es.jpg", "docs/images/tables-en.jpg",
+                      "docs/images/tables-es.jpg", "docs/images/windows-en.jpg", "docs/images/windows-es.jpg",
+                      "docs/images/duel-fields-clean.jpg", "docs/images/cameras-en.jpg", "docs/images/cameras-es.jpg",
+                      "docs/images/hd-menus.jpg", "docs/images/hd-cards.jpg",
+                      "docs/images/effect-fusion.webp",
+                      "docs/images/effect-tribute.webp", "docs/images/effect-mirror-force.webp",
+                      "docs/images/effect-raigeki.webp", "docs/images/effect-swords.webp",
+                      "docs/images/effect-change-of-heart.webp"}
 
 
 def allowed(relative: Path) -> bool:
