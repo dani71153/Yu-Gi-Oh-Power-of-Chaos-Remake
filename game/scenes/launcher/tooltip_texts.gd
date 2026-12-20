@@ -251,12 +251,12 @@ const COPY := {
 		"遊戯のデュエル（攻撃「モダン」）：対象を示す矢印です。「ランス」は金色、「シェブロン」は相手へ進み、「ビーム」は自分のモンスターの属性の色になります。",
 	],
 	"shake": [
-		"Duelos de Yugi, con el ataque Moderno: la mesa tiembla cuando chocan dos monstruos, más cuanto mayor es la diferencia, y toda la pantalla en un ataque directo.",
-		"Yugi duels, with the Modern attack: the table shakes when two monsters clash, harder the bigger the gap, and the whole screen on a direct attack.",
-		"Yugi-Duelle, mit modernem Angriff: Der Tisch bebt beim Zusammenstoß zweier Monster, je größer der Unterschied, desto stärker; beim direkten Angriff bebt der ganze Bildschirm.",
-		"Duels de Yugi, avec l'attaque Moderne : la table tremble quand deux monstres s'affrontent, plus fort si l'écart est grand, et tout l'écran lors d'une attaque directe.",
-		"Duelli di Yugi, con l'attacco Moderno: il tavolo trema quando due mostri si scontrano, di più se il divario è grande, e tutto lo schermo in un attacco diretto.",
-		"遊戯のデュエル（攻撃「モダン」）：モンスター同士がぶつかるとテーブルが揺れ、差が大きいほど強くなります。直接攻撃では画面全体が揺れます。",
+		"Duelos de Yugi: la mesa tiembla al caer un monstruo, más cuanto mayores son su nivel y su ATK. Con el ataque Moderno, también cuando chocan dos monstruos, y toda la pantalla en un ataque directo.",
+		"Yugi duels: the table shakes when a monster lands, harder the higher its level and ATK. With the Modern attack, also when two monsters clash, and the whole screen on a direct attack.",
+		"Yugi-Duelle: Der Tisch bebt, wenn ein Monster landet, je höher Stufe und ATK, desto stärker. Mit modernem Angriff auch beim Zusammenstoß zweier Monster; beim direkten Angriff bebt der ganze Bildschirm.",
+		"Duels de Yugi : la table tremble quand un monstre se pose, plus fort si son niveau et son ATK sont élevés. Avec l'attaque Moderne, aussi quand deux monstres s'affrontent, et tout l'écran lors d'une attaque directe.",
+		"Duelli di Yugi: il tavolo trema quando cade un mostro, di più se livello e ATK sono alti. Con l'attacco Moderno, anche quando due mostri si scontrano, e tutto lo schermo in un attacco diretto.",
+		"遊戯のデュエル：モンスターが場に出るとテーブルが揺れ、レベルと攻撃力が高いほど強くなります。攻撃「モダン」ではモンスター同士の戦闘でも揺れ、直接攻撃では画面全体が揺れます。",
 	],
 	"spell_style": [
 		"Duelos de Yugi: animación al activar magias y trampas. Automático la muestra entera la primera vez y corta si se repite; Completo, siempre entera; Corto, siempre rápida. Un clic la salta.",
@@ -297,6 +297,14 @@ const COPY := {
 		"Duels de Yugi : pendant votre tour, les magies et pièges activables à cet instant sont marqués, en main et sur le terrain. Magies en vert, pièges en rose.",
 		"Duelli di Yugi: nel tuo turno vengono segnate le magie e le trappole che puoi attivare in quel momento, in mano e sul terreno. Magie in verde, trappole in rosa.",
 		"遊戯のデュエル：自分のターンに、今発動できる魔法・罠カードに印が付きます（手札とフィールド）。魔法は緑、罠はピンクです。",
+	],
+	"equip_link": [
+		"Duelos de Yugi: luz que une una carta de equipo con su monstruo al pasar el cursor por cualquiera de los dos. Rayo, Destellos o Trenza. Necesita Ayudas del cursor en Modernas.",
+		"Yugi duels: light joining an equip card to its monster when you hover either one. Beam, Sparks or Braid. Needs Cursor aids set to Modern.",
+		"Yugi-Duelle: Licht, das eine Ausrüstungskarte mit ihrem Monster verbindet, wenn man auf eine der beiden zeigt. Strahl, Funken oder Geflecht. Benötigt die modernen Cursorhilfen.",
+		"Duels de Yugi : lumière reliant une carte d'équipement à son monstre au survol de l'un des deux. Rayon, étincelles ou tresse. Nécessite les aides du curseur modernes.",
+		"Duelli di Yugi: luce che unisce una carta equipaggiamento al suo mostro passando il cursore su uno dei due. Raggio, scintille o treccia. Richiede gli aiuti del cursore moderni.",
+		"遊戯のデュエル：装備カードかそのモンスターにカーソルを合わせると、両者を光が結びます。光線・火花・編み光から選べます。カーソル補助が「モダン」のときに有効です。",
 	],
 	"summon_marks": [
 		"Duelos de Yugi: en tu turno, los monstruos de tu mano que puedes invocar llevan un sello azul. Al gastar la invocación, los sellos se apagan.",

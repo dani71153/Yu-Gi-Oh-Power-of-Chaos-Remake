@@ -41,6 +41,7 @@ var _speed := 1.5
 var _whirl := 0.0                  # fuerza del remolino
 var _veil := 0.0                   # cuanto se aparta lo demas
 var _total := 0
+var slam: Node                     # duel_slam.gd: el temblor al caer
 var _born := {}                    # {texture, color, p, at, cell, roll, rest, hit, event}
 var _after := {}
 var _tones: Array = [VIOLET, GOLD] # de los dos brazos del remolino
@@ -242,12 +243,13 @@ func _fall_from_orb(event: Dictionary) -> void:
 	var z := clampi(int(event.get("zone", 0)), 0, 4)
 	var card := int(event.get("card", -1))
 	var roll := PI if p == 1 else 0.0
-	_born = {"texture": CardDB.card_texture(card), "color": _tone(card), "p": p, "goal": DuelGeometry.zone(p, z), "cell": seal.cell(p, z),
+	_born = {"texture": CardDB.card_texture(card), "color": _tone(card), "z": z, "card": card, "p": p, "goal": DuelGeometry.zone(p, z), "cell": seal.cell(p, z),
 		"roll": roll, "rest": roll + (PI / 2.0 if (int(event.get("a", 0)) & 0x200) != 0 else 0.0), "event": event, "hit": false}
 
 
 func _hit() -> void:
 	_born["hit"] = true
+	if slam != null: slam.hit(_born["p"], _born["z"], _born["card"], true)
 	_born["event"].erase("hide")   # la carta de la mesa ya puede verse
 	_visual.table.revision += 1
 	_after = {"goal": _born["goal"], "cell": _born["cell"], "color": _born["color"], "p": _born["p"], "age": 0.0, "seed": randi()}

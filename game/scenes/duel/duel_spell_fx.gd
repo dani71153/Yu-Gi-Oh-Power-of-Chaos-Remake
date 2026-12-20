@@ -161,6 +161,7 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	if SIGNATURES.has(card) or family != "":
 		_effect = {"kind": SIGNATURES.get(card, family), "card": card, "p": p, "z": z, "object": object, "age": 0.0, "idle": 0.0, "begun": false, "speed": 1.0 if style == "full" or (style == "auto" and not known) else 2.0}
 	var extra := int(Stars.LEAD.get(_effect.get("kind", ""), 0)) if not _effect.is_empty() else 0
+	if _effect.get("kind", "") == "heart" and float(_effect["speed"]) > 1.0: extra = 0   # sin ilustracion
 	return int(_act["span"]) + (_paced(extra, _effect["speed"]) if extra > 0 else 0)
 
 

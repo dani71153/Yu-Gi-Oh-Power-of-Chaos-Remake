@@ -11,8 +11,10 @@ const CORNER := Vector2(23, 33)    # sitio del sello, desde el centro de la casi
 const SEAL := 10.5
 const SEEN := 15.0
 const APPEARS := 0.16
+const BITE := 3.0                  # lo que el enlace pisa cada carta
 
 var affect: DuelAffect
+var link := "beam"                 # LauncherSettings.equip_link
 var _power := 0.0
 var _hover := {}                   # {at, tone, cell, object, marks: [{at, cell, object, up, tone, text, equip}]}
 var _wanted := {}
@@ -157,15 +159,7 @@ func _draw_light() -> void:
 	if _power <= 0.0: return
 	var breath := _power * (0.88 + 0.12 * sin(_time * 4.0))
 	_under(_hover["at"], _hover["tone"], 0.7 * breath)
-	for mark: Dictionary in _hover["marks"]:
-		_under(mark["at"], mark["tone"], breath)
-		if not mark["equip"]: continue
-		# Del equipo al monstruo, este donde este el cursor.
-		var ends := [_hover["at"], mark["at"]] if int(_hover["cell"][1]) > 4 else [mark["at"], _hover["at"]]
-		var from := _spot(ends[0]) - Vector2(0, 8)
-		var to := _spot(ends[1]) + Vector2(0, 6)
-		var bend := Vector2(-34, 0) if absf(to.y - from.y) > absf(to.x - from.x) else Vector2(0, -34)
-		_ribbon(from, to, bend, Color(mark["tone"], breath), 0.62, 0.0, smoothstep(0.0, 1.0, _power))
+	for mark: Dictionary in _hover["marks"]: _under(mark["at"], mark["tone"], breath)
 
 
 func _draw_face() -> void:
@@ -178,8 +172,76 @@ func _draw_face() -> void:
 	for mark: Dictionary in _hover["marks"]: _draw_chip(_spot(mark["at"]) + Vector2(0, 10), mark)
 
 
+## Enlace recto del equipo al monstruo, este donde este el cursor: luz por encima de las cartas, de
+## borde a borde. `link` elige rayo, destellos o trenza.
+func _draw_tie(mark: Dictionary) -> void:
+	var ends := [_hover, mark] if int(_hover["cell"][1]) > 4 else [mark, _hover]
+	var from := _rim(ends[0], ends[1])
+	var to := _rim(ends[1], ends[0])
+	var way := (to - from).normalized()
+	from -= way * BITE
+	to += way * BITE
+	var head := smoothstep(0.0, 1.0, _power)
+	var tone := Color(mark["tone"], _power)
+	if link == "beam":
+		_tube(_shine, _strand(from, to, 0.0, head, 0.0, 0.0, 0.85, 0.9), tone)
+		for i in 2: _comet(from, to, fposmod(_time * 0.8 + i * 0.5, 1.0) * head, 0.3, 0.75, tone)
+	elif link == "sparks":
+		for i in 3: _comet(from, to, fposmod(_time * 0.75 + i / 3.0, 1.0) * head, 0.42, 0.85, tone)
+	else:
+		for k in 2: _tube(_shine, _strand(from, to, 0.0, head, 4.5, k * PI, 0.42, 0.9), tone)
+	_flare(from, 0.6, tone)
+	_flare(to, (0.85 + 0.15 * sin(_time * 5.0)) * head, tone)
+
+
+## Hebra de luz afinada en las puntas; con `swing` ondula y avanza.
+func _strand(from: Vector2, to: Vector2, tail: float, head: float, swing: float, phase: float, width: float, alpha: float) -> Array:
+	var side := (to - from).normalized().orthogonal()
+	var path := []
+	for k in 25:
+		var f := lerpf(tail, head, k / 24.0)
+		var swell := sin(f * PI)
+		path.append([from.lerp(to, f) + side * swing * swell * sin(f * TAU * 1.5 - _time * 5.0 + phase), width * (0.35 + 0.65 * swell), alpha])
+	return path
+
+
+## Destello que corre del equipo al monstruo, con su estela.
+func _comet(from: Vector2, to: Vector2, go: float, long: float, width: float, tone: Color) -> void:
+	var tail := maxf(go - long, 0.0)
+	if go - tail < 0.02: return
+	var alive := smoothstep(0.0, 0.15, go) * (1.0 - smoothstep(0.85, 1.0, go))
+	var path := []
+	for k in 9: path.append([from.lerp(to, lerpf(tail, go, k / 8.0)), width * k / 8.0, tone.a * alive * k / 8.0])
+	_tube(_shine, path, tone)
+	_blob(_shine, from.lerp(to, go), Vector2(20, 20), Color(tone.lightened(0.6), tone.a * alive))
+
+
+## Brillo de cuatro puntas donde la luz toca la carta.
+func _flare(at: Vector2, size: float, tone: Color) -> void:
+	_blob(_shine, at, Vector2(44, 44) * size, tone)
+	_blob(_shine, at, Vector2(15, 15) * size, Color(1, 1, 1, tone.a))
+	var white := Color(tone.lightened(0.7), tone.a)
+	for i in 4:
+		var ray := Vector2.from_angle(i * PI / 2) * size
+		_blend(_shine, [at + ray.orthogonal() * 1.5, at - ray.orthogonal() * 1.5, at + ray * 15.0], [white, white, Color(tone, 0)])
+
+
+## Punto del borde de la carta `one` por donde sale la recta hacia la carta `other`.
+func _rim(one: Dictionary, other: Dictionary) -> Vector2:
+	var quad := _quad(_lying(one["cell"], one["object"]))
+	var heart := (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0
+	var far := _quad(_lying(other["cell"], other["object"]))
+	var goal := (far[0] + far[1] + far[2] + far[3]) / 4.0
+	for i in 4:
+		var hit: Variant = Geometry2D.segment_intersects_segment(heart, goal, quad[i], quad[(i + 1) % 4])
+		if hit != null: return hit
+	return heart
+
+
 func _draw_shine() -> void:
 	if _power <= 0.0: return
+	for mark: Dictionary in _hover["marks"]:
+		if mark["equip"] and link != "off": _draw_tie(mark)
 	for mark: Dictionary in _hover["marks"]: _motes(mark["at"], 40.0, 60.0, mark["tone"], 12, 0.8 * _power, int(mark["at"].x + mark["at"].y))
 
 

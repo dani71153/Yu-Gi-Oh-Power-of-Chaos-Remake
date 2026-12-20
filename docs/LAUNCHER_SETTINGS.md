@@ -72,6 +72,8 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Cartas activables** (solo Yugi): marca en tu turno las magias (verde) y trampas (rosa) que puedes
   activar en ese momento, en la mano y en la mesa. Borde y sello, Borde, Sello o No. Lo decide el
   motor, con la misma regla que ofrece Activar en el menú de la carta.
+- **Enlace de equipo** (solo Yugi; necesita Ayudas del cursor en Modernas): Rayo, Destellos, Trenza o No.
+  Luz que une el equipo con su monstruo al pasar el cursor por cualquiera de los dos.
 - **Monstruos invocables** (solo Yugi): Sello o No. Sello azul en los monstruos de la mano que puedes
   invocar; se apaga al gastar la invocación del turno.
 - **Animación de robo** (solo Yugi; no en el tutorial ni la demo): Giro, Destino (enseña en
@@ -84,15 +86,16 @@ esquina superior; el selector redundante del panel se ha retirado.
   (`duel_direct_fx.gd`).
 - **Flecha de ataque** (solo Yugi; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
   atributo del atacante). Siempre recta (`duel_attack_arrow.gd`).
-- **Temblor** (solo Yugi; con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla cuando chocan
-  dos monstruos, según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
+- **Temblor** (solo Yugi): Fuerte, Suave o No. La mesa tiembla al caer un monstruo boca arriba, según
+  su nivel y su ATK (`duel_slam.gd`). Con el ataque Moderno, también cuando chocan dos monstruos,
+  según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
 - **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
   Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
   entera la primera vez y corta si se repite; una carta que sigue en la
   mesa solo brilla. Un clic la salta. Agujero Oscuro, Trap Hole y Fuerza de Espejo tienen efecto
   propio, que sigue las destrucciones que ordena el motor.
   También Raigeki, Monster Reborn, Swords of Revealing Light, Change of Heart y Pot of Greed
-  (`duel_spell_stars.gd`); la olla se recorta de la carta instalada y ninguno deja nada en la mesa.
+  (`duel_spell_stars.gd`); la olla y las alas de Change of Heart se recortan de la carta instalada y ninguno deja nada en la mesa.
   Otras 33 cartas van por familias (`duel_spell_families.gd`): equipos, campos, daño, curación,
   Reinforcements, Castle Walls, Stop Defense, De-Spell y Remove Trap. Las cifras y las flechas son la
   diferencia real de ATK/DEF que calcula el motor; equipos y curaciones usan la activación corta.

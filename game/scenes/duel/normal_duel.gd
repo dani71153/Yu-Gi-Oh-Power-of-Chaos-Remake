@@ -182,7 +182,7 @@ func _ready() -> void:
 	_duel.input_right_held_query = func() -> bool: return PlatformInput.mouse_pressed(MOUSE_BUTTON_RIGHT)
 	_setup_presentation(true)
 	if _drag != null: _visual.on_hand_play = _on_hand_play
-	if _attack_fx != null and _phase_bar != null: _attack_fx.shake.table.append(_phase_bar)
+	if _slam != null and _phase_bar != null: _slam.shake.table.append(_phase_bar)
 	if _fusion_fx != null and _phase_bar != null: _fusion_fx.stage.append([_phase_bar, 0.0])
 	if DuelCamera.enabled():
 		var camera := DuelCamera.new()

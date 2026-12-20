@@ -2,6 +2,7 @@ extends "res://scenes/duel/duel_fx_layer.gd"
 ## Efectos propios de cinco magias (los reparte duel_spell_fx.gd): Raigeki, Monster Reborn, Swords
 ## of Revealing Light, Change of Heart y Pot of Greed. Ninguno deja nada en la mesa al acabar.
 
+const Change := preload("res://scenes/duel/duel_change_art.gd")
 const SKY := Color(0.35, 0.75, 1.0)
 const ROSE := Color(1.0, 0.35, 0.6)
 const DUSK := Color(0.5, 0.15, 0.9)
@@ -10,9 +11,9 @@ const SUN := Color(1.0, 0.8, 0.35)
 const CENTER := Vector2(525, 300)
 
 ## Tics que cada efecto suma a la activacion de su carta, y los del vuelo que sustituye.
-const LEAD := {"raigeki": 4, "swords": 26, "pot": 14}
+const LEAD := {"raigeki": 4, "swords": 26, "pot": 14, "heart": 30}   # el de heart, solo en la version completa
 const RISE := 42                # Monster Reborn; la invocacion especial original son 41
-const CARRY := 34               # Change of Heart
+const CARRY := 44               # Change of Heart: las alas se cierran, cruzan y se abren
 const SPIT := 18                # cada carta que suelta la olla
 ## Segundos
 const STORM_IDLE := 0.45
@@ -23,6 +24,11 @@ const SWORD_STAY := 0.5
 const SWORD_FADE := 0.35
 const POT_RISE := 0.28
 const LEAVE := 0.35
+const CLASH := 0.28             # momento del choque, de 0 a 1
+const SPLASH_AT := Vector2(525, 290)
+const OPENS := 0.76             # momento del vuelo en que se abren las alas
+const SPLASH := 1.25            # la ilustracion partida de Change of Heart
+const SHED := 1.1               # lo que tardan en caer sus plumas
 const PATIENCE := 25.0          # lo que espera a que se elija objetivo o casilla
 
 ## Contorno de la olla y de su mandibula en la ilustracion de la carta, en fracciones de su
@@ -86,6 +92,7 @@ func begin(kind: String, p: int, z: int, object: Dictionary, speed: float) -> vo
 	_let_go()
 	_flight = {}
 	_it = {"kind": kind, "p": p, "z": z, "at": DuelGeometry.zone(p, z), "object": object, "speed": speed, "age": 0.0, "idle": 0.0, "spat": 1.0, "hits": 0}
+	if kind == "heart": _it.merge({"splash": 0.0 if speed < 2.0 else 1.0, "shed": 0.0})
 
 
 ## Un clic: lo que quede pasa deprisa.
@@ -189,6 +196,7 @@ func _advance(delta: float) -> void:
 			if not _resolving(): _it["idle"] += delta
 			if float(_it["idle"]) > LEAVE: _it = {}
 		"heart", "reborn":
+			if _it["kind"] == "heart": _beat(delta * float(_it["speed"]))
 			if _flight.is_empty():
 				# A la espera de que se elija; si el duelo sigue sin ello, ya no vendra.
 				var lost := false
@@ -201,7 +209,7 @@ func _advance(delta: float) -> void:
 				_let_go()
 				_flight["u"] = 1.0
 				_it["idle"] += delta
-				if float(_it["idle"]) > LEAVE:
+				if float(_it["idle"]) > (SHED if _it["kind"] == "heart" else LEAVE):
 					_it = {}
 					_flight = {}
 
@@ -451,89 +459,175 @@ func _draw_reborn_light() -> void:
 
 # --- Change of Heart ---------------------------------------------------------------------------
 
-func _heart(at: Vector2, size: float, alpha: float) -> void:
-	if alpha <= 0.0 or size <= 0.05: return
-	_blob(_face, at - Vector2(22, 0) * size, Vector2(210, 190) * size, Color(1.0, 0.7, 0.75, 0.4 * alpha))
-	_blob(_face, at + Vector2(22, 0) * size, Vector2(210, 190) * size, Color(DUSK, 0.6 * alpha))
-	var beat := 0.12 * sin(_time * 9.0)
-	# Ala de angel: cinco plumas.
-	var down := Color(1.0, 0.82, 0.8, 0.8 * alpha)
-	for i in 5:
-		var way := Vector2.from_angle(PI + 0.75 - i * 0.26 + beat)
-		var side := way.orthogonal()
-		var root := at + Vector2(-20, -4) * size
-		var reach := (78.0 - i * 9.0) * size
-		var feather := PackedVector2Array()
-		for k in 11: feather.append(root + way * reach * k / 10.0 + side * sin(k * PI / 10.0) * 8.0 * size)
-		for k in range(9, 0, -1): feather.append(root + way * reach * k / 10.0 - side * sin(k * PI / 10.0) * 5.0 * size)
-		for k in feather.size(): _blend(_face, [root + way * reach * 0.5, feather[k], feather[(k + 1) % feather.size()]], [Color(1, 1, 1, 0.95 * alpha), down, down])
-		_face.draw_polyline(feather, Color(0.85, 0.5, 0.55, 0.6 * alpha), 1.0, true)
-	# Ala de demonio: cuatro dedos y su membrana.
-	var joint := at + Vector2(20, -4) * size
-	var tips := PackedVector2Array()
-	for tip: Vector2 in [Vector2(34, -58), Vector2(66, -46), Vector2(84, -14), Vector2(66, 22)]: tips.append(joint + tip.rotated(-beat) * size)
-	var web := PackedVector2Array([tips[0]])
-	for i in 3:
-		var dip := tips[i].lerp(tips[i + 1], 0.5).lerp(joint, 0.25)
-		for k in range(1, 7): web.append(tips[i].lerp(dip, k / 6.0).lerp(dip.lerp(tips[i + 1], k / 6.0), k / 6.0))
-	var night := Color(0.16, 0.02, 0.3, 0.95 * alpha)
-	var bone := Color(0.75, 0.4, 1.0, 0.85 * alpha)
-	for i in web.size() - 1: _blend(_face, [joint, web[i], web[i + 1]], [Color(0.5, 0.15, 0.75, 0.95 * alpha), night, night])
-	_face.draw_polyline(web, bone, 1.2, true)
-	for tip in tips: _face.draw_line(joint, tip, bone, 1.3, true)
-	# El corazon, con una mitad de cada uno y la grieta en medio.
-	var edge := PackedVector2Array()
-	for i in 61:
-		var f := i / 60.0 * TAU
-		edge.append(at - Vector2(16.0 * pow(sin(f), 3), 13.0 * cos(f) - 5.0 * cos(2.0 * f) - 2.0 * cos(3.0 * f) - cos(4.0 * f)) * 2.35 * size)
-	for i in 60:
-		var rim := Color(1.0, 0.38, 0.55, alpha) if i < 30 else Color(0.12, 0.0, 0.22, alpha)
-		_blend(_face, [at - Vector2(0, 4) * size, edge[i], edge[i + 1]], [Color(1.0, 0.93, 0.9, alpha) if i < 30 else Color(0.55, 0.12, 0.75, alpha), rim, rim])
-	_face.draw_polyline(edge.slice(0, 31), Color(1, 0.95, 0.9, alpha), 2.2 * size, true)
-	_face.draw_polyline(edge.slice(30, 61), Color(0.75, 0.4, 1.0, alpha), 2.2 * size, true)
-	var seam := PackedVector2Array()
-	for k in 9: seam.append(edge[0].lerp(edge[30], k / 8.0) + Vector2(0.0 if k % 8 == 0 else 4.0 * size if k % 2 == 0 else -4.0 * size, 0))
-	_face.draw_polyline(seam, Color(1, 1, 1, 0.9 * alpha), 1.8 * size, true)
+## Reloj de la ilustracion partida y de las plumas.
+func _beat(step: float) -> void:
+	var before: float = _it["splash"]
+	if before < 1.0:
+		# El duelo espera a la ilustracion, y ella a que se vaya el retrato de Yugi.
+		var active: Dictionary = _visual.active
+		if active.get("mode", "") == "card_effect" and active.has("spell_tag"):
+			active["frames"] = maxi(int(active["frames"]), int(_tick()) + _paced(int(ceil((1.0 - before) * SPLASH * 30.0 * 0.9)), _it["speed"]))
+		elif before <= 0.0:
+			_it["splash"] = 1.0    # se salto con un clic: ya no entra
+			return
+		else: step *= 4.0          # el duelo sigue: lo que quede se apaga deprisa
+		if before <= 0.0 and float(_it["age"]) < 3.0 and _visual.overlays.any(func(over): return over.event.get("mode", "") == "portrait_native"): return
+	_it["splash"] = minf(before + step / SPLASH, 1.0)
+	if before < CLASH and float(_it["splash"]) >= CLASH: Audio.play_sfx("yugi/voice/internal/attack.wav")
+	if _flying() and float(_flight["u"]) > OPENS: _it["shed"] = minf(float(_it["shed"]) + step / SHED, 1.0)
+
+
+func _splashing() -> bool:
+	return _it.get("kind", "") == "heart" and float(_it["splash"]) > 0.0 and float(_it["splash"]) < 1.0
+
+
+## Cuanto se ve la ilustracion: entra, aguanta y se deshace en luz.
+func _splash_power() -> float:
+	var t: float = _it["splash"]
+	return smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.8, 1.0, t))
+
+
+## Latido, 0-1: dos golpes despues del choque.
+func _pulse() -> float:
+	var t: float = _it["splash"]
+	return maxf(sin(clampf((t - 0.36) / 0.16, 0.0, 1.0) * PI), sin(clampf((t - 0.56) / 0.16, 0.0, 1.0) * PI))
+
+
+func _splash_size() -> float:
+	var t: float = _it["splash"]
+	return 318.0 * (1.0 + 0.04 * _pulse() + 0.2 * smoothstep(0.78, 1.0, t))
+
+
+func _change_art() -> Dictionary:
+	var texture := CardDB.card_texture(Change.CARD)
+	return {} if texture == null else {"texture": texture, "art": ART[int(texture.has_meta("enlarged"))]}
+
+
+func _draw_splash() -> void:
+	var card := _change_art()
+	if card.is_empty(): return
+	var t: float = _it["splash"]
+	var power := _splash_power()
+	var size := _splash_size()
+	var gap := 118.0 * (1.0 - ease(clampf(t / CLASH, 0.0, 1.0), 2.2))
+	for side in 2:
+		_blob(_face, SPLASH_AT + Vector2(-1.0 if side == 0 else 1.0, 0) * (gap + size * 0.2), Vector2(size * 0.95, size * 1.15), Color(Change.NIGHT if side == 0 else Change.DAWN, 0.5 * power))
+	Change.splash(_face, card["texture"], card["art"], SPLASH_AT, size, gap, power, _time)
+	if t > CLASH: Change.heart(_face, card["texture"], card["art"], SPLASH_AT + (Change.HEART - Vector2(0.5, 0.5)) * size, size, 1.0 + 0.45 * _pulse(), power)
+
+
+## Destello del choque y onda del latido.
+func _draw_splash_shine() -> void:
+	var t: float = _it["splash"]
+	var size := _splash_size()
+	var flash := (1.0 - smoothstep(CLASH, CLASH + 0.2, t)) if t >= CLASH else 0.0
+	if flash > 0.0:
+		_tube(_shine, [[SPLASH_AT - Vector2(0, size * 0.62), 0.1, 0.0], [SPLASH_AT - Vector2(0, size * 0.3), 1.3 * flash, flash], [SPLASH_AT + Vector2(0, size * 0.3), 1.3 * flash, flash], [SPLASH_AT + Vector2(0, size * 0.62), 0.1, 0.0]], Color(1.0, 0.88, 0.75))
+		_blob(_shine, SPLASH_AT, Vector2(size * 1.3, size * 0.5), Color(1.0, 0.8, 0.7, 0.6 * flash))
+	var heart := SPLASH_AT + (Change.HEART - Vector2(0.5, 0.5)) * size
+	var power := _splash_power()
+	_blob(_shine, heart, Vector2(80, 70) * (1.0 + 0.7 * _pulse()), Color(Change.ROSE, power * (0.2 + 0.5 * _pulse())))
+	for start: float in [0.38, 0.58]:
+		var wave := clampf((t - start) / 0.28, 0.0, 1.0)
+		if wave > 0.0 and wave < 1.0: _shine.draw_arc(heart, 16.0 + 110.0 * ease(wave, 0.5), 0, TAU, 64, Color(1.0, 0.55, 0.6, 0.7 * (1.0 - wave) * power), 2.0, true)
 
 
 ## Postura del monstruo arrastrado en el momento `u` del vuelo.
 func _carried(u: float) -> Dictionary:
-	var f := smoothstep(0.12, 0.8, u)
-	return {"at": (_flight["from"] as Vector2).lerp(_flight["to"], f), "h": 58.0 * sin(clampf(u / 0.92, 0.0, 1.0) * PI), "scale": 1.0 + 0.1 * sin(u * PI),
+	var f := smoothstep(0.2, 0.74, u)
+	return {"at": (_flight["from"] as Vector2).lerp(_flight["to"], f), "h": 52.0 * smoothstep(0.02, 0.24, u) * (1.0 - smoothstep(0.7, 0.92, u)), "scale": 1.0,
 		"roll": lerpf(float(_flight["roll"]), float(_flight["rest"]), f)}
 
 
+## Cuanto estan cerradas las alas: 0 abiertas, 1 abrazan la carta.
+func _hug(u: float) -> float:
+	return smoothstep(0.02, 0.26, u) * (1.0 - smoothstep(0.68, 0.9, u))
+
+
+func _draw_wings(card: Dictionary, quad: PackedVector2Array, grown: float, hug: float, alpha: float) -> void:
+	var size := lerpf(210.0, 176.0, hug) * (0.35 + 0.65 * grown)
+	var turn := lerpf(0.12 + 0.13 * sin(_time * 3.2), 2.5, hug) + 1.1 * (1.0 - grown)
+	for side in 2: Change.wing(_face, card["texture"], card["art"], side, _middle(quad) + Vector2(0, 4), size, turn, alpha)
+
+
 func _draw_change() -> void:
-	if not _it.has("target"): return
-	if not _flying():
-		# Late sobre el elegido mientras se decide la casilla.
-		var grown := ease(clampf(float(_it["age"]) / 0.3, 0.0, 1.0), 0.3)
-		_heart(_lift(_it["target"], 14.0) - Vector2(0, 46), (0.8 + 0.06 * sin(_time * 8.0)) * grown, grown)
-		return
+	if _splashing(): _draw_splash()
+	var card := _change_art()
+	if card.is_empty() or not _it.has("target"): return
+	var quad: PackedVector2Array
+	var face: Texture2D
+	var grown := ease(clampf(float(_it["age"]) / 0.35, 0.0, 1.0), 0.35)
+	var hug := 0.0
+	if _flying():
+		var u: float = _flight["u"]
+		quad = _quad(_carried(u))
+		face = _flight["texture"]
+		hug = _hug(u)
+		if u < 1.0: Paint.shade(_face, _quad({"at": _carried(u)["at"], "roll": _carried(u)["roll"]}), Vector2(3, 6), 0.5)
+	else:
+		var object: Dictionary = _it["cell"][2]
+		var p: int = _it["cell"][0]
+		if int(object.get("card", -1)) < 0: return
+		quad = _quad({"at": _it["target"], "roll": (PI if p == 1 else 0.0) + (PI / 2 if bool(object.get("defense", false)) else 0.0)})
+		face = _card_texture(int(object["card"]), bool(object.get("face", true)))
+	var alpha := _left() * minf(grown * 1.4, 1.0)
+	var heart := _middle(quad)
+	for side in 2: _blob(_face, heart + Vector2(-46 if side == 0 else 46, -14) * (1.0 - 0.6 * hug), Vector2(170, 180), Color(Change.NIGHT if side == 0 else Change.DAWN, (0.6 if side == 0 else 0.34) * alpha))
+	# Detras de la carta mientras estan abiertas; por delante cuando la abrazan.
+	if hug < 0.5: _draw_wings(card, quad, grown, hug, alpha)
+	if not _flying() or float(_flight["u"]) < 1.0:
+		Paint.glow(_face, quad, ROSE, 1.2 * alpha)
+		Paint.card(_face, quad, face)
+	else:
+		# Ya esta en su casilla: se repinta para que las alas queden detras mientras se apagan.
+		if alpha > 0.01: Paint.card(_face, quad, face)
+	if hug >= 0.5: _draw_wings(card, quad, grown, hug, alpha)
+	_draw_feathers()
+
+
+## Plumas: unas pocas por el camino y una rafaga al abrirse las alas.
+func _draw_feathers() -> void:
+	if not _flying(): return
 	var u: float = _flight["u"]
-	var pose := _carried(u)
-	var quad := _quad(pose)
-	if u < 1.0:
-		for k in 5: Paint.card(_face, _quad(_carried(maxf(u - 0.035 * (5 - k), 0.0))), _flight["texture"], Color(1.0, 0.5, 0.85, 0.06 + 0.035 * k))
-		Paint.shade(_face, _quad({"at": pose["at"], "roll": pose["roll"]}), Vector2(3, 6), 0.5)
-		Paint.glow(_face, quad, ROSE, 1.5)
-		Paint.card(_face, quad, _flight["texture"])
-	var burst := 1.0 - _left()
-	_heart(_middle(quad) - Vector2(0, 72 + 22 * burst), 0.8 + 0.5 * burst, 1.0 - burst)
+	_rng.seed = 23
+	for i in 10:
+		var born := 0.26 + 0.045 * i
+		var drop := _rng.randf_range(-26, 26)
+		var turn := _rng.randf() * TAU
+		var size := _rng.randf_range(6.0, 9.0)
+		var life := clampf((u - born) / 0.34, 0.0, 1.0)
+		if life <= 0.0 or life >= 1.0: continue
+		var from := _middle(_quad(_carried(born)))
+		Change.feather(_face, from + Vector2(drop + 10.0 * sin(life * 7.0 + i), 46.0 * life + drop * 0.4), size, turn + life * 2.5, i % 2 == 0, sin(life * PI) * _out())
+	var shed: float = _it["shed"]
+	if shed <= 0.0 or shed >= 1.0: return
+	var middle := _spot(_flight["to"])
+	for i in 22:
+		var way := Vector2.from_angle(_rng.randf() * TAU) * Vector2(1.0, 0.72)
+		var reach := _rng.randf_range(45.0, 125.0)
+		var turn := _rng.randf() * TAU
+		var size := _rng.randf_range(6.5, 11.0)
+		var sway := _rng.randf() * TAU
+		var place := middle + way * reach * ease(shed, 0.28) + Vector2(9.0 * sin(shed * 6.0 + sway), 46.0 * shed * shed - 8.0)
+		Change.feather(_face, place, size, turn + shed * 2.2 * (1 if i % 2 == 0 else -1), i % 2 == 0, smoothstep(0.0, 0.08, shed) * (1.0 - smoothstep(0.5, 1.0, shed)))
+
+
+func _out() -> float:
+	return 1.0 - smoothstep(0.9, 1.0, float(_flight["u"]))
 
 
 func _draw_change_light() -> void:
 	if not _it.has("target"): return
 	var u := maxf(float(_flight.get("u", 0.0)), 0.0)
-	var from := 1.0 - smoothstep(0.4, 0.8, u)
-	_ring(_it["target"], 56.0, Color(ROSE, from), 1.6)
-	_blob(_light, _spot(_it["target"]), Vector2(240, 160), Color(ROSE, 0.5 * from))
+	var from := (1.0 - smoothstep(0.3, 0.6, u)) * minf(float(_it["age"]) / 0.25, 1.0)
+	_ring(_it["target"], 56.0, Color(ROSE, from), 1.5)
 	if not _flying(): return
 	var to: Vector2 = _flight["to"]
-	var there := smoothstep(0.1, 0.4, u) * _left()
-	_ring(to, 56.0 + 24.0 * (1.0 - _left()), Color(DUSK.lightened(0.3), there), 1.7)
-	_blob(_light, _spot(to), Vector2(240, 160), Color(DUSK, 0.7 * there))
-	_column(to, 46.0, 200.0, ROSE, 0.9 * smoothstep(0.75, 0.95, u) * _left())
+	var there := smoothstep(0.3, 0.6, u) * _left()
+	_ring(to, 56.0 + 30.0 * (1.0 - _left()), Color(SUN.lerp(DUSK.lightened(0.3), 0.4), there), 1.7)
+	_blob(_light, _spot(to) - Vector2(50, 0), Vector2(200, 170), Color(Change.NIGHT, 0.7 * there))
+	_blob(_light, _spot(to) + Vector2(50, 0), Vector2(200, 170), Color(Change.DAWN, 0.5 * there))
+	_column(to, 46.0, 190.0, SUN, 0.9 * smoothstep(0.74, 0.92, u) * _left())
 
 
 # --- Pot of Greed ------------------------------------------------------------------------------
@@ -620,7 +714,9 @@ func _dark() -> float:
 		"raigeki": return 0.5 * _storm()
 		"swords": return 0.34 * minf(float(_it["age"]) / 0.2, 1.0) * (1.0 - _sword_gone())
 		"pot": return 0.3 * minf(float(_it["age"]) / POT_RISE, 1.0) * _left()
-		"heart": return 0.38 * minf(float(_flight["u"]) / 0.15, 1.0) * _left() if _flying() else 0.0
+		"heart":
+			if _splashing(): return 0.62 * _splash_power()
+			return 0.36 * minf(float(_flight["u"]) / 0.15, 1.0) * _left() if _flying() else 0.0
 		"reborn": return 0.42 * minf(float(_flight["u"]) / 0.15, 1.0) * (1.0 - smoothstep(0.85, 1.0, float(_flight["u"]))) if _flying() else 0.0
 	return 0.0
 
@@ -666,10 +762,11 @@ func _draw_shine() -> void:
 		"reborn":
 			if _flying(): _motes(_flight["to"], 56.0, 190.0, SUN, 40, smoothstep(0.4, 0.5, float(_flight["u"])) * _left(), 9)
 		"heart":
+			if _splashing(): _draw_splash_shine()
 			if _flying():
 				var at: Vector2 = _carried(_flight["u"])["at"]
-				_motes(at, 76.0, 110.0, ROSE, 20, 0.9 * _left(), 5)
-				_motes(at, 76.0, 110.0, DUSK.lightened(0.25), 20, 0.9 * _left(), 6)
+				_motes(at, 76.0, 110.0, SUN, 14, 0.9 * _left(), 5)
+				_motes(at, 76.0, 110.0, DUSK.lightened(0.25), 14, 0.9 * _left(), 6)
 		"pot":
 			_motes(_it["at"], 70.0, 110.0, JADE, 18, 0.8 * _left(), 4)
 			_motes((_it["at"] as Vector2) - Vector2(0, 60), 90.0, 130.0, SUN, 24, _laughing() * _left(), 14)

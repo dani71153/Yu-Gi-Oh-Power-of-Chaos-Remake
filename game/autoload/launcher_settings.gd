@@ -63,6 +63,9 @@ var hover_aids := "modern"
 ## Duelo de Yugi: marca en las magias y trampas propias que se pueden activar (duel_usable.gd).
 const USABLE_CARDS := ["both", "edge", "seal", "off"]
 var usable_cards := "both"
+## Enlace entre el equipo y su monstruo con el cursor encima: rayo, destellos, trenza o nada.
+const EQUIP_LINKS := ["beam", "sparks", "braid", "off"]
+var equip_link := "beam"
 var summon_marks := true         # y sello en los monstruos de la mano que se pueden invocar
 const FUSION_STYLES := ["modern", "original"]
 var fusion_style := "modern"
@@ -152,6 +155,8 @@ func reload_preferences() -> void:
 	if hover_aids not in HOVER_AIDS: hover_aids = "modern"
 	usable_cards = str(config.get_value("launcher", "usable_cards", "both"))
 	if usable_cards not in USABLE_CARDS: usable_cards = "both"
+	equip_link = str(config.get_value("launcher", "equip_link", "beam"))
+	if equip_link not in EQUIP_LINKS: equip_link = "beam"
 	summon_marks = bool(config.get_value("launcher", "summon_marks", true))
 	tribute_style = str(config.get_value("launcher", "tribute_style", "modern"))
 	if tribute_style not in TRIBUTE_STYLES: tribute_style = "modern"
@@ -230,6 +235,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "field_ambient", field_ambient)
 	config.set_value("launcher", "hover_aids", hover_aids)
 	config.set_value("launcher", "usable_cards", usable_cards)
+	config.set_value("launcher", "equip_link", equip_link)
 	config.set_value("launcher", "summon_marks", summon_marks)
 	config.set_value("launcher", "tribute_style", tribute_style)
 	config.set_value("launcher", "fusion_style", fusion_style)

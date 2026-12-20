@@ -107,6 +107,7 @@ var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
 var _damage: Node2D                 # duel_field_damage.gd
 var _glow: Node2D                   # duel_attribute_glow.gd
+var _slam: Node                    # duel_slam.gd: la mesa tiembla con los monstruos grandes
 var _draw_fx: Node2D                # duel_draw_fx.gd
 var _attack_fx: Node2D              # duel_attack_fx.gd
 var _tribute_fx: Node2D             # duel_tribute_fx.gd
@@ -132,6 +133,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 	# ATK/DEF de los monstruos (0x410890): sobre las cartas y bajo las animaciones.
 	if game == "yugi" and LauncherSettings.hover_aids == "modern" and _allows_modern_panel():
 		_aids = preload("res://scenes/duel/duel_aids.gd").new()
+		_aids.link = LauncherSettings.equip_link
 		add_child(_aids)           # sobre las cartas y bajo sus cifras
 	_card_stats = DuelCardStats.new()
 	add_child(_card_stats)
@@ -181,11 +183,21 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_attack_fx.shake.stop()
 			_attack_fx.shake.scene = self
 			_attack_fx.shake.table = _table_nodes()
+		if _slam == null:
+			_slam = preload("res://scenes/duel/duel_slam.gd").new()
+			_slam.shake = _attack_fx.shake if _attack_fx != null else preload("res://scenes/duel/duel_shake.gd").new()
+			if _attack_fx == null: _slam.add_child(_slam.shake)
+			add_child(_slam)
+		if _attack_fx == null:
+			_slam.shake.stop()
+			_slam.shake.table = _table_nodes()
+		_slam.reset()
 		_visual.tribute_style = LauncherSettings.tribute_style
 		if _visual.tribute_style == "modern":
 			if _tribute_fx == null:
 				_tribute_fx = preload("res://scenes/duel/duel_tribute_fx.gd").new()
 				_tribute_fx.seal = _ritual_seal()
+				_tribute_fx.slam = _slam
 				add_child(_tribute_fx)
 			_tribute_fx.setup(_visual)
 		_visual.fusion_style = LauncherSettings.fusion_style
@@ -193,6 +205,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			if _fusion_fx == null:
 				_fusion_fx = preload("res://scenes/duel/duel_fusion_fx.gd").new()
 				_fusion_fx.seal = _ritual_seal()
+				_fusion_fx.slam = _slam
 				_fusion_fx.stage = [[_card_stats, 0.35]]
 				add_child(_fusion_fx)
 			_fusion_fx.setup(_visual)
@@ -929,6 +942,7 @@ func _start(i: int) -> void:
 		_visual.reset(_duel)
 		if _field_visual != null: _field_visual.reset(_duel, game)
 		if _glow != null: _glow.reset()
+		if _slam != null: _slam.reset()
 		if _damage != null: _damage.reset()
 		_damage_seen.clear()
 		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx, _spell_fx, _aids]:
@@ -983,6 +997,7 @@ func _tick_card_stats(delta: float) -> void:
 			_life.step(_shown_lp())
 		if _damage != null and _duel != null: _watch_damage()
 		if _glow != null and _duel != null and _visual != null: _glow.watch(_duel, _visual)
+		if _slam != null and _visual != null: _slam.watch(_visual)
 	_show_stats(_stats_clock)
 
 

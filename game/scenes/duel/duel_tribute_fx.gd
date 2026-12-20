@@ -25,6 +25,7 @@ var seal: Node2D                   # duel_ritual_seal.gd
 var _marks: Array = []             # {p, z, object, texture, color, rise, leaving}
 var _gone: Array = []              # {quad, texture, color, age, seed, pull, cell}
 var _energy: Array = []            # {at, color, age}
+var slam: Node                     # duel_slam.gd: el temblor al caer
 var _landing := {}                 # vuelo en curso
 var _after := {}                   # onda tras la caida
 var _seen: Dictionary = {}
@@ -172,7 +173,7 @@ func _land(event: Dictionary, kind: int) -> void:
 	var from_face := bool(event.get("face_from", p == 0))
 	var face := bool(event.get("face_to", true))
 	var roll := PI if p == 1 else 0.0
-	_landing = {"tag": event["tribute_tag"], "kind": kind, "p": p, "goal": DuelGeometry.zone(p, z), "cell": seal.cell(p, z),
+	_landing = {"tag": event["tribute_tag"], "z": z, "card": card, "face": face, "kind": kind, "p": p, "goal": DuelGeometry.zone(p, z), "cell": seal.cell(p, z),
 		"color": _tone(card, face), "front": _card_texture(card, from_face), "back": _card_texture(card, face), "turns": from_face != face,
 		"roll": roll, "rest": roll + (PI / 2.0 if event.get("dst_defense", false) else 0.0),
 		"from": _hand_quad(event["from_pos"], event["from_size"], event.get("from_angle", roll)), "hit": false}
@@ -180,6 +181,7 @@ func _land(event: Dictionary, kind: int) -> void:
 
 func _hit() -> void:
 	_landing["hit"] = true
+	if slam != null: slam.hit(_landing["p"], _landing["z"], _landing["card"], _landing["face"])
 	_after = {"goal": _landing["goal"], "cell": _landing["cell"], "color": _landing["color"], "kind": _landing["kind"], "p": _landing["p"], "age": 0.0, "seed": randi()}
 	Audio.play_sfx("yugi/voice/internal/card_move.wav")
 

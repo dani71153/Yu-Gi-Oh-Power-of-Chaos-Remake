@@ -32,7 +32,7 @@ const TABS := ["tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prize
 ## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
-	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards", "manual_draw", "usable_cards", "summon_marks"],
+	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards", "manual_draw", "usable_cards", "summon_marks", "equip_link"],
 	"tab_effects": ["draw_style", "attack_style", "attack_arrow", "shake", "spell_style", "effect_speed", "field_ambient", "hover_aids", "tribute_style", "fusion_style"],
 	"tab_table": ["hand_style", "camera", "field", "field_damage", "attribute_glow"],
 	"tab_prizes": ["prizes", "loss_cards", "new_first"],
@@ -569,6 +569,9 @@ func _cycle_option(key: String, step: int) -> void:
 			LauncherSettings.usable_cards = marks[wrapi(marks.find(LauncherSettings.usable_cards) + step, 0, marks.size())]
 		"summon_marks":
 			LauncherSettings.summon_marks = not LauncherSettings.summon_marks
+		"equip_link":
+			var links := LauncherSettings.EQUIP_LINKS
+			LauncherSettings.equip_link = links[wrapi(links.find(LauncherSettings.equip_link) + step, 0, links.size())]
 		"tribute_style":
 			LauncherSettings.tribute_style = "original" if LauncherSettings.tribute_style == "modern" else "modern"
 		"fusion_style":
@@ -780,11 +783,11 @@ func _draw_panel() -> void:
 		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "shake": "Temblor", "spell_style": "Magias y trampas", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "shake": "Temblor", "spell_style": "Magias y trampas", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "shake": "Shake", "spell_style": "Spells and traps", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "shake": "Shake", "spell_style": "Spells and traps", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -816,6 +819,7 @@ func _draw_panel() -> void:
 		"effect_speed": {"fast": "Rápida" if spanish else "Fast", "normal": "Normal", "slow": "Pausada" if spanish else "Slow"}[LauncherSettings.effect_speed],
 		"field_ambient": ("Sí" if spanish else "On") if LauncherSettings.field_ambient else "No" if spanish else "Off",
 		"usable_cards": {"both": "Borde y sello" if spanish else "Edge and seal", "edge": "Borde" if spanish else "Edge", "seal": "Sello" if spanish else "Seal", "off": "No" if spanish else "Off"}[LauncherSettings.usable_cards],
+		"equip_link": {"beam": "Rayo" if spanish else "Beam", "sparks": "Destellos" if spanish else "Sparks", "braid": "Trenza" if spanish else "Braid", "off": "No" if spanish else "Off"}[LauncherSettings.equip_link],
 		"summon_marks": ("Sello" if spanish else "Seal") if LauncherSettings.summon_marks else "No" if spanish else "Off",
 		"hover_aids": "Originales" if LauncherSettings.hover_aids == "original" and spanish else "Original" if LauncherSettings.hover_aids == "original" else "Modernas" if spanish else "Modern",
 		"tribute_style": "Original" if LauncherSettings.tribute_style == "original" else "Moderno" if spanish else "Modern",
