@@ -86,9 +86,11 @@ esquina superior; el selector redundante del panel se ha retirado.
   (`duel_direct_fx.gd`).
 - **Flecha de ataque** (solo Yugi; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
   atributo del atacante). Siempre recta (`duel_attack_arrow.gd`).
-- **Temblor** (solo Yugi): Fuerte, Suave o No. La mesa tiembla al caer un monstruo boca arriba, según
-  su nivel y su ATK (`duel_slam.gd`). Con el ataque Moderno, también cuando chocan dos monstruos,
-  según la diferencia, y toda la pantalla en un ataque directo (`duel_shake.gd`).
+- **Temblor del ataque** (solo Yugi, con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla
+  cuando chocan dos monstruos, según la diferencia, y toda la pantalla en un ataque directo
+  (`duel_shake.gd`).
+- **Temblor al invocar** (solo Yugi, pestaña Mesa): No o de 25 % a 200 %. La mesa tiembla al caer un
+  monstruo boca arriba, según su nivel y su ATK (`duel_slam.gd`).
 - **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
   Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
   entera la primera vez y corta si se repite; una carta que sigue en la

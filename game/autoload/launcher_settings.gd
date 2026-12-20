@@ -45,6 +45,9 @@ var attack_arrow := "lance"       # flecha del ataque moderno (duel_attack_arrow
 ## (duel_fusion_fx.gd), o las animaciones originales.
 const SHAKES := ["strong", "soft", "off"]
 var shake := "strong"            # temblor de los combates modernos (duel_shake.gd)
+## Fuerza del temblor al caer un monstruo, en % (duel_slam.gd); 0 = no tiembla.
+const SLAM_FORCES := [0, 25, 50, 75, 100, 125, 150, 200]
+var slam_force := 100
 const TRIBUTE_STYLES := ["modern", "original"]
 var tribute_style := "modern"
 ## Duelo de Yugi: activacion de magias y trampas (duel_spell_fx.gd). "auto" = entera la primera vez
@@ -146,6 +149,8 @@ func reload_preferences() -> void:
 	if attack_arrow not in ATTACK_ARROWS: attack_arrow = "lance"
 	shake = str(config.get_value("launcher", "shake", "strong"))
 	if shake not in SHAKES: shake = "strong"
+	slam_force = int(config.get_value("launcher", "slam_force", 100))
+	if slam_force not in SLAM_FORCES: slam_force = 100
 	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
 	if spell_style not in SPELL_STYLES: spell_style = "auto"
 	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
@@ -230,6 +235,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "attack_style", attack_style)
 	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "shake", shake)
+	config.set_value("launcher", "slam_force", slam_force)
 	config.set_value("launcher", "spell_style", spell_style)
 	config.set_value("launcher", "effect_speed", effect_speed)
 	config.set_value("launcher", "field_ambient", field_ambient)

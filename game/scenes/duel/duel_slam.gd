@@ -1,5 +1,5 @@
 extends Node
-## Peso de los monstruos (LauncherSettings.shake; no existe en el original; solo Yugi): al llegar
+## Peso de los monstruos (LauncherSettings.slam_force, en %; no existe en el original; solo Yugi): al llegar
 ## uno boca arriba a su casilla la mesa tiembla segun su nivel y su ATK, como si la carta cayera con
 ## fuerza. Los debiles no la mueven; los que van boca abajo tampoco, para no delatarlos.
 

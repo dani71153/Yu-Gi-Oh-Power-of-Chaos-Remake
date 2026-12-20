@@ -1,5 +1,6 @@
 extends Node
-## Temblor de los combates y de los monstruos que caen en la mesa (duel_slam.gd; LauncherSettings.shake; no existe en el original; solo Yugi). Mueve
+## Temblor de los combates (LauncherSettings.shake) y de los monstruos que caen en la mesa
+## (duel_slam.gd, LauncherSettings.slam_force); no existe en el original; solo Yugi. Mueve
 ## unos pixeles lo que se ve de la mesa, o la escena entera en un ataque directo. La amplitud
 ## cae sola y al terminar todo vuelve a su sitio exacto.
 
@@ -28,9 +29,9 @@ func clash(gap: int, held: bool, push: Vector2) -> void:
 	_start(table, lerpf(REACH.x, REACH.y * 0.75, power) * (HELD + 0.2 if held else 1.0), TIME, push)
 
 
-## Un monstruo cae en la mesa; `weight` de 0 a 1.
+## Un monstruo cae en la mesa; `weight` de 0 a 1. Su fuerza es aparte de la del ataque.
 func land(weight: float) -> void:
-	_start(table, REACH.y * weight, lerpf(0.2, 0.6, weight), Vector2.DOWN)
+	_start(table, REACH.y * weight, lerpf(0.2, 0.6, weight), Vector2.DOWN, LauncherSettings.slam_force / 100.0)
 
 
 ## `slow`: veces mas lento, para el golpe final.
@@ -49,9 +50,9 @@ func stop() -> void:
 	_targets.clear()
 
 
-func _start(nodes: Array, reach: float, time: float, push: Vector2) -> void:
+func _start(nodes: Array, reach: float, time: float, push: Vector2, force := level()) -> void:
 	stop()
-	_reach = reach * level()
+	_reach = reach * force
 	if _reach <= 0.0: return
 	_time = time
 	_slow = 1.0
