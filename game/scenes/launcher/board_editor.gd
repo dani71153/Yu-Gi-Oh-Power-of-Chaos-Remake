@@ -99,6 +99,7 @@ func _layout() -> void:
 
 func _build_board() -> void:
 	var field := Sprite2D.new()
+	preload("res://scenes/duel/duel_millennium_eye.gd").place(field)
 	field.texture = FieldVisual.texture_for("yugi", 0)
 	if LauncherSettings.field != "original": field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	field.centered = false
@@ -115,6 +116,7 @@ func _build_board() -> void:
 		_board.add_child(pile)
 	var bar: Node2D = null
 	if LauncherSettings.centered_phase_bar:
+		PhaseBar.split = LauncherSettings.phase_split
 		bar = PhaseBar.new()
 		bar.set_state(0, 2, 0x80, 0x200, -1, 1)
 		_stage.add_child(bar)

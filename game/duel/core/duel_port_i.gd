@@ -565,7 +565,10 @@ func f559be0(a: int) -> int:
 func f559c20(a: int, b: int) -> int:
 	if (m.u8(a + 4) & 4) == 0 and call("f553710", a, b, 0) != 0 and (m.u8(a + 10) & 7) == 1 and call("f550970", a, m.u16(a + 12)) != 0:
 		var p := m.u8(a + 2) & 1
-		m.set_u16(a + 14, ((f543360(p) & 0xff) << 8) | p)
+		var zone: int = call("_l_pick_zone", p, false, f543360(p), false)
+		if zone == ZONE_WAIT:
+			return 0x80
+		m.set_u16(a + 14, ((zone & 0xff) << 8) | p)
 		issue((m.u16(a + 2) << 15) | 0xa4, m.u16(a + 12), 1, 0)
 		f54d570(p, m.u16(a + 12), m.u16(a + 14))
 		issue((m.u16(a + 2) << 15) | 0x38, m.u16(a + 14), 1, 0)
@@ -1489,6 +1492,13 @@ func f55a550(a: int, b: int) -> int:
 			f540d60(1, 0)
 			return 0x6d if state == 0x6e else 0x77
 
+		0x73:
+			# Estado propio del remake: casilla elegida por el jugador (o la automatica).
+			var zone: int = call("_l_pick_zone", p, false, f543360(p), false)
+			if zone == ZONE_WAIT: return 0x73
+			m.set_u16(a + 14, zone)
+			m.set_u16(a + 16, 0)
+			return 100
 		0x6d, 0x77:
 			if m.u16(0xa16178) == 0: return 0x80
 			return _i_tribute_select(a, 0x6c if state == 0x6d else 0x76)
@@ -1504,9 +1514,7 @@ func f55a550(a: int, b: int) -> int:
 					var kind := (prop >> 20) & 0x1f
 					var level := 10 if kind == 0x18 else (0 if kind > 0x14 and kind < 0x18 else ((prop >> 25) & 0xf))
 					if level in [1, 2, 3, 4]:
-						m.set_u16(a + 14, f543360(p))
-						m.set_u16(a + 16, 0)
-						return 100
+						return 0x73
 					if level == 5 or level == 6: return 0x6e
 					return 0x78
 			return 0x7f

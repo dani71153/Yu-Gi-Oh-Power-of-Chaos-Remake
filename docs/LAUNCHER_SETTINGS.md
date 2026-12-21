@@ -91,6 +91,13 @@ esquina superior; el selector redundante del panel se ha retirado.
   (`duel_shake.gd`).
 - **Temblor al invocar** (solo Yugi, pestaña Mesa): No o de 25 % a 200 %. La mesa tiembla al caer un
   monstruo boca arriba, según su nivel y su ATK (`duel_slam.gd`).
+- **Salto de las cartas** (solo Yugi, pestaña Mesa): con ese temblor, las demás cartas de la mesa dan
+  un saltito, más alto cuanto más fuerte es el monstruo (`duel_card_hop.gd`).
+- **Barra de fases** (solo Yugi, pestaña Mesa; con la barra central): Separada deja ver el ojo de la
+  mesa entre M1 y BP y pone el turno a la izquierda; Junta, todo en una fila.
+- **Ojo del milenio** (solo Yugi, pestaña Mesa; con la barra Separada): en el centro de la mesa.
+  Completo brilla si atacas, se pone rojo si te dañan y turquesa con magias y trampas; Corto solo
+  cambia la gema en los combates; Original deja la mesa sin él (`duel_millennium_eye.gd`).
 - **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
   Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
   entera la primera vez y corta si se repite; una carta que sigue en la

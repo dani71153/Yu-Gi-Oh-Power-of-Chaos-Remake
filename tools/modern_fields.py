@@ -6,6 +6,7 @@ magia de campo, con las casillas en las mismas coordenadas que las imagenes fie_
     python tools/modern_fields.py [estilo_terreno ...]     p. ej. egyptian_mori clean_normal
 
 Sin argumentos genera las 14 en game/assets/fields. Necesita NumPy y Pillow.
+Junto a cada mesa va un parche (bare_*) del centro sin el ojo tallado, para duel_millennium_eye.gd.
 """
 import sys
 from pathlib import Path
@@ -264,7 +265,7 @@ def shadow_under(base, radius, strength):
     return base * (1 - strength * blur(inside(box(x0 + 2, y0 + 6, x1 + 2, y1 + 8, radius)), 6))[..., None]
 
 
-def egyptian(kind):
+def egyptian(kind, carved=True):
     plain = kind == "normal"
     accent = rgb(TERRAINS[kind])
     metal = gold()
@@ -292,7 +293,7 @@ def egyptian(kind):
                                          for x, right in ((cell[0] + 4, 1), (cell[2] - 4, -1)) for y, down in ((cell[1] + 4, 1), (cell[3] - 4, -1))])
         base = mix(base, accent, corners * 0.75)
 
-    center = drawn(lambda draw, k: eye(draw, k, 295, 300, 66, 2.2))
+    center = drawn(lambda draw, k: eye(draw, k, 295, 300, 66, 2.2) if carved else None)
     base = base + (blur(center, 7) * 0.33)[..., None] * accent
     base = engrave(base, center * 0.92, metal if plain else metal * 0.4 + accent * 0.6)
     base = engrave(base, line(inner, 2.2), metal)
@@ -314,7 +315,7 @@ def egyptian(kind):
     return engrave(base, drawn(lambda draw, k: [scarab(draw, k, x, 300, 17, 1.1) for x in (60, 530)]), metal)
 
 
-def clean(kind):
+def clean(kind, carved=True):
     table = box(*TABLE, 14)
     base = shadow_under(stone(700, "0a0e16", "141b28", "2a3850", 0.2), 14, 0.6)
     down = smooth(52, 551, Y)[..., None]
@@ -342,8 +343,22 @@ def clean(kind):
     for mark, x, y in PILES:
         base = zone(base, (x - 29, y - 40, x + 29, y + 40), 0.7)
         base = mix(base, rgb("ffc7cd" if y < 300 else "bfe3ff"), drawn(lambda draw, k: pile_mark(draw, k, mark, x, y, 1.0)) * 0.4)
-    middle = drawn(lambda draw, k: [stroke(draw, k, [(98, 300), (250, 300)], 1), stroke(draw, k, [(340, 300), (492, 300)], 1), eye(draw, k, 295, 300, 34, 1.4)])
+    middle = drawn(lambda draw, k: [stroke(draw, k, [(98, 300), (250, 300)], 1), stroke(draw, k, [(340, 300), (492, 300)], 1)] + ([eye(draw, k, 295, 300, 34, 1.4)] if carved else []))
     return mix(light(base, "b9d8ff", blur(middle, 4) * 0.9), rgb("eef6ff"), middle * 0.9)
+
+
+# Parte de la mesa que ocupa el ojo con su resplandor (duel_modern_field.gd, BARE).
+BARE = (200, 234, 390, 350)
+
+
+def save(path, pixels, quality):
+    Image.fromarray(pixels).save(path, quality=quality, method=6)
+    # Godot lo exporta tal cual; duel_modern_field.gd lo abre sin pasar por el importador.
+    Path(f"{path}.import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8", newline="\n")
+
+
+def paint(style, terrain, carved=True):
+    return (np.clip(STYLES[style](terrain, carved), 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
 STYLES = {"egyptian": egyptian, "clean": clean}
@@ -353,12 +368,10 @@ def main(names):
     OUT.mkdir(parents=True, exist_ok=True)
     for name in names or [f"{style}_{terrain}" for style in STYLES for terrain in TERRAINS]:
         style, terrain = name.split("_")
-        pixels = (np.clip(STYLES[style](terrain), 0, 1) * 255 + 0.5).astype(np.uint8)
-        path = OUT / f"{name}.webp"
-        Image.fromarray(pixels).save(path, quality=QUALITY, method=6)
-        # Godot lo exporta tal cual; duel_modern_field.gd lo abre sin pasar por el importador.
-        (OUT / f"{name}.webp.import").write_text('[remap]\n\nimporter="keep"\n', encoding="utf-8", newline="\n")
-        print(path.name, path.stat().st_size // 1024, "KB")
+        save(OUT / f"{name}.webp", paint(style, terrain), QUALITY)
+        x0, y0, x1, y1 = (v * SCALE for v in BARE)
+        save(OUT / f"bare_{name}.webp", paint(style, terrain, False)[y0:y1, x0:x1], 94)
+        print(name, (OUT / f"{name}.webp").stat().st_size // 1024, "KB")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ const LIGHTEST := 0.06             # por debajo no se nota: mejor nada
 const JUST_NOW := 1.5              # una capa ya dio el golpe y despues llega la carta a la mesa
 
 var shake: Node                    # duel_shake.gd
+var hop: Node2D                    # duel_card_hop.gd, o null
 var _cells := [[{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]]
 var _given := {}                   # golpes dados por las capas: [p, z] -> momento
 var _clock := 0.0
@@ -23,6 +24,7 @@ func _process(delta: float) -> void:
 func reset() -> void:
 	_started = false
 	_given = {}
+	if hop != null: hop.stop()
 
 
 ## Compara la mesa con la de antes: una carta nueva, quieta y a la vista en su casilla acaba de caer.
@@ -35,18 +37,19 @@ func watch(visual: Node2D) -> void:
 			var before := int(_cells[p][z].get("card", -1))
 			_cells[p][z] = object
 			if not _started or not bool(object.get("face", false)) or int(object.get("card", -1)) in [-1, before]: continue
-			if _clock - float(_given.get([p, z], -JUST_NOW)) >= JUST_NOW: land(int(object["card"]))
+			if _clock - float(_given.get([p, z], -JUST_NOW)) >= JUST_NOW: land(int(object["card"]), p, z)
 	_started = true
 
 
 ## Golpe que marca una capa de animacion (sacrificio y fusion), en su momento justo.
 func hit(p: int, z: int, card: int, face: bool) -> void:
 	_given[[p, z]] = _clock
-	if face: land(card)
+	if face: land(card, p, z)
 
 
-func land(card: int) -> void:
+func land(card: int, p: int, z: int) -> void:
 	var power := weight(card)
+	if hop != null: hop.jump(p, z, power, LauncherSettings.slam_force / 100.0)
 	if power >= LIGHTEST: shake.land(power)
 
 

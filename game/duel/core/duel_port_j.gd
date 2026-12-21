@@ -304,6 +304,10 @@ func f560920(e: int) -> int:
 		0x7d:
 			var target: int = m.u8(0xa16148)
 			var slot: int = f543360(1 - target)
+			if 1 - target == 0:
+				slot = call("_l_pick_zone", 0, false, slot, false)
+				if slot == ZONE_WAIT:
+					return 0x7d
 			if slot >= 0:
 				f54d570(p, m.u16(0xa16148), ((slot & 0xff) << 8) | ((1 - target) & 0xff))
 			issue(m.s16(e + 2) << 15 | 0x60, 1, 0, 0)

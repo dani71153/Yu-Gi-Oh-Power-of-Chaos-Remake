@@ -954,6 +954,19 @@ func f57da30(idx: int, mode: int) -> int:
 		return int(f5431b0(0) < 1)
 	return int(f581bf0(f445810(idx), f445850(idx)) != 0)
 
+## Casilla de una invocacion especial del jugador (clases 4 y 5: resucitar, fusion, del mazo...).
+## Se pregunta antes del primer paso y se cambia en el descriptor; no se puede anular porque el
+## efecto ya se resolvio. Devuelve false mientras se espera la respuesta.
+func _n_special_zone(flags: int, desc: int) -> bool:
+	var automatic := (desc >> 1) & 31
+	if not manual_zones or desc & 1 or (flags & 0xfe0) or ((flags & 0x1c) >> 2) not in [4, 5] or automatic > 4:
+		return true
+	var zone: int = call("_l_pick_zone", 0, false, automatic, false)
+	if zone == ZONE_WAIT:
+		return false
+	m.set_u32(0xa15be0, (desc & ~0x3e) | (zone << 1))
+	return true
+
 ## FUN_0057c440: ejecuta descriptor de invocación y efectos de cartas al llegar al campo.
 func f57c440() -> int:
 	var flags := m.u16(0xa15bee)
@@ -961,6 +974,8 @@ func f57c440() -> int:
 		return 0
 	var desc := m.u32(0xa15be0)
 	if not (flags & 2) or not (desc & 1):
+		if not _n_special_zone(flags, desc):
+			return 1
 		var handler: int = [0, 0x57aca0, 0x57b140, 0x57b6e0, 0x57bb60, 0x57bd40, 0x57c0c0][(flags & 0x1c) >> 2]
 		if handler and invoke_original(handler) == 0:
 			return 1
@@ -1004,6 +1019,8 @@ func f57c440() -> int:
 		f53ed60(0xf05b, 0, 0, 0)
 	return m.u8(0xa15bee) & 1
 
+var _n_special_hand := -1
+
 ## FUN_00579260: invocación especial seleccionada desde la mano, si hay zona disponible.
 func f579260(p: int) -> int:
 	if m.u8(0xa13426) == 0:
@@ -1013,12 +1030,17 @@ func f579260(p: int) -> int:
 		return 0
 	if m.u8(0xa13426) != 1:
 		return 1
-	if f57a060(1):
-		var hand := m.u32(0xa161ac)
+	if _n_special_hand >= 0 or f57a060(1):
+		# Con la casilla a elegir, la carta de la mano ya pulsada se recuerda mientras se espera.
+		var hand := _n_special_hand if _n_special_hand >= 0 else m.u32(0xa161ac)
 		var idx := m.u16(0xa11fb8 + (p & 1) * 0xd54 + hand * 4) & 0xfff
 		if f57a490(p, idx) != 0 and f5421c0(idx) == 0:
 			var free := f543360(p)
-			if free < 5 and f579890():
+			if free < 5 and (_n_special_hand >= 0 or f579890()):
+				free = call("_l_pick_zone", p, false, free, false)
+				_n_special_hand = hand if free == ZONE_WAIT else -1
+				if free == ZONE_WAIT:
+					return 0
 				issue((0x8000 if p != 0 else 0) | 0xc4, f401a70(idx), (free & 15) | ((hand & 15) << 4) | 0x200, 0)
 				m.set_u8(0xa13426, 2)
 	return 0

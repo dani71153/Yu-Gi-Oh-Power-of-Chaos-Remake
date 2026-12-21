@@ -777,7 +777,7 @@ func f53d550() -> int:
 	if count == 0:
 		# Kaiba (53fc20) devuelve el resultado de 53df70; Yugi devuelve 0.
 		var busy := f53b8b0()
-		return busy if rules_game != "yugi" else 0
+		return busy if rules_game != "yugi" or busy == ZONE_WAIT else 0
 	m.set_u16(0xa15fc0, 0)
 	for i in count:
 		m.copy(0xa15e80 + i * 0x14, 0xa15c00 + i * 0x14, 0x14)
@@ -789,15 +789,21 @@ func f53d550() -> int:
 
 ## FUN_0053b8b0: actualiza efectos continuos y parametros de monstruos en campo.
 ## Kaiba (53df70) devuelve 1 en cuanto un monstruo vuelve a su dueño (550d90): el resto de
-## zonas espera al fotograma siguiente. Yugi lo recorre todo y no devuelve nada.
+## zonas espera al fotograma siguiente. Yugi lo recorre todo y no devuelve nada, salvo mientras
+## el jugador elige la casilla del monstruo que pasa a controlar (ZONE_WAIT).
 func f53b8b0() -> int:
+	if zone_pick_open() and zone_pick.get("control", false):
+		return ZONE_WAIT
 	f56a9e0()
 	f56dde0(1 - (m.u16(0xa133f2) & 1))
 	f56dc40(0xffffffff)
 	for p in 2:
 		for z in 5:
 			if (m.u32(DuelMem.zone(p, z)) & 0xfff) != 0:
-				if f54e6b0(p, z) != 0 and rules_game == "kaiba":
+				var moved := f54e6b0(p, z)
+				if moved == ZONE_WAIT:
+					return ZONE_WAIT
+				if moved != 0 and rules_game == "kaiba":
 					return 1
 				f545240(p, z)
 	return 0
@@ -1396,7 +1402,8 @@ func f53ca00() -> int:
 				var at := 0xa119ec + (flags & 1) * PS + ((flags >> 4) & 0x3f) * 0x94
 				m.set_u8(at, m.u8(at) & 0xfe)
 			# Kaiba (53f0d0) repite este estado mientras 53df70 devuelva 1.
-			if f53b8b0() != 0 and rules_game == "kaiba":
+			var pending := f53b8b0()
+			if pending == ZONE_WAIT or pending != 0 and rules_game == "kaiba":
 				return 1
 			m.set_u16(0xa15fc0, count - 1)
 			if m.u16(0xa15fc0) != 0:

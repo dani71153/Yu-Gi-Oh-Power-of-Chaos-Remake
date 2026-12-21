@@ -100,6 +100,10 @@ func _allows_modern_panel() -> bool:
 	return true
 
 
+func _split_phases() -> bool:
+	return LauncherSettings.centered_phase_bar and LauncherSettings.phase_split
+
+
 func _phase_column() -> bool:
 	return not LauncherSettings.centered_phase_bar
 
@@ -121,6 +125,7 @@ func _ready() -> void:
 	add_child(_board)
 	if game == "yugi" and LauncherSettings.centered_phase_bar:
 		# Sobre las cartas (esta entre las filas de monstruos) y bajo animaciones y cursor.
+		PhaseBar.split = LauncherSettings.phase_split
 		_phase_bar = PhaseBar.new()
 		add_child(_phase_bar)
 		if not is_instance_valid(Game._mobile_pointer):

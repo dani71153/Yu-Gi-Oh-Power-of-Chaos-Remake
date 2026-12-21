@@ -658,6 +658,12 @@ func f54e6b0(p: int, z: int) -> int:
 	var owner := f54c6e0(p, z, 0)
 	if owner != p:
 		var target := f543360(owner)
+		# Monstruo del rival que pasa al jugador: el elige la casilla. El suyo vuelve a la automatica.
+		if target != -1 and owner == 0 and (m.u32(DuelMem.zone(p & 1, z)) >> 12) & 1:
+			target = call("_l_pick_zone", owner, false, target, false)
+			if target == ZONE_WAIT:
+				zone_pick["control"] = true
+				return ZONE_WAIT
 		if target == -1:
 			f54e250(p, z, 1)
 		else:

@@ -11,6 +11,16 @@ extends Node2D
 ## - `fade` < 0x80: la fase actual aparece con un fundido.
 ## - `glow`: ficha a la que se puede pasar (BP, M2 o EP), iluminada al senalarla.
 
+## Separada (LauncherSettings.phase_split): tres fichas a cada lado del ojo tallado en el centro de
+## la mesa y el turno en la columna izquierda, entre el cementerio del rival y tu magia de campo.
+static var split := false
+const MillenniumEye := preload("res://scenes/duel/duel_millennium_eye.gd")
+const SPLIT_TILE := Vector2(38, 24)
+const SPLIT_GAP := 3.0
+const EYE_HALF := 69.0             # medio hueco para el ojo tallado de los campos modernos
+const SMALL_EYE_HALF := 28.0       # para el ojo del milenio (duel_millennium_eye.gd)
+const SPLIT_TURN := Rect2(268, 285, 44, 30)
+
 const LABELS := ["DP", "SP", "M1", "BP", "M2", "EP"]
 const TILE := Vector2(44, 24)
 const GAP := 4.0
@@ -37,13 +47,23 @@ const TURN_FONT_SIZE := 11
 var _state := []
 
 
+static func tile_size() -> Vector2:
+	return SPLIT_TILE if split else TILE
+
+
 static func tile_rect(k: int) -> Rect2:
+	if split:
+		var side := SPLIT_TILE.x * 3 + SPLIT_GAP * 2
+		var half := SMALL_EYE_HALF if MillenniumEye.available() else EYE_HALF
+		var left := CENTER.x - half - side if k < 3 else CENTER.x + half
+		return Rect2(Vector2(left + (k % 3) * (SPLIT_TILE.x + SPLIT_GAP), CENTER.y - SPLIT_TILE.y / 2.0), SPLIT_TILE)
 	var width := TILE.x * 6 + GAP * 5
 	var x := CENTER.x - width / 2.0 + k * (TILE.x + GAP)
 	return Rect2(Vector2(x, CENTER.y - TILE.y / 2.0), TILE)
 
 
 static func turn_rect() -> Rect2:
+	if split: return SPLIT_TURN
 	var first := tile_rect(0)
 	return Rect2(first.position - Vector2(TURN_GAP + TURN_WIDTH, 0), Vector2(TURN_WIDTH, TILE.y))
 
@@ -76,6 +96,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var baseline := (font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) / 2.0
 	_draw_turn(font, player, intro, _state[5])
+	var tile := tile_size()
 	for k in 6:
 		var flip := _flip(k, player, intro)
 		var owner: int = flip[0]
@@ -91,12 +112,12 @@ func _draw() -> void:
 		var box := _box(fill, base.lightened(0.35 if active else 0.1))
 		var center := tile_rect(k).get_center()
 		draw_set_transform(center, 0.0, Vector2(1.0, maxf(squash, 0.04)))
-		draw_style_box(box, Rect2(-TILE / 2.0, TILE))
+		draw_style_box(box, Rect2(-tile / 2.0, tile))
 		if squash > 0.3:
 			var ink := Color.WHITE if active or k == glow else base.lightened(0.6)
-			draw_string(font, Vector2(-TILE.x / 2.0, baseline), LABELS[k], HORIZONTAL_ALIGNMENT_CENTER, TILE.x, FONT_SIZE, ink)
+			draw_string(font, Vector2(-tile.x / 2.0, baseline), LABELS[k], HORIZONTAL_ALIGNMENT_CENTER, tile.x, FONT_SIZE, ink)
 			if shortcuts.has(k):
-				draw_string(font, Vector2(TILE.x / 2.0 - 11.0, -2.0), shortcuts[k],
+				draw_string(font, Vector2(tile.x / 2.0 - (9.5 if split else 11.0), -2.0), shortcuts[k],
 					HORIZONTAL_ALIGNMENT_CENTER, 9, SHORTCUT_SIZE, Color(ink, 0.75))
 	draw_set_transform(Vector2.ZERO)
 
@@ -129,12 +150,16 @@ func _draw_turn(font: Font, player: int, intro: float, turn: int) -> void:
 	var base: Color = COLORS[owner]
 	var rect := turn_rect()
 	draw_set_transform(rect.get_center(), 0.0, Vector2(1.0, maxf(squash, 0.04)))
-	draw_style_box(_box(IDLE.lerp(base, 0.3), base.lightened(0.35)), Rect2(-rect.size / 2.0, rect.size))
+	draw_style_box(_box(Color(IDLE.lerp(base, 0.3), 0.95) if split else IDLE.lerp(base, 0.3), base.lightened(0.35)), Rect2(-rect.size / 2.0, rect.size))
 	if squash <= 0.3:
 		return
 	# Hasta media vuelta se ve todavia el turno anterior.
 	var number := str(turn if owner == player else maxi(turn - 1, 1))
 	var word: String = TURN_TEXT.get(Assets.lang, TURN_TEXT["e"])
+	if split:
+		draw_string(font, Vector2(-rect.size.x / 2.0, -4.0), word.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, SHORTCUT_SIZE, base.lightened(0.6))
+		draw_string(font, Vector2(-rect.size.x / 2.0, 10.5), number, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, FONT_SIZE + 2, Color.WHITE)
+		return
 	var gap := 3.0
 	var word_size := TURN_FONT_SIZE
 	var number_width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x

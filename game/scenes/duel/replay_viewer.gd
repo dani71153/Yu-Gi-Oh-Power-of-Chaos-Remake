@@ -109,6 +109,7 @@ var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
 var _damage: Node2D                 # duel_field_damage.gd
+var _eye: ColorRect                # duel_millennium_eye.gd
 var _glow: Node2D                   # duel_attribute_glow.gd
 var _slam: Node                    # duel_slam.gd: la mesa tiembla con los monstruos grandes
 var _draw_fx: Node2D                # duel_draw_fx.gd
@@ -191,6 +192,11 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_slam.shake = _attack_fx.shake if _attack_fx != null else preload("res://scenes/duel/duel_shake.gd").new()
 			if _attack_fx == null: _slam.add_child(_slam.shake)
 			add_child(_slam)
+			if LauncherSettings.card_hop:
+				_slam.hop = preload("res://scenes/duel/duel_card_hop.gd").new()
+				_slam.hop.board = _board
+				add_child(_slam.hop)
+				move_child(_slam.hop, _board.get_index())   # las sombras, bajo las cartas
 		if _attack_fx == null:
 			_slam.shake.stop()
 			_slam.shake.table = _table_nodes()
@@ -225,6 +231,9 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_spell_fx.families.life = _life
 			_spell_fx.tricks.stats = _card_stats
 			_spell_fx.setup(_visual)
+	if _eye != null:
+		_eye.visual = _visual
+		_eye.attack = _attack_fx
 
 
 ## Lo que tiembla con la mesa en un choque: el campo, las cartas y sus efectos.
@@ -470,6 +479,10 @@ func _setup_field() -> void:
 	if game == "yugi" and LauncherSettings.field_damage and _allows_modern_panel():
 		_damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
 		_field_visual.add_child(_damage)
+	if game == "yugi":   # sobre el brillo de las casillas y las grietas
+		var eye_script := preload("res://scenes/duel/duel_millennium_eye.gd")
+		if _split_phases(): _eye = eye_script.place(_field_visual)
+		else: eye_script.ModernField.bare = false
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
@@ -477,6 +490,11 @@ func _setup_field() -> void:
 ## El tutorial y la demo conservan el panel original: señalan sitios de el.
 func _allows_modern_panel() -> bool:
 	return kind == "replay"
+
+
+## Si la barra de fases deja libre el centro de la mesa.
+func _split_phases() -> bool:
+	return false
 
 
 ## Si la columna de fases original pisa el borde derecho del panel.
@@ -955,6 +973,7 @@ func _start(i: int) -> void:
 		_visual.reset(_duel)
 		if _field_visual != null: _field_visual.reset(_duel, game)
 		if _glow != null: _glow.reset()
+		if _eye != null: _eye.reset()
 		if _slam != null: _slam.reset()
 		if _damage != null: _damage.reset()
 		_damage_seen.clear()
@@ -1008,6 +1027,7 @@ func _tick_card_stats(delta: float) -> void:
 			if _aids != null and _duel != null: _aids.step(_hover_card)
 		if _life != null and _duel != null:
 			_life.step(_shown_lp())
+		if _eye != null and _duel != null: _eye.show_lp(_shown_lp())
 		if _damage != null and _duel != null: _watch_damage()
 		if _glow != null and _duel != null and _visual != null: _glow.watch(_duel, _visual)
 		if _slam != null and _visual != null: _slam.watch(_visual)
@@ -1192,6 +1212,7 @@ func _redraw() -> void:
 			var aloft: bool = _visual != null and _visual.aloft(obj)
 			var card := _card(int(obj["card"]), pos, CARD_SIZE, face_up, defense, p == 1) if not aloft else null
 			if card != null and p == 0: card.set_meta("own_zone", z)
+			if card != null: card.set_meta("cell", Vector2i(p, z))
 			if card != null and face_up and game == "joey" and _duel is JoeyPresentationAdapter and int(obj["card"]) in [0x479, 0x47a]:
 				_draw_joey_trap_type(p, z, pos)
 			_register_card(pos, Vector2(CARD_SIZE.y, CARD_SIZE.x) if defense else CARD_SIZE, p, 0 if z < 5 else 5 if z < 10 else 10, z if z < 5 else z - 5 if z < 10 else 0, int(obj["card"]), face_up or p == 0)

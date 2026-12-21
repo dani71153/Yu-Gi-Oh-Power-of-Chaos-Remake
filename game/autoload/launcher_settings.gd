@@ -9,6 +9,11 @@ var fast_play := false
 var improved_card_texts := false
 ## Duelo de Yugi: barra de fases horizontal en el centro (duel_phase_bar.gd) en vez del panel vertical.
 var centered_phase_bar := true
+## Esa barra, partida entre M1 y BP para dejar ver el ojo de la mesa.
+var phase_split := true
+## Con la barra separada, ojo del milenio en el centro de la mesa (duel_millennium_eye.gd).
+const MILLENNIUM_EYES := ["full", "short", "original"]
+var millennium_eye := "full"
 ## Duelo de Yugi en PC: clic derecho sobre una carta propia abre un menu con sus acciones.
 var card_context_menu := true
 ## Duelo de Yugi en PC: vista con filtros y contadores para mirar el cementerio y el mazo de fusion.
@@ -48,6 +53,8 @@ var shake := "strong"            # temblor de los combates modernos (duel_shake.
 ## Fuerza del temblor al caer un monstruo, en % (duel_slam.gd); 0 = no tiembla.
 const SLAM_FORCES := [0, 25, 50, 75, 100, 125, 150, 200]
 var slam_force := 100
+## Las demas cartas de la mesa saltan con ese temblor (duel_card_hop.gd).
+var card_hop := true
 const TRIBUTE_STYLES := ["modern", "original"]
 var tribute_style := "modern"
 ## Duelo de Yugi: activacion de magias y trampas (duel_spell_fx.gd). "auto" = entera la primera vez
@@ -151,6 +158,10 @@ func reload_preferences() -> void:
 	if shake not in SHAKES: shake = "strong"
 	slam_force = int(config.get_value("launcher", "slam_force", 100))
 	if slam_force not in SLAM_FORCES: slam_force = 100
+	card_hop = bool(config.get_value("launcher", "card_hop", true))
+	phase_split = bool(config.get_value("launcher", "phase_split", true))
+	millennium_eye = str(config.get_value("launcher", "millennium_eye", "full"))
+	if millennium_eye not in MILLENNIUM_EYES: millennium_eye = "full"
 	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
 	if spell_style not in SPELL_STYLES: spell_style = "auto"
 	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
@@ -216,6 +227,8 @@ func save_preferences() -> void:
 	config.set_value("launcher", "fast_play", fast_play)
 	config.set_value("launcher", "improved_card_texts", improved_card_texts)
 	config.set_value("launcher", "centered_phase_bar", centered_phase_bar)
+	config.set_value("launcher", "phase_split", phase_split)
+	config.set_value("launcher", "millennium_eye", millennium_eye)
 	config.set_value("launcher", "card_context_menu", card_context_menu)
 	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
 	config.set_value("launcher", "hand_style", hand_style)
@@ -236,6 +249,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "slam_force", slam_force)
+	config.set_value("launcher", "card_hop", card_hop)
 	config.set_value("launcher", "spell_style", spell_style)
 	config.set_value("launcher", "effect_speed", effect_speed)
 	config.set_value("launcher", "field_ambient", field_ambient)
