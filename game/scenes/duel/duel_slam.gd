@@ -13,6 +13,7 @@ var shake: Node                    # duel_shake.gd
 var hop: Node2D                    # duel_card_hop.gd, o null
 var _cells := [[{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]]
 var _given := {}                   # golpes dados por las capas: [p, z] -> momento
+var _dropped := {}                 # carta soltada con el raton: ya dio su golpe y el juego aun no la coloca
 var _clock := 0.0
 var _started := false              # lo que ya estaba en la mesa no cae
 
@@ -24,6 +25,7 @@ func _process(delta: float) -> void:
 func reset() -> void:
 	_started = false
 	_given = {}
+	_dropped = {}
 	if hop != null: hop.stop()
 
 
@@ -37,6 +39,9 @@ func watch(visual: Node2D) -> void:
 			var before := int(_cells[p][z].get("card", -1))
 			_cells[p][z] = object
 			if not _started or not bool(object.get("face", false)) or int(object.get("card", -1)) in [-1, before]: continue
+			if _dropped.get("z", -1) == z and p == 0 and _dropped["card"] == int(object["card"]):
+				_dropped = {}
+				continue
 			if _clock - float(_given.get([p, z], -JUST_NOW)) >= JUST_NOW: land(int(object["card"]), p, z)
 	_started = true
 
@@ -45,6 +50,17 @@ func watch(visual: Node2D) -> void:
 func hit(p: int, z: int, card: int, face: bool) -> void:
 	_given[[p, z]] = _clock
 	if face: land(card, p, z)
+
+
+## Una carta soltada con el raton toca la mesa: el golpe va con ella, sin esperar al juego.
+func drop(z: int, card: int) -> void:
+	_dropped = {"z": z, "card": card}
+	land(card, 0, z)
+
+
+## La carta soltada no se quedo en la mesa: cuando llegue de verdad volvera a golpear.
+func undrop() -> void:
+	_dropped = {}
 
 
 func land(card: int, p: int, z: int) -> void:

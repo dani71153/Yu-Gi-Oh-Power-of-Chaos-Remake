@@ -188,6 +188,7 @@ func _ready() -> void:
 	_setup_presentation(true)
 	if _drag != null: _visual.on_hand_play = _on_hand_play
 	if _slam != null and _phase_bar != null: _slam.shake.table.append(_phase_bar)
+	if _slam != null and _drag != null: _slam.shake.table.append(_drag)   # la carta recien soltada
 	if _fusion_fx != null and _phase_bar != null: _fusion_fx.stage.append([_phase_bar, 0.0])
 	if DuelCamera.enabled():
 		var camera := DuelCamera.new()
@@ -1258,7 +1259,10 @@ func _drag_drop() -> void:
 
 ## Ejecuta la accion elegida, igual que el menu contextual.
 func _drop_play() -> void:
-	if _drag.state == "hold": _visual.dropped = {"object": _drag_object}
+	if _drag.state == "hold":
+		_visual.dropped = {"object": _drag_object}
+		# Boca abajo no tiembla, para no delatarla.
+		if _slam != null and _drag.monster and not _drag._turned: _slam.drop(_drop_zone, int(_drag_card["id"]))
 	_drop_steps = 0
 	_menu_lock = _drag_card
 	_on_card_menu_chosen(_drag.action)
@@ -1266,6 +1270,7 @@ func _drop_play() -> void:
 
 
 func _drag_return() -> void:
+	if _slam != null: _slam.undrop()
 	_visual.dropped = {}
 	_drag_gap = true
 	var i := _dragged_index()
