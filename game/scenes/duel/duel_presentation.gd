@@ -55,6 +55,7 @@ var on_fusion := Callable()        # (aviso, jugador, objeto, cuenta)
 var spell_style := "original"
 var on_spell := Callable()         # (evento, casilla, trampa) -> tics, o 0 si no la dibuja
 var on_spell_flight := Callable()  # (evento) -> tics del tramo (vuelo, invocacion, campo, giro, LP), o 0 si no lo dibuja
+var on_monster_effect := Callable()  # duel_monster_fx.gd: (aviso) -> tics; 0 = original
 var on_spell_break := Callable()   # (jugador, casilla) -> 0 nada, 1 rota, 2 tragada
 ## Objetos de la mesa o la mano que esas capas tienen en el aire, y [jugador, casilla, objeto] de
 ## los que ya han deshecho y el motor va a retirar.
@@ -1241,13 +1242,26 @@ func _modern_fusion(d: Dictionary) -> void:
 
 ## Activacion de una carta de la fila de magias y trampas; magic_active.wav conserva su tic.
 func _modern_spell(d: Dictionary) -> void:
-	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position"]:
+	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position", "flip"]:
 		var flight := int(on_spell_flight.call(d)) if on_spell_flight.is_valid() else 0
 		if flight > 0:
 			_by_layer(d, flight)
 			d["native_silent"] = false
 		return
-	if d["mode"] != "card_effect" or d.get("large_activation", true) or d.get("monster", false) or _duel_ref == null: return
+	if d["mode"] == "exodia" and not pending.is_empty() and pending.back().get("mode", "") == "exodia_hand":
+		d["gather"] = pending.back()
+		var shown := int(on_monster_effect.call(d)) if on_monster_effect.is_valid() else 0
+		if shown > 0: _by_layer(d, shown)
+		return
+	if d["mode"] != "card_effect" or _duel_ref == null: return
+	if d.get("monster", false):
+		var called := int(on_monster_effect.call(d)) if on_monster_effect.is_valid() else 0
+		if called <= 0: return
+		_by_layer(d, called)
+		d["native_silent"] = false
+		d["hide"] = []
+		return
+	if d.get("large_activation", true): return
 	var loc := int(d.get("loc", -1))
 	var z := loc + int(d.get("c", 0)) if loc == 5 else loc
 	if z < 5 or z > 10: return

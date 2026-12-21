@@ -14,6 +14,7 @@ const Hole := preload("res://scenes/duel/duel_spell_hole.gdshader")
 const Stars := preload("res://scenes/duel/duel_spell_stars.gd")
 const Families := preload("res://scenes/duel/duel_spell_families.gd")
 const Tricks := preload("res://scenes/duel/duel_spell_tricks.gd")
+const Monsters := preload("res://scenes/duel/duel_monster_flips.gd")
 
 ## Cartas con efecto propio, por id interno; las demas con dibujo estan en Families.CARDS y
 ## Tricks.TRICKS.
@@ -45,6 +46,7 @@ var attack: Node2D                 # duel_attack_fx.gd: rompe los monstruos de F
 var stars: Node2D                  # los efectos de las cinco magias grandes
 var families: Node2D               # equipos, campos, daño, curacion y las de un solo objetivo
 var tricks: Node2D                 # las nueve cartas con caracter propio
+var monsters: Node2D               # monstruos con efecto y la victoria de Exodia
 var _under: Node2D                 # el remolino, bajo todo lo demas
 var _time := 0.0
 var _act := {}                     # activacion en curso: p, z, at, object, texture, trap, full, tag, u, age, held
@@ -74,6 +76,8 @@ func _init() -> void:
 	add_child(families)
 	tricks = Tricks.new()
 	add_child(tricks)
+	monsters = Monsters.new()
+	add_child(monsters)
 
 
 func setup(visual: Node2D) -> void:
@@ -81,12 +85,15 @@ func setup(visual: Node2D) -> void:
 	_visual.on_spell = _activate
 	_visual.on_spell_break = _take_down
 	_visual.on_spell_flight = _notice
-	for layer: Node2D in [stars, families, tricks]: layer.tempo = tempo
+	_visual.on_monster_effect = _call_monster
+	for layer: Node2D in [stars, families, tricks, monsters]: layer.tempo = tempo
 	stars._visual = visual
 	families._visual = visual
 	families.attack = attack
 	tricks._visual = visual
 	tricks.attack = attack
+	monsters._visual = visual
+	monsters.attack = attack
 	reset()
 
 
@@ -96,6 +103,7 @@ func reset() -> void:
 	stars.reset()
 	families.reset()
 	tricks.reset()
+	monsters.reset()
 	_glows.clear()
 	_effect = {}
 	_hole = {}
@@ -125,6 +133,7 @@ func skip() -> bool:
 	stars.hurry()
 	families.hurry()
 	tricks.hurry()
+	monsters.hurry()
 	return true
 
 
@@ -134,7 +143,18 @@ func skip() -> bool:
 func _notice(event: Dictionary) -> int:
 	var ticks: int = stars.notice(event)
 	if ticks <= 0: ticks = families.notice(event)
-	return ticks if ticks > 0 else tricks.notice(event)
+	if ticks <= 0: ticks = tricks.notice(event)
+	return ticks if ticks > 0 else monsters.notice(event)
+
+
+## Un monstruo usa su efecto. Devuelve los tics que debe durar; 0 = animacion original.
+func _call_monster(event: Dictionary) -> int:
+	var exodia: bool = event["mode"] == "exodia"
+	var card: int = Monsters.HEAD if exodia else int(event.get("card", -1))
+	if not exodia and Monsters.monster_of(card) == "": return 0
+	var full := style == "full" or (style == "auto" and not _seen.has(card))
+	_seen[card] = true
+	return monsters.unseal(event, full) if exodia else monsters.call_up(event, full)
 
 
 ## Se activa la carta de la casilla `z`. Devuelve los tics que debe durar; 0 = animacion original.
@@ -169,6 +189,7 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 func _take_down(p: int, z: int) -> int:
 	if families.take_down(p, z): return 2
 	var fallen: int = tricks.fell(p, z)
+	if fallen <= 0: fallen = monsters.fell(p, z)
 	if fallen > 0: return fallen
 	if _effect.is_empty() or z > 4: return 0
 	var object: Dictionary = _visual.table.field[p][z]

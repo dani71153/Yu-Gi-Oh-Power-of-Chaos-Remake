@@ -230,6 +230,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_spell_fx.families.field = _field_visual
 			_spell_fx.families.life = _life
 			_spell_fx.tricks.stats = _card_stats
+			_spell_fx.monsters.life = _life
 			_spell_fx.setup(_visual)
 	if _eye != null:
 		_eye.visual = _visual

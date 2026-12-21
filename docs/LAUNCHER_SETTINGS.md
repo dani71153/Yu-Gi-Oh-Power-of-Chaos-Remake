@@ -108,6 +108,9 @@ esquina superior; el selector redundante del panel se ha retirado.
   Otras 33 cartas van por familias (`duel_spell_families.gd`): equipos, campos, daño, curación,
   Reinforcements, Castle Walls, Stop Defense, De-Spell y Remove Trap. Las cifras y las flechas son la
   diferencia real de ATK/DEF que calcula el motor; equipos y curaciones usan la activación corta.
+  Ocho monstruos siguen este mismo ajuste (`duel_monster_fx.gd` y `duel_monster_flips.gd`): Man-Eater
+  Bug, Hane-Hane, Wall of Illusion, Kuriboh (quita el daño a los LP sin parar el ataque), Trap Master,
+  Armed Ninja, Reaper of the Cards y The Stern Mystic. También la victoria con las cinco piezas de Exodia.
   Las nueve restantes tienen efecto propio (`duel_spell_tricks.gd`): Fissure, Card Destruction,
   Graceful Charity, Dragon Capture Jar, Two-Pronged Attack, Anti Raigeki, Spellbinding Circle, Waboku
   (la cúpula vuelve un instante cada vez que para un ataque) y Reverse Trap.

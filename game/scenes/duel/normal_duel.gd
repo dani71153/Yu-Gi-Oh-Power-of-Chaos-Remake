@@ -584,7 +584,7 @@ func _choosing_card() -> bool:
 func _effect_showing() -> bool:
 	for layer: Node2D in [_spell_fx, _attack_fx, _tribute_fx, _fusion_fx, _draw_fx]:
 		if layer != null and layer.busy(): return true
-	return _spell_fx != null and (_spell_fx.stars.busy() or _spell_fx.families.busy() or _spell_fx.tricks.busy())
+	return _spell_fx != null and (_spell_fx.stars.busy() or _spell_fx.families.busy() or _spell_fx.tricks.busy() or _spell_fx.monsters.busy())
 
 
 ## Carta dibujada en ese puesto de la mano propia, o null.
