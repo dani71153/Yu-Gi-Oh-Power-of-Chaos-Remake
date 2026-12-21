@@ -56,7 +56,9 @@ README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launch
                       "docs/images/effect-fusion.webp",
                       "docs/images/effect-tribute.webp", "docs/images/effect-mirror-force.webp",
                       "docs/images/effect-raigeki.webp", "docs/images/effect-swords.webp",
-                      "docs/images/effect-change-of-heart.webp"}
+                      "docs/images/effect-change-of-heart.webp"} | {
+    f"docs/images/effect-{name}.webp" for name in ("exodia", "kuriboh", "reaper", "armed-ninja", "trap-master",
+                                                  "stern-mystic", "man-eater-bug", "hane-hane", "wall-of-illusion")}
 
 
 def allowed(relative: Path) -> bool:

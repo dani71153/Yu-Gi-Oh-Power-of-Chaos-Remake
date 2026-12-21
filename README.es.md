@@ -32,6 +32,17 @@ Grabado en el juego, con las animaciones completas:
 | **Espadas de la Luz Reveladora** | **Cambio de Corazón** |
 | ![Tres espadas de luz caen frente al rival](docs/images/effect-swords.webp) | ![La figura de la carta se lleva a un monstruo rival a tu lado](docs/images/effect-change-of-heart.webp) |
 
+### Monstruos con efecto propio
+Ocho monstruos de efecto ahora muestran lo que hacen, y ganar con las cinco piezas de Exodia tiene su propio final:
+
+| Exodia | Kuriboh | Reaper of the Cards |
+|---|---|---|
+| ![Las cinco piezas forman un sello y Exodia dispara al rival](docs/images/effect-exodia.webp) | ![Una multitud de Kuriboh tapa tus LP y detiene el daño](docs/images/effect-kuriboh.webp) | ![La Parca corta una trampa en dos y se hace ceniza](docs/images/effect-reaper.webp) |
+| **Armed Ninja** | **Trap Master** | **The Stern Mystic** |
+| ![El ninja lanza su hoz y corta una magia en cruz](docs/images/effect-armed-ninja.webp) | ![Una sierra parte una trampa por la mitad](docs/images/effect-trap-master.webp) | ![El ojo del místico muestra todas las cartas tapadas y luego se cierran](docs/images/effect-stern-mystic.webp) |
+| **Man-Eater Bug** | **Hane-Hane** | **Wall of Illusion** |
+| ![El insecto sale y devora a un monstruo](docs/images/effect-man-eater-bug.webp) | ![Hane-Hane devuelve un monstruo a la mano de un golpe](docs/images/effect-hane-hane.webp) | ![El atacante se deshace como un espejismo y vuelve a la mano](docs/images/effect-wall-of-illusion.webp) |
+
 ### La mesa
 - **Cámara inclinada y mano en abanico**, al estilo Master Duel o Duel Links, o a tu medida con un editor.
 - **Mesas nuevas**, Egipcia y Limpia, con una versión para cada magia de campo y ambiente en los bordes.
@@ -64,6 +75,7 @@ El editor trae seis ángulos de partida. Desde cualquiera puedes inclinar la mes
 
 ### Los duelos
 - **50 magias y trampas con animación**, desde Agujero Oscuro hasta Cambio de Corazón. En modo Automático se ven enteras la primera vez y se acortan al repetirse; un clic las salta.
+- **Ocho monstruos de efecto y la victoria con Exodia**, también animados. Siguen el mismo ajuste: completo, corto, automático u original.
 - **Ataques, sacrificios y fusiones** con animaciones nuevas.
 - **Manejo más cómodo:** menú al pulsar una carta, arrastrar para jugarla, elegir casilla, barra de fases con atajos y visor del cementerio.
 - **Ayudas a la vista:** qué cartas puedes activar o invocar, a quién afecta cada una y qué equipo lleva cada monstruo.
