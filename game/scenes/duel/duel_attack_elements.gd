@@ -38,6 +38,8 @@ const MAGMA := Color(1.0, 0.55, 0.18)
 ## Donde se parte el cristal segun quien recibe (como duel_direct_fx.gd) y el tamaño del golpe alli.
 const GLASS_AT := [Vector2(505, 372), Vector2(525, 92)]
 const GLASS_NEAR := 1.6
+## Salpicadura de Marea: giro respecto al chorro, fuerza, retraso y ancho de cada lengua.
+const SPLASH := [[-0.48, 0.78, 1.0, 9.0], [-0.13, 1.0, 0.85, 11.0], [0.25, 0.88, 0.95, 8.0], [0.57, 0.62, 0.75, 7.0], [-0.93, 0.5, 0.7, 6.0], [0.92, 0.44, 0.65, 5.0]]
 
 var _fire: Node2D
 var _water: Node2D
@@ -268,28 +270,55 @@ func _cinders(at: Vector2, radius: float, tall: float, count: int, power: float,
 		_shine.draw_circle(spot, 0.9, Color(1, 0.95, 0.8, alpha))
 
 
-## Carta que arde de abajo arriba; `f` de 0 a 1. En la capa de cara la carta, en la de brillo el borde.
+## Carta que arde de abajo arriba; `f` de 0 a 1. La linea de quemado es curva y continua: en la
+## capa de cara lo que queda de la carta con el borde chamuscado; en la de brillo, la brasa del borde.
 func _draw_burning(quad: PackedVector2Array, f: float, near: float) -> void:
-	const COLUMNS := 8
-	const ROWS_ := 11
-	_rng.seed = int(_it["seed"]) + 17
-	for y in ROWS_:
-		for x in COLUMNS:
-			var lag := _rng.randf() * 0.25
-			var a := Vector2(x, y) / Vector2(COLUMNS, ROWS_)
-			var b := Vector2(x + 1, y + 1) / Vector2(COLUMNS, ROWS_)
-			var line := 1.15 - f * 1.45 + lag
-			var v := (a.y + b.y) / 2.0
-			var burnt := smoothstep(line - 0.02, line + 0.12, v)
-			var mid := _on_card(quad, (a + b) / 2.0)
-			if _pass == "face":
-				if burnt < 1.0:
-					var tint := Color.WHITE.lerp(Color(0.25, 0.08, 0.04), smoothstep(line - 0.18, line, v))
-					_cell(quad, a, b, _it["front"], Vector2.ZERO, 0.0, Color(tint, 1.0 - burnt))
-				elif burnt >= 1.0 and v - line < 0.3:
-					_face.draw_circle(mid + Vector2(0, -26.0 * near * (v - line)), 1.6 * near, Color(0.3, 0.28, 0.3, 1.0 - (v - line) / 0.3))
-			elif _pass == "shine" and absf(v - line) < 0.1:
-				_blob(_shine, mid, Vector2(16, 14) * near, Color(EMBER, 0.9 * (1.0 - absf(v - line) / 0.1)))
+	const COLUMNS := 18
+	var seed := float(int(_it["seed"]) % 97)
+	var line := func(x: float) -> float:
+		return 1.15 - f * 1.45 + 0.07 * sin(x * 7.0 + seed) + 0.04 * sin(x * 17.0 + seed * 1.7 + _time * 3.0)
+	# Arde de abajo arriba en la pantalla, este la carta de pie o tumbada: `x` cruza, `y` baja.
+	var down := quad[3] - quad[0]
+	var across := quad[1] - quad[0]
+	var tall := absf(down.y) >= absf(across.y)
+	var flip := (down.y if tall else across.y) < 0.0
+	var on := func(x: float, y: float) -> Vector2:
+		var b := 1.0 - y if flip else y
+		return Vector2(x, b) if tall else Vector2(b, x)
+	var edge := PackedVector2Array()
+	for c in COLUMNS + 1:
+		var x := c / float(COLUMNS)
+		var y: float = line.call(x)
+		if y > 0.0 and y < 1.0: edge.append(_on_card(quad, on.call(x, y)))
+	if _pass == "shine":
+		if edge.size() > 1:
+			_shine.draw_polyline(edge, Color(EMBER, 0.45), 6.0 * near, true)
+			_shine.draw_polyline(edge, Color(1.0, 0.85, 0.5, 0.95), 1.8 * near, true)
+			for k in range(0, edge.size(), 3): _blob(_shine, edge[k], Vector2(18, 14) * near, Color(EMBER, 0.6))
+		return
+	if _pass != "face": return
+	var texture: Texture2D = _it["front"]
+	var char_ := Color(0.22, 0.08, 0.03)
+	for c in COLUMNS:
+		var x0 := c / float(COLUMNS)
+		var x1 := (c + 1) / float(COLUMNS)
+		var y0 := clampf(line.call(x0), 0.0, 1.0)
+		var y1 := clampf(line.call(x1), 0.0, 1.0)
+		if y0 <= 0.0 and y1 <= 0.0: continue
+		var b0 := clampf(y0 - 0.12, 0.0, 1.0)
+		var b1 := clampf(y1 - 0.12, 0.0, 1.0)
+		var white := Color.WHITE
+		var top := [on.call(x0, 0.0), on.call(x1, 0.0), on.call(x1, b1), on.call(x0, b0)]
+		var band := [on.call(x0, b0), on.call(x1, b1), on.call(x1, y1), on.call(x0, y0)]
+		for part: Array in [[top, [white, white, white, white]], [band, [white, white, char_, char_]]]:
+			var uvs := PackedVector2Array(part[0])
+			var points := PackedVector2Array()
+			for uv in uvs: points.append(_on_card(quad, uv))
+			_face.draw_primitive(points, PackedColorArray(part[1]), uvs, texture)
+	# Humo que sube de lo quemado.
+	for k in edge.size():
+		var life := fposmod(_time * 1.3 + k * 0.37, 1.0)
+		_face.draw_circle(edge[k] + Vector2(0, -26.0 * near * life), 1.8 * near, Color(0.3, 0.28, 0.3, 0.7 * (1.0 - life)))
 
 
 ## Trozos que saltan desde el centro; `f` de 0 a 1.
@@ -403,7 +432,7 @@ func _draw_light() -> void:
 			var strike := (1.0 - smoothstep(0.08, 0.35, u)) * (0.6 + 0.4 * sin(_time * 60.0))
 			_blob(_light, hit, Vector2(300, 240) * near * _might() / SIZE, Color(BOLT, 0.9 * strike))
 		"apl": _blob(_light, _impact(), Vector2(260, 120) * near * _might() / SIZE, Color(MAGMA, 0.7 * (1.0 - smoothstep(0.1, 0.6, u))))
-		"chf": _blob(_light, hit + Vector2(0, -40) * near, Vector2(300, 340) * near * _might() / SIZE, Color(EMBER, 0.75 * flash))
+		"chf": _blob(_light, hit + Vector2(0, -30) * near, Vector2(2.2, 2.4) * _zone_wide(), Color(EMBER, 0.7 * flash))
 		_: _blob(_light, hit, Vector2(240, 200) * near * _might() / SIZE, Color(tone, 0.7 * flash))
 
 
@@ -458,14 +487,21 @@ func _draw_fire() -> void:
 			_stream(_fire, _wavy(front, hit + Vector2((k - 1) * 8.0, 0) * near, 6.0 * near, 1.3, 1.0, 22, k * 2.0), 4.0 * near, [22.0, 13.0, 13.0][k] * near * SIZE, Color(row, 0, 0, 1.2 * (1.0 - smoothstep(0.1, 0.3, u))))
 	var rise := smoothstep(0.0, 0.12, u)
 	var low := smoothstep(0.55, 0.8, u)
-	_patch(_fire, hit + Vector2(0, 30) * near * m, Vector2(170, 290) * near * m * rise * (1.0 - 0.55 * low), Color(row, 1, 0, power))
-	# Lenguas que suben y bajan a los lados.
-	for k in 4:
-		var side := -1.0 if k % 2 == 0 else 1.0
+	# Solo en la casilla del rival: la columna toma el ancho de su carta y las lenguas no salen de ella.
+	var wide := _zone_wide()
+	var base := hit + Vector2(0, 30) * near * m
+	_patch(_fire, base, Vector2(wide * 1.1, wide * 1.75) * rise * (1.0 - 0.55 * low), Color(row, 1, 0, power))
+	for k in 2:
 		var lick := 0.75 + 0.25 * sin(_time * (7.0 + k) + k * 1.7)
-		var x := side * (38.0 + 26.0 * (k / 2)) * near * m
-		_patch(_fire, hit + Vector2(x, 36.0 * near * m), Vector2(80, 170 - 40 * (k / 2)) * near * m * rise * lick * (1.0 - low), Color(row, 1, 0, 0.85 * power))
+		_patch(_fire, base + Vector2((k * 2 - 1) * wide * 0.3, 4.0 * near), Vector2(wide * 0.5, wide * 1.1) * rise * lick * (1.0 - low), Color(row, 1, 0, 0.85 * power))
 
+
+## Ancho en pantalla de la casilla golpeada: el de la carta rota o, si no la hay, uno de casilla.
+func _zone_wide() -> float:
+	if _it.has("rest"):
+		var quad: PackedVector2Array = _it["rest"]
+		return maxf(quad[0].distance_to(quad[1]), quad[0].distance_to(quad[3]))
+	return 62.0 * float(_it["near"]) * _might() / SIZE
 
 func _draw_water() -> void:
 	if not _element() or _it["kind"] != "mar": return
@@ -489,20 +525,15 @@ func _draw_water() -> void:
 	var m := _might() / SIZE
 	if u < 0.35 and not _it["direct"]:
 		_stream(_water, _wavy(front, hit, 6.0 * near, 1.2, 1.0, 26), 8.0 * near, 22.0 * near * SIZE, Color(0, 0, 0, 1.0 - smoothstep(0.15, 0.35, u)))
-	# Lenguas que saltan y caen.
-	var burst := smoothstep(0.0, 0.5, u)
-	var gone := 1.0 - smoothstep(0.45, 0.75, u)
-	_rng.seed = int(_it["seed"]) + 3
-	for k in 12:
-		var a := PI + PI * (k + 0.5) / 12.0 + _rng.randf_range(-0.1, 0.1)
-		var reach := _rng.randf_range(80, 130) * near * m
-		var tall := _rng.randf_range(70, 110) * near * m * (1.0 - absf(cos(a)) * 0.4)
-		if _it["direct"]: tall *= -0.3     # sobre el cristal las lenguas caen
-		var arc := PackedVector2Array()
-		for i in 16:
-			var t := burst * i / 15.0
-			arc.append(hit + Vector2(cos(a) * reach * t, sin(a) * reach * 0.25 * t - tall * 4.0 * t * (1.0 - t) * 0.9))
-		_stream(_water, arc, 6.0 * near * m, 1.5, Color(0, 0, 0, gone))
+	# Salpicadura natural (Pen 190): pocas lenguas desiguales hacia donde iba el chorro; solo se ve
+	# el tramo que vuela y la punta acaba en gotas (las gotas, en la capa de brillo).
+	for k in SPLASH.size():
+		var tip := _splash_at(k, u, 0.0)
+		var shown := 1.0 - smoothstep(0.35, 0.6, tip[1])
+		if shown <= 0.0 or tip[1] <= 0.0: continue
+		var line := PackedVector2Array()
+		for i in 12: line.append(_splash_at(k, u, 0.22 * i / 11.0)[0])
+		_stream(_water, line, float(SPLASH[k][3]) * near * m * shown, 1.5, Color(0, 0, 0, shown))
 	# Charco que queda.
 	var pool := smoothstep(0.3, 0.55, u) * _out() * (0.0 if _it["direct"] else 1.0)
 	_patch(_water, hit + Vector2(0, 14) * near * m, Vector2(170, 52) * near * m, Color(0, 1, 0, 0.8 * pool), true)
@@ -643,7 +674,7 @@ func _blow_shine() -> void:
 	match str(_it["kind"]):
 		"ali", "chf":
 			if quad.size() == 4: _draw_burning(quad, smoothstep(0.1, 0.75, u), near)
-			_cinders(hit, 70.0 * near * m, 160.0 * near * m, 40, smoothstep(0.0, 0.1, u) * _out(), _ember_tone())
+			_cinders(hit, _zone_wide() * 0.5, 100.0 * near * m, 30, smoothstep(0.0, 0.1, u) * _out(), _ember_tone())
 		"cht":
 			var strike := 1.0 - smoothstep(0.1, 0.35, u)
 			var cloud := _cloud_at(hit, near * m)
@@ -654,7 +685,8 @@ func _blow_shine() -> void:
 				for i in 3: _bolt(middle, middle + Vector2.from_angle(i * 2.1 + 0.4) * 40.0 * near, flick * 3 + i, 1.2, 1.0 - smoothstep(0.25, 0.34, u), 1)
 			_motes_at(hit, 70.0 * near * m, 100.0, 24, smoothstep(0.1, 0.3, u) * _out())
 		"mar":
-			_spray(hit, 120.0 * near * m, 50, (1.0 - smoothstep(0.3, 0.7, u)) * smoothstep(0.0, 0.08, u), Vector2(0, -1))
+			_spray(hit, 90.0 * near * m, 40, (1.0 - smoothstep(0.2, 0.5, u)) * smoothstep(0.0, 0.08, u), Vector2(0, -1))
+			_splash_drops(u)
 			var ring := smoothstep(0.35, 1.0, u)
 			for k in 2:
 				var r := fposmod(ring + k * 0.5, 1.0)
@@ -1195,3 +1227,34 @@ func _sparks_from(at: Vector2, way: Vector2, t: float, count: int, reach: float)
 		_blend(_shine, [head + side, back, head - side], [Color(tone, 0.8 * life), Color(tone, 0.0), Color(tone, 0.8 * life)])
 		_blob(_shine, head, Vector2(14, 14) * size, Color(tone, 0.6 * life))
 		_shine.draw_circle(head, size * 0.7, Color(1.0, 0.97, 0.88, life))
+
+
+## Punto de la lengua `k` de la salpicadura `back` (en tiempo) detras de su punta; [sitio, tiempo].
+func _splash_at(k: int, u: float, back: float) -> Array:
+	var near: float = float(_it["near"]) * _might() / SIZE
+	var row: Array = SPLASH[k]
+	var t := maxf(u * 0.95 * float(row[2]) - back, 0.0)
+	var way := (Vector2(_it["hit"]) - _attacker_front()).normalized() if not _it["direct"] else Vector2(0, -1)
+	if way == Vector2.ZERO: way = Vector2(0, -1)
+	var speed := 230.0 * float(row[1]) * near * (0.6 if _it["direct"] else 1.0)
+	return [Vector2(_it["hit"]) + way.rotated(float(row[0])) * speed * t + Vector2(0, 300.0 * near * t * t), t]
+
+
+## Gotas en que se rompen las puntas: trazos finos estirados por la velocidad, con un punto de brillo.
+func _splash_drops(u: float) -> void:
+	var near: float = float(_it["near"]) * _might() / SIZE
+	var floor := Vector2(_it["hit"]).y + 16.0 * near
+	for k in SPLASH.size():
+		_rng.seed = int(_it["seed"]) + 50 + k
+		for i in 8:
+			var lag := _rng.randf() * 0.12
+			var push := Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-6, 6)) * near
+			var size := _rng.randf_range(0.8, 2.0) * near
+			var now: Array = _splash_at(k, u, lag)
+			var t: float = now[1]
+			var alpha := smoothstep(0.25, 0.42, t) * (1.0 - smoothstep(0.85, 1.0, u))
+			var spot: Vector2 = now[0] + push
+			if alpha <= 0.0 or (t > 0.5 and spot.y > floor): continue
+			var before: Vector2 = _splash_at(k, u, lag + 0.025)[0] + push
+			_shine.draw_line(before, spot, Color(FOAM, 0.55 * alpha), size, true)
+			_shine.draw_circle(spot, size * 0.55, Color(1, 1, 1, 0.9 * alpha))
