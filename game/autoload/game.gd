@@ -25,7 +25,11 @@ const NORMAL_DUEL_PATH := "res://scenes/duel/normal_duel.gd"
 const JOEY_NORMAL_DUEL_PATH := "res://scenes/duel/joey_native_normal.gd"
 var _duel_script_requests := {}
 
-var current_game := ""
+## Al cambiar de juego se cargan sus ajustes (LauncherSettings.use_game).
+var current_game := "":
+	set(value):
+		current_game = value
+		LauncherSettings.use_game(value)
 ## Mazo del rival elegido al entrar al duelo desde el menu (0x437c60), "" = el de demo1.
 var rival_deck := ""
 ## Al volver del editor de decks del Rival, el launcher abre su lista con este deck elegido.

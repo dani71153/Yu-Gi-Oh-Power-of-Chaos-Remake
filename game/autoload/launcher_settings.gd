@@ -1,5 +1,11 @@
 extends Node
 ## Preferencias del port, independientes de los recursos y de la partida.
+##
+## Las de GLOBAL_KEYS son del programa. Las demas son de cada juego: las de Yugi en [launcher],
+## como siempre, y las de Kaiba y Joey en [game_kaiba] y [game_joey]; mientras un juego no tenga
+## las suyas, usa las de Yugi. `game` dice de quien son las que hay cargadas (use_game).
+const GLOBAL_KEYS := ["aspect", "fps", "simulation_speed", "fast_play", "improved_card_texts", "music_volume", "music_muted", "fullscreen_mode", "windowed_mode"]
+var game := "yugi"
 const ASPECTS := ["stretch", "original", "overlay"]
 const FRAME_RATES := [30, 60, 0] # 0: frecuencia del monitor actual.
 var aspect := "overlay"
@@ -46,6 +52,10 @@ const ATTACK_STYLES := ["modern", "original"]
 var attack_style := "modern"
 const ATTACK_ARROWS := ["lance", "chevrons", "beam"]
 var attack_arrow := "lance"       # flecha del ataque moderno (duel_attack_arrow.gd)
+## Golpe propio de algunos monstruos, con su figura (duel_attack_star.gd). "auto" = la figura sale la
+## primera vez que ataca cada uno en el duelo.
+const MONSTER_ATTACKS := ["auto", "full", "short", "off"]
+var monster_attacks := "auto"
 ## Duelo de Yugi: sellos y energia de los sacrificios (duel_tribute_fx.gd) y remolino de la fusion
 ## (duel_fusion_fx.gd), o las animaciones originales.
 const SHAKES := ["strong", "soft", "off"]
@@ -118,9 +128,33 @@ func _ready() -> void:
 	reload_preferences()
 	apply_timing()
 
+## Carga los ajustes de `name` ("" = Yugi).
+func use_game(name: String) -> void:
+	if name == "": name = "yugi"
+	if name == game: return
+	game = name
+	reload_preferences()
+
+
+## Seccion de content.cfg con los ajustes de un juego.
+static func section_of(name: String) -> String:
+	return "launcher" if name == "yugi" else "game_" + name
+
+
+## El juego aun no tiene ajustes propios: usa una copia de los de Yugi.
+func copied(name: String) -> bool:
+	if name == "yugi": return false
+	var config := ConfigFile.new()
+	config.load(Paths.settings_path())
+	return not config.has_section(section_of(name))
+
+
 func reload_preferences() -> void:
 	var config := ConfigFile.new()
 	config.load(Paths.settings_path())
+	if game != "yugi" and config.has_section(section_of(game)):
+		# Los del juego tapan a los de Yugi solo en memoria; el resto del codigo lee [launcher].
+		for key: String in config.get_section_keys(section_of(game)): config.set_value("launcher", key, config.get_value(section_of(game), key))
 	aspect = str(config.get_value("launcher", "aspect", "overlay"))
 	if aspect not in ASPECTS: aspect = "overlay"
 	frame_rate = int(config.get_value("launcher", "fps", 0))
@@ -154,6 +188,8 @@ func reload_preferences() -> void:
 	if attack_style not in ATTACK_STYLES: attack_style = "modern"
 	attack_arrow = str(config.get_value("launcher", "attack_arrow", "lance"))
 	if attack_arrow not in ATTACK_ARROWS: attack_arrow = "lance"
+	monster_attacks = str(config.get_value("launcher", "monster_attacks", "auto"))
+	if monster_attacks not in MONSTER_ATTACKS: monster_attacks = "auto"
 	shake = str(config.get_value("launcher", "shake", "strong"))
 	if shake not in SHAKES: shake = "strong"
 	slam_force = int(config.get_value("launcher", "slam_force", 100))
@@ -247,6 +283,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "draw_style", draw_style)
 	config.set_value("launcher", "attack_style", attack_style)
 	config.set_value("launcher", "attack_arrow", attack_arrow)
+	config.set_value("launcher", "monster_attacks", monster_attacks)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "slam_force", slam_force)
 	config.set_value("launcher", "card_hop", card_hop)
@@ -272,6 +309,15 @@ func save_preferences() -> void:
 	config.set_value("launcher", "fair_discard", fair_discard)
 	config.set_value("launcher", "smart_cards", smart_cards)
 	config.set_value("launcher", "rival_hidden", rival_hidden)
+	if game != "yugi":
+		# Los de este juego van a su seccion; los de Yugi se quedan como estaban en disco.
+		var disk := ConfigFile.new()
+		disk.load(Paths.settings_path())
+		for key: String in config.get_section_keys("launcher"):
+			if key in GLOBAL_KEYS: continue
+			config.set_value(section_of(game), key, config.get_value("launcher", key))
+			if disk.has_section_key("launcher", key): config.set_value("launcher", key, disk.get_value("launcher", key))
+			else: config.erase_section_key("launcher", key)
 	var error := config.save(Paths.settings_path())
 	if error != OK: push_error("No se pudieron guardar los ajustes: " + error_string(error))
 	apply_timing()

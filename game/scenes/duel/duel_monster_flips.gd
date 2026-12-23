@@ -21,8 +21,8 @@ const RISE := [46, 22]          # las piezas suben de la mano
 const ARRIVE := [0.7, 0.36]      # lo que tarda la figura en llegar a la carta
 const UNSEAL := [3.6, 1.8]
 const LEAVE := 0.3
-## Mitades que deja el tajo de Reaper, en fracciones de la carta
-const HALVES := [[Vector2(0, 0), Vector2(1, 0), Vector2(1, 0.28), Vector2(0, 0.72)], [Vector2(0, 0.72), Vector2(1, 0.28), Vector2(1, 1), Vector2(0, 1)]]
+const SLASH := Vector2(-104, 62)  # recorrido del tajo de Reaper, desde el centro
+const SLASH_TONES := [Color(0.5, 0.2, 1.0, 0.45), Color(0.8, 0.55, 1.0, 0.9), Color.WHITE]   # halo, hoja y filo
 const LOST := 2.5
 const RAY := 0.6                # parte en la que Exodia dispara
 ## Sierra de Trap Master en su ilustracion: centro y radio
@@ -488,25 +488,45 @@ func _draw_reaper() -> void:
 	var blow := smoothstep(0.2, 0.36, t)
 	var quad: PackedVector2Array = _it["rest"]
 	if t < 0.3: Paint.card(_face, quad, _it["front"])
-	else:
-		# Se abre en dos por el corte, pierde el color y se hace ceniza.
-		var apart := ease(clampf((t - 0.3) / 0.4, 0.0, 1.0), 0.35)
-		var ash := clampf((t - 0.54) / 0.42, 0.0, 1.0)
-		for i in 2:
-			var side := (1.0 if i == 1 else -1.0) * (1.0 if quad[3].y > quad[0].y else -1.0)
-			var push := Vector2(8.0, 19.0) * side * near * apart
-			if ash > 0.0: _draw_ash(quad, HALVES[i], push, 0.16 * side * apart, ash, near)
-			else:
-				_piece(quad, HALVES[i], _it["grey"], push, 0.16 * side * apart, Color.WHITE)
-				_piece(quad, HALVES[i], _it["front"], push, 0.16 * side * apart, Color(1, 1, 1, 1.0 - smoothstep(0.4, 0.52, t)))
-		var soul := clampf((t - 0.46) / 0.42, 0.0, 1.0)
-		if soul > 0.0:
-			var ghost := _turned(quad, -0.35 * soul, _middle(quad) - Vector2(16.0, 84.0) * near * ease(soul, 0.6), 1.0 + 0.15 * soul)
-			var seen := smoothstep(0.0, 0.15, soul) * (1.0 - soul)
-			Paint.glow(_face, ghost, RIPPLE, 0.8 * seen)
-			Paint.card(_face, ghost, _it["front"], Color(0.9, 0.72, 1.0, 0.65 * seen))
+	else: _draw_severed(quad, _split(quad, SLASH), t, near)
 	_cutout("reap", stand + Vector2(62, 6) * near * blow - Vector2(0, 12) * wind, size, -0.35 * wind + 0.8 * blow, Color(1, 1, 1, 1.0 - smoothstep(0.56, 0.82, t)))
 	_dust(prey, Vector2(70, 50) * near, (t - 0.3) / 0.7, 16, 40, murk)
+
+
+## Las dos mitades de una carta cortada por el centro en la direccion `way` de la pantalla:
+## [trozo en fracciones de la carta, hacia donde se aparta].
+func _split(quad: PackedVector2Array, way: Vector2) -> Array:
+	var along := Transform2D(quad[1] - quad[0], quad[3] - quad[0], Vector2.ZERO).affine_inverse().basis_xform(way).normalized() * 9.0
+	var middle := Vector2(0.5, 0.5)
+	var out := []
+	for side: Vector2 in [along.orthogonal(), -along.orthogonal()]:
+		var half: PackedVector2Array = Geometry2D.intersect_polygons(PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)]),
+			PackedVector2Array([middle - along, middle + along, middle + along + side, middle - along + side]))[0]
+		var hub := Vector2.ZERO
+		for uv in half: hub += uv / half.size()
+		var push := way.orthogonal().normalized()
+		out.append([Array(half), push * signf(push.dot(_on_card(quad, hub) - _on_card(quad, middle)))])
+	return out
+
+
+## Carta cortada, con `t` desde el corte (0.3) hasta el final (1): se abre en dos, pierde el color
+## y se hace ceniza mientras sale su alma.
+func _draw_severed(quad: PackedVector2Array, halves: Array, t: float, near: float) -> void:
+	var apart := ease(clampf((t - 0.3) / 0.4, 0.0, 1.0), 0.35)
+	var ash := clampf((t - 0.54) / 0.42, 0.0, 1.0)
+	for half: Array in halves:
+		var push: Vector2 = half[1] * 20.6 * near * apart
+		var turn := 0.16 * signf(half[1].y) * apart
+		if ash > 0.0: _draw_ash(quad, half[0], push, turn, ash, near)
+		else:
+			_piece(quad, half[0], _it["grey"], push, turn, Color.WHITE)
+			_piece(quad, half[0], _it["front"], push, turn, Color(1, 1, 1, 1.0 - smoothstep(0.4, 0.52, t)))
+	var soul := clampf((t - 0.46) / 0.42, 0.0, 1.0)
+	if soul <= 0.0: return
+	var ghost := _turned(quad, -0.35 * soul, _middle(quad) - Vector2(16.0, 84.0) * near * ease(soul, 0.6), 1.0 + 0.15 * soul)
+	var seen := smoothstep(0.0, 0.15, soul) * (1.0 - soul)
+	Paint.glow(_face, ghost, RIPPLE, 0.8 * seen)
+	Paint.card(_face, ghost, _it["front"], Color(0.9, 0.72, 1.0, 0.65 * seen))
 
 
 ## Media carta gris que se hace ceniza de derecha a izquierda.
@@ -538,6 +558,25 @@ func _on_card(quad: PackedVector2Array, uv: Vector2) -> Vector2:
 	return quad[0].lerp(quad[1], uv.x).lerp(quad[3].lerp(quad[2], uv.x), uv.y)
 
 
+## Tajo que cruza la carta de lado a lado: halo violeta, hoja y filo blanco.
+func _draw_slash(prey: Vector2, near: float, shown: float, left: float, tones := SLASH_TONES, path := SLASH) -> void:
+	if shown <= 0.02 or left <= 0.0: return
+	var way := path * near
+	var normal := way.orthogonal().normalized() * near
+	for i in 3:
+		var wide: float = [17.0, 9.0, 3.6][i] * (0.35 + 0.65 * left)
+		var tone: Color = tones[i]
+		var last := []
+		for k in 33:
+			var f := shown * k / 32.0
+			var swell := sin(f * PI) * (1.0 if shown >= 1.0 else smoothstep(0.0, 0.35, float(k) / 32.0))
+			var at := prey + way * (f * 2.0 - 1.0) + normal * 9.0 * (sin(f * PI) - 1.0)
+			var now := [at - normal * wide * swell, at + normal * wide * 0.55 * swell]
+			var ink := Color(tone, tone.a * left)
+			if k > 0: _blend(_shine, [last[0], now[0], now[1], last[1]], [ink, ink, ink, ink])
+			last = now
+
+
 func _draw_reaper_shine() -> void:
 	if not _it.has("to") or float(_it["go"]) < 0.0: return
 	var t := _part()
@@ -545,26 +584,11 @@ func _draw_reaper_shine() -> void:
 	var prey := _spot(_it["to"])
 	var shown := smoothstep(0.2, 0.32, t)
 	var left := 1.0 - smoothstep(0.42, 0.64, t)
-	var way := Vector2(-104, 62) * near
-	if shown > 0.02 and left > 0.0:
-		# El tajo cruza la carta de lado a lado: halo violeta, hoja y filo blanco.
-		var normal := way.orthogonal().normalized() * near
-		for layer: Array in [[17.0, Color(0.5, 0.2, 1.0, 0.45)], [9.0, Color(0.8, 0.55, 1.0, 0.9)], [3.6, Color.WHITE]]:
-			var wide: float = layer[0] * (0.35 + 0.65 * left)
-			var tone: Color = layer[1]
-			var last := []
-			for k in 33:
-				var f := shown * k / 32.0
-				var swell := sin(f * PI) * (1.0 if shown >= 1.0 else smoothstep(0.0, 0.35, float(k) / 32.0))
-				var at := prey + way * (f * 2.0 - 1.0) + normal * 9.0 * (sin(f * PI) - 1.0)
-				var now := [at - normal * wide * swell, at + normal * wide * 0.55 * swell]
-				var ink := Color(tone, tone.a * left)
-				if k > 0: _blend(_shine, [last[0], now[0], now[1], last[1]], [ink, ink, ink, ink])
-				last = now
+	_draw_slash(prey, near, shown, left)
 	# Destello del golpe y chispas hacia donde va la hoja.
 	var flash := smoothstep(0.24, 0.3, t) * (1.0 - smoothstep(0.3, 0.46, t))
 	if flash > 0.0: _blob(_shine, prey, Vector2(150, 120) * near, Color(0.86, 0.7, 1.0, 0.75 * flash))
-	_sparks_from(prey, way.normalized(), (t - 0.27) / 0.45, 34, 120.0 * near)
+	_sparks_from(prey, SLASH.normalized(), (t - 0.27) / 0.45, 34, 120.0 * near)
 	_motes(_it["to"], 46.0, 90.0, RIPPLE, 22, 0.8 * sin(clampf((t - 0.25) / 0.75, 0.0, 1.0) * PI), 8)
 
 

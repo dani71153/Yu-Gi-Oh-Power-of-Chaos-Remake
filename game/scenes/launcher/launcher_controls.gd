@@ -29,12 +29,17 @@ const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara per
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
 const TABS := ["tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival"]
+## El engranaje de abajo abre lo General; el de cada juego, sus pestañas (LauncherSettings.use_game).
+const GAME_TABS := ["tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival"]
+const GAME_TITLES := {"yugi": "YUGI THE DESTINY", "kaiba": "KAIBA THE REVENGE", "joey": "JOEY THE PASSION"}
+const GAME_NAMES := {"yugi": "Yugi", "kaiba": "Kaiba", "joey": "Joey"}
+const GAME_RADIUS := 16.0
 ## Filas de cada pestaña; "slider" es la musica, "touch" solo sale en movil y "save" es Partida.
 const TAB_ROWS := {
 	"tab_general": ["slider", "aspect", "fps", "speed", "fast_play", "translations", "textures", "cards", "touch", "save"],
 	"tab_duel": ["duel_ui", "card_viewer", "card_panel", "portraits", "zones", "drag_cards", "manual_draw", "usable_cards", "summon_marks", "equip_link"],
-	"tab_effects": ["draw_style", "attack_style", "attack_arrow", "shake", "spell_style", "effect_speed", "field_ambient", "hover_aids", "tribute_style", "fusion_style"],
-	"tab_table": ["hand_style", "camera", "field", "field_damage", "attribute_glow", "phase_split", "millennium_eye", "slam_force", "card_hop"],
+	"tab_effects": ["draw_style", "attack_style", "attack_arrow", "monster_attacks", "shake", "spell_style", "effect_speed", "hover_aids", "tribute_style", "fusion_style"],
+	"tab_table": ["hand_style", "camera", "field", "field_ambient", "field_damage", "attribute_glow", "phase_split", "millennium_eye", "slam_force", "card_hop"],
 	"tab_prizes": ["prizes", "loss_cards", "new_first"],
 	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
 }
@@ -58,6 +63,9 @@ var volume := DEFAULT_VOLUME
 var muted := false
 var pointer_mode := "menu"
 var panel_open := false
+var panel_game := ""         # juego cuyo menu esta abierto; "" = el General
+## Juegos con engranaje propio: [juego, centro], los pone launcher.gd bajo cada logo.
+var game_spots := Callable()
 
 var _icons := {}             # nombre -> {tex, offset} (offset = centrado optico medido)
 var _hover := ""             # "sound", "settings", "close", "slider", "mute"
@@ -137,7 +145,7 @@ func _ready() -> void:
 		# Vuelta del editor: la lista otra vez, sobre el panel abierto en su pestaña.
 		Game.rival_list_open = false
 		_tab = "tab_rival"
-		_open_panel.call_deferred(true)
+		_open_game_panel.call_deferred("yugi")   # sus decks son de Yugi
 		_open_rival_decks.call_deferred(Game.rival_list_key)
 
 
@@ -198,10 +206,21 @@ func _is_option(key: String) -> bool:
 	return key not in ["", "slider", "touch", "save", "rival_list"]
 
 
+## Pestañas del menu abierto: el General no tiene.
+func _tabs() -> Array:
+	return [] if panel_game == "" else GAME_TABS
+
+
 func _tab_rect(tab: String) -> Rect2:
 	var r := _panel_rect()
+	var tabs := _tabs()
 	var width := (r.size.x - 48.0 - 6.0 * (TABS.size() - 1)) / TABS.size()
-	return Rect2(r.position.x + 24 + TABS.find(tab) * (width + 6.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
+	var left := r.get_center().x - (width * tabs.size() + 6.0 * (tabs.size() - 1)) / 2.0
+	return Rect2(left + tabs.find(tab) * (width + 6.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
+
+
+func _games() -> Array:
+	return game_spots.call() if game_spots.is_valid() else []
 
 
 func _select_tab(tab: String) -> void:
@@ -308,7 +327,7 @@ func _hit(pos: Vector2) -> String:
 					return mode
 		if pos.distance_to(_close_center()) <= 16:
 			return "close"
-		for tab: String in TABS:
+		for tab: String in _tabs():
 			if _tab_rect(tab).has_point(pos):
 				return tab
 		if "slider" in _rows() and _slider_rect().grow_individual(8, 12, 8, 12).has_point(pos):
@@ -324,6 +343,9 @@ func _hit(pos: Vector2) -> String:
 		return "sound"
 	if pos.distance_to(_settings_center()) <= RADIUS:
 		return "settings"
+	for spot: Array in _games():
+		if pos.distance_to(spot[1]) <= GAME_RADIUS + 4.0:
+			return "game_" + str(spot[0])
 	if pos.distance_to(_exit_center()) <= RADIUS:
 		return "exit"
 	if pos.distance_to(_cloud_center()) <= RADIUS:
@@ -371,7 +393,9 @@ func _input(event: InputEvent) -> void:
 			"sound":
 				_toggle_mute()
 			"settings":
-				_open_panel(true)
+				_open_game_panel("")
+			"game_yugi", "game_kaiba", "game_joey":
+				_open_game_panel(hit.trim_prefix("game_"))
 			"exit":
 				exit_requested.emit()
 			"update":
@@ -425,9 +449,9 @@ func _input(event: InputEvent) -> void:
 		_focused_row = wrapi(_focused_row + 1, -1, _rows().size())
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		var step := -1 if event.is_action_pressed("ui_left") else 1
-		if key == "":
+		if key == "" and not _tabs().is_empty():
 			_keyboard_focus = true
-			_select_tab(TABS[wrapi(TABS.find(_tab) + step, 0, TABS.size())])
+			_select_tab(_tabs()[wrapi(_tabs().find(_tab) + step, 0, _tabs().size())])
 		elif key == "slider":
 			_set_volume(volume + KEY_STEP * step)
 			_save()
@@ -551,6 +575,9 @@ func _cycle_option(key: String, step: int) -> void:
 		"attack_arrow":
 			var arrows := LauncherSettings.ATTACK_ARROWS
 			LauncherSettings.attack_arrow = arrows[wrapi(arrows.find(LauncherSettings.attack_arrow) + step, 0, arrows.size())]
+		"monster_attacks":
+			var blows := LauncherSettings.MONSTER_ATTACKS
+			LauncherSettings.monster_attacks = blows[wrapi(blows.find(LauncherSettings.monster_attacks) + step, 0, blows.size())]
 		"phase_split":
 			LauncherSettings.phase_split = not LauncherSettings.phase_split
 		"millennium_eye":
@@ -626,8 +653,18 @@ func _cycle_option(key: String, step: int) -> void:
 	queue_redraw()
 
 
+## `game`: "" abre el General; si no, los ajustes de ese juego.
+func _open_game_panel(game: String) -> void:
+	panel_game = game
+	LauncherSettings.use_game(game)
+	_tab = "tab_general" if game == "" else (_tab if _tab in GAME_TABS else "tab_duel")
+	_focused_row = 0
+	_open_panel(true)
+
+
 func _open_panel(open: bool) -> void:
 	panel_open = open
+	if not open: LauncherSettings.use_game("yugi")
 	if open:
 		_textures = AssetPacks.state(AssetPacks.HD_MENUS_ID)
 		_cards = AssetPacks.state(AssetPacks.MODERN_CARDS_ID)
@@ -677,7 +714,12 @@ func _save_pointer_mode() -> void:
 # --- dibujo --------------------------------------------------------------------------------
 
 func _draw() -> void:
-	_medallion(_settings_center(), RADIUS, "gear", _hover == "settings" or panel_open)
+	_medallion(_settings_center(), RADIUS, "gear", _hover == "settings" or (panel_open and panel_game == ""))
+	for spot: Array in _games():
+		var game := str(spot[0])
+		_medallion(spot[1], GAME_RADIUS, "gear", _hover == "game_" + game or (panel_open and panel_game == game))
+		var label := ("Ajustes de " if Assets.lang == "s" else "Settings: ") + str(GAME_NAMES[game])
+		_label_mid(label, spot[1] + Vector2(GAME_RADIUS + 9.0, 0), 15, GOLD_LIGHT if _hover == "game_" + game else Color(GOLD_LIGHT, 0.85), true)
 	_medallion(_sound_center(), RADIUS, "muted" if muted else "sound", _hover == "sound")
 	_medallion(_exit_center(), RADIUS, "exit", _hover == "exit")
 	_medallion(_cloud_center(), RADIUS, "cloud", _hover == "cloud")
@@ -785,19 +827,28 @@ func _draw_panel() -> void:
 	draw_style_box(shadow, r)
 	draw_style_box(LauncherStyle.forged_style("panel"), r)
 	# Cabecera: titulo y filete con rombo, igual que el titulo de la biblioteca.
-	_title_text(Assets.port_label(1).to_upper(), Vector2(r.get_center().x, r.position.y + 49), LauncherStyle.MODAL_TITLE_SIZE)
-	_rule(r.get_center().x, r.position.y + 68, r.size.x / 2.0 - 40)
+	var title: String = "GENERAL" if panel_game == "" else GAME_TITLES[panel_game]
+	_title_text(title, Vector2(r.get_center().x, r.position.y + 49), LauncherStyle.MODAL_TITLE_SIZE if panel_game == "" else int(LauncherStyle.MODAL_TITLE_SIZE * 0.78))
+	var note := ""
+	if panel_game == "": note = "Para los tres juegos" if Assets.lang == "s" else "For all three games"
+	elif LauncherSettings.copied(panel_game): note = "Copiados de Yugi al estrenarlo · cámbialos cuando quieras" if Assets.lang == "s" else "Copied from Yugi · change them any time"
+	if panel_game == "" or note == "": _rule(r.get_center().x, r.position.y + 68, r.size.x / 2.0 - 40)
+	if note != "":
+		var font := _bold_font if _bold_font != null else _font
+		var size := 15 if panel_game == "" else 13
+		var y := r.position.y + (TAB_TOP + TAB_HEIGHT / 2.0 if panel_game == "" else 69.0)
+		_label_mid(note, Vector2(r.get_center().x - font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0, y), size, Color(0.84, 0.77, 0.6) if panel_game == "" else Color(0.59, 0.8, 1.0), true)
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
-	for tab: String in TABS:
+	for tab: String in _tabs():
 		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "shake": "Attack shake", "phase_split": "Phase bar", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "shake": "Attack shake", "phase_split": "Phase bar", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -824,6 +875,7 @@ func _draw_panel() -> void:
 		"draw_style": {"arc": "Giro" if spanish else "Spin", "destiny": "Destino" if spanish else "Destiny", "original": "Original"}[LauncherSettings.draw_style],
 		"attack_style": "Original" if LauncherSettings.attack_style == "original" else "Moderno" if spanish else "Modern",
 		"attack_arrow": {"lance": "Lanza" if spanish else "Lance", "chevrons": "Galones" if spanish else "Chevrons", "beam": "Rayo" if spanish else "Beam"}[LauncherSettings.attack_arrow],
+		"monster_attacks": {"auto": "Automático" if spanish else "Automatic", "full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "off": "No" if spanish else "Off"}[LauncherSettings.monster_attacks],
 		"phase_split": ("Separada" if spanish else "Split") if LauncherSettings.phase_split else "Junta" if spanish else "Joined",
 		"millennium_eye": {"full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.millennium_eye],
 		"card_hop": ("Sí" if spanish else "On") if LauncherSettings.card_hop else "No" if spanish else "Off",

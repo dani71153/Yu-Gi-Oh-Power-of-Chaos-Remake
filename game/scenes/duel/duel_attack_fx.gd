@@ -47,6 +47,7 @@ var arrow := preload("res://scenes/duel/duel_attack_arrow.gd").new()
 var hovered := Callable()
 var shake: Node                    # duel_shake.gd
 var direct: Node2D                 # duel_direct_fx.gd
+var star: Node2D                   # duel_attack_star.gd: figuras y golpes propios
 
 var _mode := ""                    # "", "aim", "hold", "strike", "hit" u "home"
 var _p := 0
@@ -67,6 +68,8 @@ var _forecast: Array = []          # [titulo, detalle, color]
 var _numbers: Array = []           # ATK y DEF del cartel de la defensa
 var _tail: Array = []              # posturas anteriores en la embestida
 var _streak: Array = []            # recorrido completo: [desde, hasta]
+var _led := false                  # ataca la figura y la carta se queda en su casilla
+var _far := false                  # ataca a distancia: la carta se levanta y el golpe viaja
 var _glow := 0.0
 var _dark := 0.0
 
@@ -87,12 +90,14 @@ func setup(visual: Node2D, stats: DuelCardStats) -> void:
 	_visual = visual
 	_stats = stats
 	_visual.on_break = _break_in_air
+	_visual.on_star = _star_ticks
 	reset()
 
 
 func reset() -> void:
 	_release()
 	if direct != null: direct.reset()
+	if star != null: star.reset()
 	if _visual != null: _visual.shattered.clear()
 	_burst = {}
 	_grit = {}
@@ -105,7 +110,7 @@ func reset() -> void:
 
 
 func busy() -> bool:
-	return _mode != "" or not _burst.is_empty() or not _grit.is_empty() or not _wall.is_empty() or not _breaks.is_empty() or not _note.is_empty() or _dark > 0.0
+	return _mode != "" or not _burst.is_empty() or not _grit.is_empty() or not _wall.is_empty() or not _breaks.is_empty() or not _note.is_empty() or _dark > 0.0 or (star != null and star.busy())
 
 
 # --- tramos ------------------------------------------------------------------------------------
@@ -179,6 +184,9 @@ func _release() -> void:
 	if _visual != null and not _visual.airborne.is_empty():
 		_visual.airborne.clear()
 		_visual.table.revision += 1
+	if star != null: star.leave()
+	_led = false
+	_far = false
 	_mode = ""
 	_object = {}
 	_forecast.clear()
@@ -193,6 +201,9 @@ func _enter(mode: String) -> void:
 	_clock = 0.0
 	_from = _pose.duplicate()
 	if mode != "aim": _forecast.clear()
+	if star == null: return
+	if mode == "home": star.leave()
+	elif mode in ["aim", "hold"] and star.leads(int(_object["card"])): star.shade(_p, _zone, int(_object["card"]))
 
 
 func _rest_roll() -> float:
@@ -207,6 +218,12 @@ func _declare(event: Dictionary) -> void:
 	_enter("hold")
 
 
+## Tics de la embestida si va a salir la figura del atacante; 0 = la de siempre.
+func _star_ticks(event: Dictionary) -> int:
+	if star == null: return 0
+	return star.ticks(int(_visual.table.field[int(event["p"])][int(event["source_zone"])].get("card", -1)), int(event["target_zone"]))
+
+
 func _strike(event: Dictionary) -> void:
 	if _mode == "": _declare(event)
 	if _mode == "": return
@@ -218,7 +235,14 @@ func _strike(event: Dictionary) -> void:
 		if mine >= 0 and wall >= 0: _numbers = [mine, wall]
 	_enter("strike")
 	_tail.clear()
-	_streak = [_pose["at"], float(_pose["h"])]
+	var card := int(_object["card"])
+	_led = event.get("star", false) and star != null and star.leads(card)
+	_far = event.get("star", false) and not _led
+	_streak = [] if _led or _far else [_pose["at"], float(_pose["h"])]
+	if star == null: return
+	if _led: star.fly(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _near(_goal), _target < 0)
+	elif star.marks(int(_object["card"])): star.lunge(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _near(_goal), _target < 0)
+	else: star.leave()
 
 
 func _impact(event: Dictionary) -> void:
@@ -231,20 +255,32 @@ func _impact(event: Dictionary) -> void:
 	var held := _target >= 0 and not fallen and not broken
 	var touch := _lift(_goal, 8.0) if not held else _lift(_goal.lerp(DuelGeometry.zone(_p, _zone), 0.42), 34.0)
 	var gap := _gap(event)
+	var card := int(_object["card"])
+	var own: bool = star != null and star.marks(card)   # su golpe propio, con figura o sin ella
 	if _target < 0:
-		_impact_direct(gap, bool(event.get("final_blow", false)), push)
+		if own and gap > 0: star.blow("direct", _p, _zone, card, touch, 1.0)
+		elif star != null: star.leave()
+		_impact_direct(gap, bool(event.get("final_blow", false)), push, star.glass_tone() if own and gap > 0 and star.has_method("glass_tone") else Color(0, 0, 0, 0))
 		return
 	if shake != null: shake.clash(gap, held, push)
 	_grit = {"at": _goal.lerp(DuelGeometry.zone(_p, _zone), 0.34 if held else 0.15), "touch": touch, "push": -push if held else push,
 		"power": 0.3 if held else lerpf(0.45, 1.0, clampf(gap / 2000.0, 0.0, 1.0)), "held": held, "seed": randi(), "age": 0.0}
 	_burst = {"at": touch, "tone": CYAN if held else Color(1, 0.5, 0.2), "size": 0.45 if held else 1.0,
 		"angle": push.angle() + 1.1, "age": 0.0, "seed": randi()}
+	if own: star.blow("cut" if broken else "held" if held else "lost", _p, _zone, card, touch, _near(_goal))
 	if held:
 		_wall = {"at": _goal.lerp(DuelGeometry.zone(_p, _zone), 0.34), "age": 0.0}
 		if bool(foe.get("defense", false)) and _numbers.size() == 2:
 			var lost: int = event.get("damage", [0, 0])[_p]
-			_note = [_text("hold"), "%d %s %d" % [_numbers[0], _text("vs"), _numbers[1]] + (" · −%d LP" % lost if lost > 0 else ""), Color("7fe0ff"), _above(_goal, 118.0), 0.0]
-	if broken: _shatter(_quad({"at": _goal, "roll": (PI if _defender == 1 else 0.0) + (PI / 2 if foe.get("defense", false) else 0.0)}), foe, push, _defender, _target)
+			_note = [_text("hold"), "%d %s %d" % [_numbers[0], _text("vs"), _numbers[1]] + (" · −%d LP" % lost if lost > 0 else ""), Color("7fe0ff"), _above(_goal, 118.0) - Vector2(105 if _led else 0, 0), 0.0]
+	var lying := _quad({"at": _goal, "roll": (PI if _defender == 1 else 0.0) + (PI / 2 if foe.get("defense", false) else 0.0)}) if broken else PackedVector2Array()
+	if broken and own:
+		# La rompe la otra capa, con su golpe; las lascas, solo si el golpe es de piedra.
+		_burst = {}
+		if not star.gritty(card): _grit = {}
+		star.sever(lying, int(foe["card"]), fallen)
+		_gone(_defender, _target, foe)
+	elif broken: _shatter(lying, foe, push, _defender, _target)
 	if fallen:
 		_shatter(_quad(_pose), _object, -push, _p, _zone)
 		_release()
@@ -254,12 +290,12 @@ func _impact(event: Dictionary) -> void:
 
 
 ## Sin daño (anulado o absorbido) solo queda un destello.
-func _impact_direct(damage: int, final: bool, push: Vector2) -> void:
+func _impact_direct(damage: int, final: bool, push: Vector2, tint := Color(0, 0, 0, 0)) -> void:
 	if damage > 0:
 		if shake != null:
 			shake.direct(damage, push, 2.2 if final else 1.0)
 			direct.level = shake.level()
-		direct.strike(_defender, final)
+		direct.strike(_defender, final, tint)
 	else: _burst = {"at": _middle(_card_quad(_pose)), "tone": CYAN, "size": 0.6, "angle": 1.1, "age": 0.0, "seed": randi()}
 	_enter("hit")
 
@@ -272,6 +308,11 @@ func _gap(event: Dictionary) -> int:
 
 func _shatter(quad: PackedVector2Array, object: Dictionary, push: Vector2, p: int, z: int) -> void:
 	_breaks.append({"quad": quad, "texture": CardDB.card_texture(int(object["card"])), "dir": push, "age": 0.0, "seed": randi()})
+	_gone(p, z, object)
+
+
+## Ya se ha roto aqui: la mesa no la dibuja aunque el motor tarde en retirarla.
+func _gone(p: int, z: int, object: Dictionary) -> void:
 	_visual.shattered.append([p, z, object])
 	_visual.table.revision += 1
 
@@ -302,9 +343,13 @@ func _move(delta: float) -> void:
 			_track(delta)
 		"hold":
 			# De pie hacia la camara y un poco atras, cogiendo impulso.
-			_ease_to(HOLD, home + Vector2(0, 24 if _p == 0 else -24), delta * 11.0)
-			_pose["h"] += sin(_time * 5.0) * 6.0 * delta
+			if star != null and star.busy(): _ease_to(AIM, home, delta * 11.0)   # detras asoma la sombra
+			else:
+				_ease_to(HOLD, home + Vector2(0, 24 if _p == 0 else -24), delta * 11.0)
+				_pose["h"] += sin(_time * 5.0) * 6.0 * delta
 			_track(delta)
+		"strike" when _led: _ease_to(REST, home, delta * 12.0)
+		"strike" when _far: _ease_to(AIM, home + Vector2(0, 6 if _p == 0 else -6), delta * 12.0)
 		"strike" when _target < 0: _charge()
 		"strike":
 			var t := clampf((float(_visual.frame) + _visual.between()) / maxf(float(_visual.active.get("frames", 1)), 1.0), 0.0, 1.0) if _visual.active.get("mode", "") == "strike" else 1.0
@@ -318,6 +363,10 @@ func _move(delta: float) -> void:
 			_pose["pitch"] = lerpf(_from["pitch"], 0.2, run)
 			_pose["roll"] = lerp_angle(_from["roll"], _heading(), run * 0.9)
 			_pose["scale"] = 1.06
+			if star != null and star.melee(int(_object["card"])):
+				# Cuerpo a cuerpo: rasante, para no tapar la carta que va a golpear.
+				_pose["h"] = lerpf(_from["h"], 8.0, minf(t * 2.0, 1.0))
+				_pose["pitch"] = lerpf(_from["pitch"], 0.0, minf(t * 2.0, 1.0))
 		"hit":
 			if not _tail.is_empty() and _clock > PAUSE * 0.5: _tail.pop_front()
 			if _clock >= PAUSE: _enter("home")
@@ -382,6 +431,7 @@ func _stop_point() -> Vector2:
 	var home := DuelGeometry.zone(_p, _zone)
 	var flags: Array = _visual.active.get("result_flags", [0, 2])
 	var survives := (int(flags[0]) & 2) == 0 and (int(flags[1]) & 2) == 0
+	if not survives and star != null and _mode != "" and star.melee(int(_object["card"])): return _goal.lerp(home, 0.55)   # el golpe, sobre la carta entera
 	return _goal.lerp(home, 0.74 if survives else 0.3)
 
 

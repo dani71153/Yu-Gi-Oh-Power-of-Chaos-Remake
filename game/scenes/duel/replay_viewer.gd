@@ -180,8 +180,14 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.add_child(_attack_fx.shake)
 				_attack_fx.direct = preload("res://scenes/duel/duel_direct_fx.gd").new()
 				_attack_fx.add_child(_attack_fx.direct)
+				_attack_fx.star = preload("res://scenes/duel/duel_attack_elements.gd").new()
+				_attack_fx.star.attack = _attack_fx
+				_attack_fx.add_child(_attack_fx.star)
+				_attack_fx.move_child(_attack_fx.star, 0)   # la sombra, tras la carta
 				add_child(_attack_fx)
 			_attack_fx.arrow.style = LauncherSettings.attack_arrow
+			_attack_fx.star.style = LauncherSettings.monster_attacks
+			_attack_fx.star.attach(_visual)
 			_attack_fx.setup(_visual, _card_stats)
 			_attack_fx.direct.setup(_visual, _life)
 			_attack_fx.shake.stop()

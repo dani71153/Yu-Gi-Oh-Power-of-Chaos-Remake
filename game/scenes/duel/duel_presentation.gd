@@ -45,6 +45,8 @@ var airborne: Array = []
 var shattered: Array = []
 ## Aviso (jugador, casilla) de que una carta se destruye; true = la capa ya la ha roto.
 var on_break := Callable()
+## Ataque que lleva la figura del monstruo (duel_attack_star.gd): tics de la embestida, 0 = no.
+var on_star := Callable()
 ## "modern": los dibujan duel_tribute_fx.gd y duel_fusion_fx.gd (LauncherSettings.TRIBUTE_STYLES y
 ## FUSION_STYLES), que reciben los avisos y devuelven los tics que dura cada tramo.
 var tribute_style := "original"
@@ -1204,6 +1206,10 @@ func _modern_attack(d: Dictionary) -> void:
 			d["final_blow"] = _duel_ref != null and int(d.get("damage", [0, 0])[other]) >= _duel_ref.m.u16(DuelMem.pl(other))
 			d["frames"] = DIRECT_FINAL if d["final_blow"] else DIRECT_HIT
 			strike["frames"] = DIRECT_WAIT + DIRECT_RUSH
+		var led := int(on_star.call(d)) if on_star.is_valid() else 0
+		if led > 0:
+			strike["star"] = true
+			strike["frames"] = led
 		pending.append(strike)
 
 
@@ -2161,7 +2167,10 @@ func _begin() -> void:
 	if active.has("modern_tag"):
 		# El silbido de attack.wav acompaña a la embestida.
 		sound = {"attack": "card_move", "strike": "attack"}.get(mode, sound)
-		if mode == "strike" and int(active["target_zone"]) < 0:
+		if active.get("star", false):
+			sound = "card_move"
+			active["sounds"] = [[int(active["frames"]) - 3, "yugi/voice/internal/attack.wav"]]
+		elif mode == "strike" and int(active["target_zone"]) < 0:
 			sound = "card_move"
 			active["sounds"] = [[DIRECT_WAIT - 2, "yugi/voice/internal/attack.wav"]]
 	elif mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":

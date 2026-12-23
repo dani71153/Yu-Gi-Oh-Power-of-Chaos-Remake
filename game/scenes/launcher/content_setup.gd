@@ -518,6 +518,12 @@ func _start(migrate := false, build_apk := false) -> void:
 	var output_log := Paths.storage_dir.path_join("converter-output.log")
 	args.append_array(PackedStringArray(["--output-log", output_log]))
 	var executable := _python.text.strip_edges()
+	if not _bundled_importer:
+		# Desde el codigo fuente: Python encuentra pocx en tools/ sin instalarlo (pip install ./tools).
+		var tools := ProjectSettings.globalize_path("res://").path_join("../tools").simplify_path()
+		if DirAccess.dir_exists_absolute(tools.path_join("pocx")):
+			var known := OS.get_environment("PYTHONPATH")
+			if tools not in known: OS.set_environment("PYTHONPATH", tools + (";" + known if known != "" else ""))
 	var error := _thread.start(func() -> Dictionary:
 		var importer := executable
 		if FileAccess.file_exists(BundledTools.MANIFEST):

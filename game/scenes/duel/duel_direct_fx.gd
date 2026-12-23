@@ -91,9 +91,9 @@ func pace() -> float:
 	return SLOW if not _hit.is_empty() and _hit["final"] else 1.0
 
 
-## `p`: quien recibe el golpe.
-func strike(p: int, final: bool) -> void:
-	_hit = {"p": p, "final": final, "age": 0.0, "seed": randi(), "flat": 1.0, "clip": SCREEN, "tone": RED if p == 0 else AMBER}
+## `p`: quien recibe el golpe; `tint`: color de las grietas cuando golpea una familia de monstruos.
+func strike(p: int, final: bool, tint := Color(0, 0, 0, 0)) -> void:
+	_hit = {"p": p, "final": final, "age": 0.0, "seed": randi(), "flat": 1.0, "clip": SCREEN, "tone": tint if tint.a > 0.0 else RED if p == 0 else AMBER}
 	if final: _hit.merge({"at": Vector2(505, 330 if p == 0 else 250), "reach": 760.0, "shift": 1.5})
 	elif p == 0: _hit.merge({"at": Vector2(505, 372), "reach": 520.0, "shift": 1.0})
 	else: _hit.merge({"at": Vector2(525, 92), "reach": 300.0, "shift": 0.9, "flat": 0.62, "clip": FAR_SIDE}, true)

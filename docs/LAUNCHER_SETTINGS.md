@@ -1,11 +1,12 @@
 # Ajustes del launcher
 
-El engranaje abre un panel con seis pestañas: **General** (volumen, imagen, velocidad,
-textos, gráficos y partida), **Duelo** (interfaz, panel de carta y manejo, en los duelos de Yugi),
-**Efectos** (animaciones de robo, ataque, sacrificio y fusión, también de Yugi),
-**Mesa** (mano, cámara, campo y daño, también de Yugi),
-**Premios** (cartas por duelo) y
-**Rival** (mazos de la IA de Yugi y sus trampas). El silencio se controla con el botón
+El engranaje de abajo abre el menú **General** (volumen, imagen, velocidad, textos, gráficos y
+partida), igual para los tres juegos. Cada juego importado tiene su propio engranaje bajo el logo,
+con sus pestañas: **Duelo** (interfaz, panel de carta y manejo), **Efectos** (animaciones de robo,
+ataque, sacrificio y fusión), **Mesa** (mano, cámara, campo y daño), **Premios** (cartas por duelo)
+y **Rival** (mazos de la IA y sus trampas). Hoy solo los usa Yugi; Kaiba guarda los suyos aparte y,
+hasta que los cambies, empieza con una copia de los de Yugi. Joey no tiene engranaje porque aún no
+usa ninguno. El silencio se controla con el botón
 de sonido exterior, sin una casilla duplicada en ajustes. Se conserva el idioma de la
 esquina superior; el selector redundante del panel se ha retirado.
 
@@ -84,6 +85,12 @@ esquina superior; el selector redundante del panel se ha retirado.
   monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
   El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
   (`duel_direct_fx.gd`).
+- **Ataques de monstruo** (solo Yugi, pestaña Efectos; con Ataque en Moderno): Automático, Completo,
+  Corto o No. Reaper of the Cards ataca con su figura (`duel_attack_star.gd`) y
+  67 monstruos golpean según su familia (`duel_attack_families.gd`): Sombra (los demonios envuelven al rival en el Reino de las Sombras, con el ojo de Udjat; a los zombis los ayudan manos que salen de la tumba),
+  Hechizo (lanzadores y hadas), que atacan desde su casilla, y Tajo (guerreros) y Garra (bestias,
+  dinosaurios y reptiles), que embisten y se paran ante el rival. En Completo la carta se queda en su casilla y ataca su figura; en Corto la carta embiste
+  como siempre y solo cambia el golpe; Automático saca la figura la primera vez en cada duelo.
 - **Flecha de ataque** (solo Yugi; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
   atributo del atacante). Siempre recta (`duel_attack_arrow.gd`).
 - **Temblor del ataque** (solo Yugi, con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla

@@ -111,6 +111,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_halo.position = _logos[_selected_index].position
 	_apply()
+	_controls.game_spots = _game_spots
 	add_child(_controls)
 	_controls.exit_requested.connect(_request_exit)
 	_controls.challenge_requested.connect(_challenge)
@@ -206,6 +207,15 @@ func _refresh_pattern() -> void:
 	if s != _egypt_scale or _egypt_pattern == null:
 		_egypt_scale = s
 		_egypt_pattern = LauncherStyle.egypt_pattern_for_scale(s)
+
+
+## Engranaje de ajustes bajo cada juego importado. Joey aun no usa ninguno.
+func _game_spots() -> Array:
+	var out := []
+	for i in _logos.size():
+		var game: String = Game.GAMES[i]
+		if game != "joey" and Paths.has_game(game): out.append([game, _logos[i].position + Vector2(-58, 106)])
+	return out
 
 
 ## Recoloca los logos al cambiar el tamano visible (ventana redimensionada o maximizada).

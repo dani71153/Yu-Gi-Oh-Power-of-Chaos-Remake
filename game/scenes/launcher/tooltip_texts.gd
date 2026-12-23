@@ -242,6 +242,14 @@ const COPY := {
 		"Duelli di Yugi: con Moderno la carta si alza dal tavolo, una freccia indica il bersaglio e il risultato previsto, poi carica. Originale è la spada classica.",
 		"遊戯のデュエル：「モダン」ではカードがテーブルから浮き上がり、矢印が対象と予想結果を示してから突撃します。「オリジナル」は従来の剣です。",
 	],
+	"monster_attacks": [
+		"Duelos de Yugi, con el ataque Moderno: algunos monstruos atacan a su manera. Completo saca su figura de la carta; Corto solo cambia el golpe; Automático la saca la primera vez en cada duelo.",
+		"Yugi duels, with the Modern attack: some monsters strike in their own way. Full brings their figure out of the card; Short only changes the blow; Automatic shows it the first time in each duel.",
+		"Yugi-Duelle, mit modernem Angriff: manche Monster schlagen auf ihre Art zu. Voll holt ihre Gestalt aus der Karte; Kurz ändert nur den Schlag; Automatisch zeigt sie beim ersten Mal im Duell.",
+		"Duels de Yugi, avec l'attaque Moderne : certains monstres frappent à leur façon. Complet fait sortir leur silhouette de la carte ; Court ne change que le coup ; Automatique la montre la première fois.",
+		"Duelli di Yugi, con l'attacco Moderno: alcuni mostri colpiscono a modo loro. Completo fa uscire la figura dalla carta; Breve cambia solo il colpo; Automatico la mostra la prima volta in ogni duello.",
+		"遊戯のデュエル（攻撃「モダン」）：一部のモンスターが独自の攻撃をします。「完全」はカードから姿が現れ、「短縮」は一撃だけ変わり、「自動」は各デュエルの初回だけ姿を見せます。",
+	],
 	"attack_arrow": [
 		"Duelos de Yugi, con el ataque Moderno: la flecha que señala el objetivo. Lanza es dorada, Galones avanza hacia el rival y Rayo toma el color del atributo de tu monstruo.",
 		"Yugi duels, with the Modern attack: the arrow that marks the target. Lance is golden, Chevrons march toward the opponent and Beam takes your monster's attribute color.",
