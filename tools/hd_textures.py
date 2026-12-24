@@ -3,7 +3,9 @@
 Parte de los recursos ya importados por cada usuario y no los modifica; el resultado es un pack
 normal de PoC Data/packs (docs/CUSTOM_PACKS.md) que se activa en Configuracion > Texturas.
 
-    python tools/hd_textures.py <PoC Data/resources> <PoC Data/packs>
+    python tools/hd_textures.py <PoC Data/resources> <PoC Data/packs> [yugi | kaiba]
+
+Con el nombre de un juego solo rehace sus imagenes y deja el resto del pack como estaba.
 
 Necesita numpy, opencv-python y Pillow.
 """
@@ -40,9 +42,25 @@ GROUPS = [
     ("yugi/duel/help", set()),
     ("yugi/duel/match", set()),
     ("yugi/duel/get", {"card_new_hikari", "card_new_rain", "you_get_ref1", "you_get_ref2"}),
+    # Kaiba: los titulos de la demo no se ven y los logos de Konami ya vienen grandes.
+    ("kaiba/title", {"title_ke", "title_kg", "#jpn_logo", "#konami"}),
+    ("kaiba/deck_c", {"line_x", "line_y"}),
+    ("kaiba/list", {"null"}),
+    ("kaiba/tutorial", {"null"}),
+    ("kaiba/duel/dialog", {"null"}),
+    ("kaiba/duel/list", set()),
+    ("kaiba/duel/list_icon", set()),
+    ("kaiba/duel/phase", {"ph_mask"}),
+    ("kaiba/duel/phase_name", set()),
+    ("kaiba/duel/font", {"duel_fontl", "duel_fontm", "duel_fontm_b", "duel_fontm_k", "duel_fontm_r", "duel_fontm_y", "duel_fonts"}),
+    ("kaiba/duel/life", set()),
+    ("kaiba/duel/detail", {"line"}),
+    ("kaiba/duel/help", set()),
+    ("kaiba/duel/match", set()),
+    ("kaiba/duel/get", {"card_new_hikari", "card_new_rain", "you_get_ref1", "you_get_ref2"}),
 ]
 # Fondos tejidos: su trama tiene tanto contraste como un dibujo y no debe afilarse.
-WOVEN = {"kabegami_c"}
+WOVEN = {"kabegami_c", "kabegami_c_2"}
 
 
 def shock(image, sigma, steps, blend):
@@ -122,10 +140,12 @@ def card_thumbnails(resources, target):
     return count
 
 
-def build(resources, packs):
+def build(resources, packs, game=""):
     target = packs / PACK_ID
-    count = card_thumbnails(resources, target)
+    count = card_thumbnails(resources, target) if not game else 0
     for folder, skipped in GROUPS:
+        if not folder.startswith(game):
+            continue
         for source in sorted((resources / folder).rglob("*")):
             if source.suffix.lower() not in (".webp", ".png") or source.stem in skipped or source.stem.endswith("_mask"):
                 continue
@@ -137,12 +157,12 @@ def build(resources, packs):
             big.save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.
-    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "5", "logical_size": "original"}
+    meta = {"name": "Menus HD", "author": "tools/hd_textures.py", "version": "6", "logical_size": "original"}
     (target / "pack.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return count
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    print(build(Path(sys.argv[1]), Path(sys.argv[2])), "imagenes")
+    print(build(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:]), "imagenes")

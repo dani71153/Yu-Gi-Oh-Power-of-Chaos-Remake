@@ -499,12 +499,12 @@ const COPY := {
 		"遊戯：すべてのデッキを見て、使うデッキを選び、特定のデッキと対戦したり、自分で作ったデッキを相手にできます。",
 	],
 	"textures": [
-		"Menús, constructor de decks, lista y ventanas del duelo, miniaturas de cartas y puntero de Yugi con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
-		"Yugi's menus, deck builder, card list, duel windows, card thumbnails and pointer with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
-		"Yugis Menüs, Deckbau, Kartenliste, Duellfenster, Kartenminiaturen und Mauszeiger mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
-		"Menus, éditeur de deck, liste de cartes, fenêtres du duel, miniatures des cartes et pointeur de Yugi avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
-		"Menu, editor dei deck, lista carte, finestre del duello, miniature delle carte e puntatore di Yugi con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
-		"遊戯のメニュー、デッキ構築、カードリスト、デュエル画面の枠、カードの縮小画像、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
+		"Menús, constructor de decks, lista y ventanas del duelo, miniaturas de cartas y puntero de Yugi y Kaiba con las imágenes originales ampliadas y más nítidas. Se generan con tools/hd_textures.py.",
+		"Yugi's and Kaiba's menus, deck builder, card list, duel windows, card thumbnails and pointer with the original images enlarged and sharpened. Generated with tools/hd_textures.py.",
+		"Menüs von Yugi und Kaiba, Deckbau, Kartenliste, Duellfenster, Kartenminiaturen und Mauszeiger mit vergrößerten, schärferen Originalbildern. Erzeugt mit tools/hd_textures.py.",
+		"Menus, éditeur de deck, liste de cartes, fenêtres du duel, miniatures des cartes et pointeur de Yugi et Kaiba avec les images originales agrandies et plus nettes. Générées avec tools/hd_textures.py.",
+		"Menu, editor dei deck, lista carte, finestre del duello, miniature delle carte e puntatore di Yugi e Kaiba con le immagini originali ingrandite e più nitide. Generate con tools/hd_textures.py.",
+		"遊戯と海馬のメニュー、デッキ構築、カードリスト、デュエル画面の枠、カードの縮小画像、ポインターを、元画像を拡大・鮮明化したものにします。tools/hd_textures.py で生成します。",
 	],
 	"cards": [
 		"Cartas con las imágenes actuales en alta definición. El texto de la carta puede tener la redacción moderna; las reglas no cambian. Se descargan con tools/modern_cards.py.",

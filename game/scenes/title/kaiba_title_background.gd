@@ -12,7 +12,8 @@ var _effects := Node2D.new()
 var blend := NativeBlend.new()
 func setup(value: Layout) -> void:
 	layout = value
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Con los menus HD el fondo es mas grande que la pantalla: sin suavizar saldria dentado.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if tex(5) != null and tex(5).has_meta("enlarged") else CanvasItem.TEXTURE_FILTER_NEAREST
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://scenes/duel/keyed_edge.gdshader")
 	material.set_shader_parameter("preserve_soft_alpha", true)
