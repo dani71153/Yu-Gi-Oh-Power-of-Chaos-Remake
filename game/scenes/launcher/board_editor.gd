@@ -100,7 +100,7 @@ func _layout() -> void:
 func _build_board() -> void:
 	var field := Sprite2D.new()
 	preload("res://scenes/duel/duel_millennium_eye.gd").place(field)
-	field.texture = FieldVisual.texture_for("yugi", 0)
+	field.texture = FieldVisual.texture_for("kaiba" if LauncherSettings.game == "kaiba" else "yugi", 0)
 	if LauncherSettings.field != "original": field.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	field.centered = false
 	field.position = DuelCamera.FIELD.position

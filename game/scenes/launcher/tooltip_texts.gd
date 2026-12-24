@@ -170,6 +170,14 @@ const COPY := {
 		"Yugi: tavolo del duello. Egizio (pietra scura e oro), Pulito (il tuo lato blu, quello dell'avversario rosso) o Originale. Le Magie Terreno lo trasformano.",
 		"遊戯：デュエルの盤面。エジプト風（黒い石と金）、シンプル（自分は青、相手は赤）、オリジナル。フィールド魔法で姿が変わります。",
 	],
+	"field_kaiba": [
+		"Kaiba: mesa del duelo. Arena KC, Torre KC, Mundo virtual, Estación orbital, Cubo cuántico, Limpio u Original. Las magias de campo cambian el suelo bajo las casillas.",
+		"Kaiba: duel table. KC Arena, KC Tower, Virtual world, Orbital station, Quantum cube, Clean or Original. Field Spells change the ground under the zones.",
+		"Kaiba: Duelltisch. KC-Arena, KC-Turm, Virtuelle Welt, Raumstation, Quantenwürfel, Schlicht oder Original. Spielfeldzauber ändern den Boden unter den Zonen.",
+		"Kaiba : table de duel. Arène KC, Tour KC, Monde virtuel, Station orbitale, Cube quantique, Épuré ou Original. Les Magies de Terrain changent le sol sous les zones.",
+		"Kaiba: tavolo del duello. Arena KC, Torre KC, Mondo virtuale, Stazione orbitale, Cubo quantico, Pulito o Originale. Le Magie Terreno cambiano il suolo sotto le zone.",
+		"海馬：デュエルの盤面。KCアリーナ、KCタワー、バーチャル世界、宇宙ステーション、量子キューブ、シンプル、オリジナル。フィールド魔法でゾーンの下の地面が変わります。",
+	],
 	"card_panel": [
 		"Duelos de Yugi: panel de la carta y LP. Ficha (ATK y DEF grandes al lado), Carta grande (valores debajo) u Original. En el campo, lo que sube va en verde y lo que baja en rojo.",
 		"Yugi duels: card panel and LP. Card sheet (large ATK and DEF beside it), Large card (values below) or Original. On the field, raised values turn green and lowered ones red.",

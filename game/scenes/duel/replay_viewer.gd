@@ -480,14 +480,14 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
 	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
-	if game == "yugi" and LauncherSettings.field_ambient and _allows_modern_panel():
+	if _modern_game() and LauncherSettings.field_ambient and _allows_modern_panel():
 		var ambient := preload("res://scenes/duel/duel_ambient.gd").new()
 		ambient.field = _field_visual
 		add_child(ambient)
-	if game == "yugi" and LauncherSettings.attribute_glow and _allows_modern_panel():
+	if _modern_game() and LauncherSettings.attribute_glow and _allows_modern_panel():
 		_glow = preload("res://scenes/duel/duel_attribute_glow.gd").new()
 		_field_visual.add_child(_glow)
-	if game == "yugi" and LauncherSettings.field_damage and _allows_modern_panel():
+	if _modern_game() and LauncherSettings.field_damage and _allows_modern_panel():
 		_damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
 		_field_visual.add_child(_damage)
 	if game == "yugi":   # sobre el brillo de las casillas y las grietas
@@ -497,6 +497,11 @@ func _setup_field() -> void:
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
+
+## Los juegos con mesa, panel y barra de fases modernos. Lo demas sigue tras game == "yugi".
+func _modern_game() -> bool:
+	return game in ["yugi", "kaiba"]
+
 
 ## El tutorial y la demo conservan el panel original: señalan sitios de el.
 func _allows_modern_panel() -> bool:
@@ -514,7 +519,8 @@ func _phase_column() -> bool:
 
 
 func _setup_detail() -> void:
-	if game == "yugi" and LauncherSettings.card_panel != "original" and _allows_modern_panel():
+	if _modern_game() and LauncherSettings.card_panel != "original" and _allows_modern_panel():
+		preload("res://scenes/duel/duel_panel_art.gd").use_skin(game)
 		_card_panel = preload("res://scenes/duel/duel_card_panel.gd").new()
 		add_child(_card_panel)
 		_card_panel.setup(_description, _phase_column())

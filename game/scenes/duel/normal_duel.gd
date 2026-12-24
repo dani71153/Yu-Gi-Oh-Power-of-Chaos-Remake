@@ -82,7 +82,7 @@ var _checkpoint_signature := []
 
 func _init(game_id: String, start_options := -1) -> void:
 	super(game_id, "demo")
-	if game == "yugi" and not is_instance_valid(Game._mobile_pointer):
+	if _modern_game() and not is_instance_valid(Game._mobile_pointer):
 		DuelGeometry.hand_style = LauncherSettings.hand_layout()
 		DuelCamera.style = LauncherSettings.camera_layout()
 	_phase_layer = Node2D.new()
@@ -123,7 +123,7 @@ func _ready() -> void:
 	#el fondo opaco de las fichas que alcanza los primeros pixeles de las pilas.
 	_setup_phase_panel()
 	add_child(_board)
-	if game == "yugi" and LauncherSettings.centered_phase_bar:
+	if _modern_game() and LauncherSettings.centered_phase_bar:
 		# Sobre las cartas (esta entre las filas de monstruos) y bajo animaciones y cursor.
 		PhaseBar.split = LauncherSettings.phase_split
 		_phase_bar = PhaseBar.new()

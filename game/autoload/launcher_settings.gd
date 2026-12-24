@@ -91,6 +91,8 @@ const FUSION_STYLES := ["modern", "original"]
 var fusion_style := "modern"
 ## Duelo de Yugi: dibujo de la mesa (duel_modern_field.gd).
 const FIELDS := ["egyptian", "clean", "original"]
+## Las de Kaiba (tools/modern_fields_kaiba.py).
+const KAIBA_FIELDS := ["arena", "torre", "virtual", "orbital", "cubo", "steel", "original"]
 var field := "egyptian"
 ## Duelo de Yugi: la mesa se agrieta segun los LP (duel_field_damage.gd).
 var field_damage := true
@@ -215,7 +217,7 @@ func reload_preferences() -> void:
 	fusion_style = str(config.get_value("launcher", "fusion_style", "modern"))
 	if fusion_style not in FUSION_STYLES: fusion_style = "modern"
 	field = str(config.get_value("launcher", "field", "egyptian"))
-	if field not in FIELDS: field = "egyptian"
+	if field not in fields(): field = fields()[0]
 	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
 	if card_panel not in CARD_PANELS: card_panel = "sheet"
 	portraits = bool(config.get_value("launcher", "portraits", true))
@@ -248,6 +250,10 @@ func camera_layout() -> Dictionary:
 	if camera != "custom": return DuelCamera.fixed(camera)
 	if camera_tilt == 0.0 and camera_turn == 0.0: return {}
 	return DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
+
+## Mesas entre las que elige el juego cargado.
+func fields() -> Array:
+	return KAIBA_FIELDS if game == "kaiba" else FIELDS
 
 ## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*).
 func fair_options() -> int:

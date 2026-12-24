@@ -19,6 +19,7 @@ const SPLIT_TILE := Vector2(38, 24)
 const SPLIT_GAP := 3.0
 const EYE_HALF := 69.0             # medio hueco para el ojo tallado de los campos modernos
 const SMALL_EYE_HALF := 28.0       # para el ojo del milenio (duel_millennium_eye.gd)
+const KAIBA_HALF := 36.0           # para el emblema de sus mesas
 const SPLIT_TURN := Rect2(268, 285, 44, 30)
 
 const LABELS := ["DP", "SP", "M1", "BP", "M2", "EP"]
@@ -54,7 +55,7 @@ static func tile_size() -> Vector2:
 static func tile_rect(k: int) -> Rect2:
 	if split:
 		var side := SPLIT_TILE.x * 3 + SPLIT_GAP * 2
-		var half := SMALL_EYE_HALF if MillenniumEye.available() else EYE_HALF
+		var half := KAIBA_HALF if LauncherSettings.game == "kaiba" else SMALL_EYE_HALF if MillenniumEye.available() else EYE_HALF
 		var left := CENTER.x - half - side if k < 3 else CENTER.x + half
 		return Rect2(Vector2(left + (k % 3) * (SPLIT_TILE.x + SPLIT_GAP), CENTER.y - SPLIT_TILE.y / 2.0), SPLIT_TILE)
 	var width := TILE.x * 6 + GAP * 5

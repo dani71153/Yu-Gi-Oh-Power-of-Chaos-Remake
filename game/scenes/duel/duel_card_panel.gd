@@ -1,5 +1,5 @@
 extends Node2D
-## Panel de carta moderno de Yugi (LauncherSettings.card_panel): "sheet" pone la carta con nivel,
+## Panel de carta moderno de Yugi y Kaiba (LauncherSettings.card_panel): "sheet" pone la carta con nivel,
 ## ATK y DEF al lado; "large" enseña la carta grande con los valores debajo. Sustituye al recuadro
 ## detail.png; el texto sigue siendo el RichTextLabel de replay_viewer.gd, con su aparicion palabra
 ## por palabra.
@@ -44,9 +44,9 @@ func setup(description: RichTextLabel, compact := false) -> void:
 	add_child(_scroll)
 	var bar := _scroll.get_v_scroll_bar()
 	bar.custom_minimum_size.x = 4
-	for part: Array in [["scroll", "2a1e40"], ["grabber", "c9962f"], ["grabber_highlight", "ffd14d"], ["grabber_pressed", "ffd14d"]]:
+	for part: Array in [["scroll", Art.TRACK], ["grabber", Art.GOLD], ["grabber_highlight", Art.YELLOW], ["grabber_pressed", Art.YELLOW]]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(part[1])
+		style.bg_color = part[1]
 		style.set_corner_radius_all(2)
 		style.content_margin_left = 2
 		style.content_margin_right = 2
@@ -108,11 +108,11 @@ func _layout() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-position / scale, Vector2(230, 600) / scale), Color("0e0918"))
+	draw_rect(Rect2(-position / scale, Vector2(230, 600) / scale), Art.BACK)
 	Art.box(self, _panel, Art.FILL, Art.GOLD, 7)
 	var at := _panel.position
 	if _id < 0:
-		_draw_header("", [Color("1c1230"), Color("2a1c44")])
+		_draw_header("", [Art.CELL, Art.RAISED])
 		_draw_card_image(Rect2(at + Vector2(28, 39), Vector2(160.6, 232.9)))
 		return
 	var group := CardDB.group_of(_card)
@@ -123,7 +123,7 @@ func _draw() -> void:
 	if orb != null: draw_texture_rect(orb, Rect2(at + Vector2(188.5, 4.7), Vector2(22.7, 22.7)), false)
 	if _large: _draw_large(at, group, tint)
 	else: _draw_sheet(at, group, tint)
-	Art.box(self, _text_rect(), Color("0c0717"), Color("0c0717"), 5)
+	Art.box(self, _text_rect(), Art.WELL, Art.WELL, 5)
 
 
 func _draw_header(title: String, tint: Array) -> void:
@@ -182,7 +182,7 @@ func _draw_stat(key: String, rect: Rect2, size: int, number_y: float) -> void:
 	var value: int = base if _live.is_empty() else int(_live[0 if key == "atk" else 1])
 	var change := value - base
 	var accent := Art.LINE if change == 0 else (UP if change > 0 else DOWN)
-	Art.box(self, rect, Color("1c1230"), accent, 5)
+	Art.box(self, rect, Art.CELL, accent, 5)
 	draw_texture_rect(Art.icon(key), Rect2(rect.position + Vector2(4, 3.3), Vector2(20.7, 20.7)), false)
 	var name_width := Art.label(self, key.to_upper(), rect.position + Vector2(28, 13), 10, Color("ff9a6b") if key == "atk" else Color("7fc4ff"))
 	if change != 0:
@@ -216,7 +216,7 @@ func _draw_kind(rect: Rect2, orb: float, tall: bool) -> void:
 	var title := Art.text("spell" if spell else "trap")
 	var texture := Art.icon("attr_spell" if spell else "attr_trap")
 	if tall:
-		Art.box(self, rect, Color("1c1230"), Art.LINE, 5)
+		Art.box(self, rect, Art.CELL, Art.LINE, 5)
 		draw_texture_rect(texture, Rect2(rect.get_center() - Vector2(orb / 2.0, orb / 2.0 + 10), Vector2(orb, orb)), false)
 		Art.label(self, title, rect.get_center() + Vector2(0, orb / 2.0 + 6), 13, Art.INK, 0.5, rect.size.x - 8, 8)
 		return

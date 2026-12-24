@@ -1,11 +1,15 @@
 extends RefCounted
-## Campos modernos de Yugi (LauncherSettings.field), dibujados por tools/modern_fields.py. Ocupan el
-## sitio de las imagenes fie_* con sus mismas medidas, asi que el resto del duelo no los distingue.
+## Campos modernos (LauncherSettings.field), dibujados por tools/modern_fields.py (Yugi) y
+## tools/modern_fields_kaiba.py (Kaiba). Ocupan el sitio de las imagenes fie_* con sus mismas
+## medidas, asi que el resto del duelo no los distingue.
 
 const PATH := "res://assets/fields/%s_%s.webp"
 const BARE_PATH := "res://assets/fields/bare_%s"  # el centro sin el ojo tallado
 const BARE := Vector2i(600, 702)                    # su sitio en la imagen (BARE de modern_fields.py)
 const SIZE := Vector2i(570, 600)
+## Mesas de Kaiba: una magia de campo es su suelo con el marco de la mesa encima.
+const FRAMED := ["arena", "torre", "virtual", "orbital", "cubo", "steel"]
+const NORMAL := "normal"
 
 static var _textures := {}        # ruta -> ImageTexture
 static var _loading := {}         # ruta -> Thread que devuelve la Image
@@ -20,9 +24,27 @@ static func path(style: String, terrain: String) -> String:
 	return PATH % [style, terrain]
 
 
-static func _read(file: String, without_eye: bool) -> Image:
+static func _open(file: String) -> Image:
 	var image := Image.new()
-	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(file)) != OK: return null
+	return image if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(file)) == OK else null
+
+
+static func _read(file: String, without_eye: bool) -> Image:
+	var parts := file.get_file().get_basename().split("_")
+	if parts[0] in FRAMED:
+		var floor_image := _open(PATH % ["floor", parts[1]]) if parts[1] != NORMAL else _open(file)
+		if floor_image == null: return null
+		if parts[1] != NORMAL:
+			var frame := _open(PATH % [parts[0], "frame"])
+			if frame == null: return null
+			floor_image.convert(Image.FORMAT_RGBA8)
+			frame.convert(Image.FORMAT_RGBA8)
+			floor_image.blend_rect(frame, Rect2i(Vector2i.ZERO, frame.get_size()), Vector2i.ZERO)
+			floor_image.convert(Image.FORMAT_RGB8)
+		floor_image.generate_mipmaps()
+		return floor_image
+	var image := _open(file)
+	if image == null: return null
 	if without_eye:
 		var patch := Image.new()
 		if patch.load_webp_from_buffer(FileAccess.get_file_as_bytes(BARE_PATH % file.get_file())) == OK:
@@ -37,6 +59,11 @@ static func request(file: String) -> void:
 	if _textures.has(file) or _loading.has(file): return
 	var thread := Thread.new()
 	if thread.start(_read.bind(file, bare)) == OK: _loading[file] = thread
+
+
+## Si `texture` ya no tendria que esperar al hilo.
+static func ready(file: String) -> bool:
+	return _textures.has(file) or not _loading.has(file) or not _loading[file].is_alive()
 
 
 static func texture(file: String) -> Texture2D:

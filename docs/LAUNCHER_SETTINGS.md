@@ -42,6 +42,10 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Campo** (solo Yugi): Egipcio, Limpio u Original. Los dos modernos tienen una mesa por cada
   magia de campo. Las imágenes son propias, las dibuja `tools/modern_fields.py` y van en
   `game/assets/fields`; las casillas no cambian de sitio (`duel_modern_field.gd`).
+- **Campo** (Kaiba): Arena KC, Torre KC, Mundo virtual, Estación orbital, Cubo cuántico, Limpio u
+  Original. Cada magia de campo cambia el suelo que se ve bajo las casillas y alrededor de la mesa.
+  Las imágenes son propias, las dibuja `tools/modern_fields_kaiba.py`. Mano, Cámara, Barra de fases,
+  Panel de carta, Retratos, Daño, Ambiente y Color de atributo también funcionan con Kaiba.
 - **Color de atributo** (solo Yugi; no en el tutorial ni la demo): la casilla de cada monstruo boca
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
 - **Ambiente del campo** (solo Yugi; no en el tutorial ni la demo): con una magia de campo activa,

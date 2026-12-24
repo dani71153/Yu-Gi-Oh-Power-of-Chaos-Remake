@@ -24,6 +24,21 @@ void fragment() {
 }
 """
 
+## El relevo de casillas de Kaiba con las mesas modernas: lo de fuera de las casillas se funde al final.
+const CELLS_CODE := """
+shader_type canvas_item;
+uniform sampler2D target_image : filter_linear_mipmap, repeat_disable;
+uniform sampler2D brush_mask : filter_nearest, repeat_disable;
+uniform float rest = 0.0;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	COLOR = tint * mix(texture(TEXTURE, UV), texture(target_image, UV), max(texture(brush_mask, UV).r, rest));
+}
+"""
+
 ## Magias de campo modernas (duel_spell_families.gd): la mesa nueva se descubre en circulo.
 const SWEEP_CODE := """
 shader_type canvas_item;
@@ -53,6 +68,7 @@ var _wipe := ShaderMaterial.new()
 var _joey_wipe := ShaderMaterial.new()
 var _kaiba_transition: RefCounted
 var _kaiba_wipe := ShaderMaterial.new()
+var _cells_wipe := ShaderMaterial.new()
 ## Desplazamiento de la cortinilla mezclado entre ticks de la presentacion.
 var _blend := NativeBlend.new()
 var _displacement := 0
@@ -81,6 +97,8 @@ void fragment() {
 """
 	_joey_wipe.shader = joey_shader
 	_kaiba_wipe.shader = joey_shader
+	_cells_wipe.shader = Shader.new()
+	_cells_wipe.shader.code = CELLS_CODE
 	add_child(_base)
 	add_child(_field)
 
@@ -100,9 +118,9 @@ static func _texture(game: String, filename: String) -> Texture2D:
 	var assets := _assets()
 	return assets.texture("%s/duel/field/%s.png" % [game, filename])
 
-## Campo moderno de Yugi elegido en los ajustes; "" = el original.
+## Campo moderno elegido en los ajustes; "" = el original.
 static func modern_style(game: String) -> String:
-	if game != "yugi": return ""
+	if game not in ["yugi", "kaiba"]: return ""
 	var style: String = Engine.get_main_loop().root.get_node("LauncherSettings").field
 	return "" if style == "original" else style
 
@@ -196,6 +214,15 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		_base.visible = false
 		_field.texture = texture_for(game, previous_terrain)
 		_field.visible = _field.texture != null
+		if modern_style(game) != "":
+			# Hasta que el hilo acaba de abrir la mesa nueva se ve la de antes.
+			var file := ModernField.path(modern_style(game), NAMES[target_terrain])
+			_field.material = _cells_wipe if ModernField.ready(file) else null
+			if _field.material == null: return
+			_cells_wipe.set_shader_parameter("target_image", texture_for(game, target_terrain))
+			_cells_wipe.set_shader_parameter("brush_mask", _kaiba_transition.texture)
+			_cells_wipe.set_shader_parameter("rest", smoothstep(288.0, 384.0, float(counter)))
+			return
 		_field.material = _kaiba_wipe
 		_kaiba_wipe.set_shader_parameter("target_image", texture_for(game, target_terrain))
 		_kaiba_wipe.set_shader_parameter("brush_mask", _kaiba_transition.texture)

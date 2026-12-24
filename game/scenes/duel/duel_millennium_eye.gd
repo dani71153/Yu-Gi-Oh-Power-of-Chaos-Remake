@@ -37,7 +37,7 @@ var _power := 0.0
 
 
 static func available() -> bool:
-	return LauncherSettings.millennium_eye != "original" and LauncherSettings.centered_phase_bar and LauncherSettings.phase_split
+	return LauncherSettings.game != "kaiba" and LauncherSettings.millennium_eye != "original" and LauncherSettings.centered_phase_bar and LauncherSettings.phase_split
 
 
 func _init() -> void:

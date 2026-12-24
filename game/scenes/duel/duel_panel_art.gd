@@ -1,16 +1,29 @@
 extends RefCounted
-## Piezas del panel izquierdo moderno de Yugi (LauncherSettings.card_panel): iconos dibujados por
+## Piezas del panel izquierdo moderno de Yugi y Kaiba (LauncherSettings.card_panel): iconos dibujados por
 ## tools/panel_icons.py, retratos de los duelistas y recuadro de LP. Lo usan duel_card_panel.gd,
 ## DuelLifePoints y portrait_picker.gd.
 
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 const ICON := "res://assets/panel/%s.webp"
-const GOLD := Color("c9962f")
-const YELLOW := Color("ffd14d")
-const INK := Color("f5edd9")
-const MUTED := Color("b9aacb")
-const FILL := Color("130c22")
-const LINE := Color("5a4630")
+## Colores de cada juego: morado y oro en Yugi, acero y cian en Kaiba (use_skin).
+const SKINS := {
+	"yugi": {"GOLD": "c9962f", "YELLOW": "ffd14d", "INK": "f5edd9", "MUTED": "b9aacb", "FILL": "130c22", "LINE": "5a4630",
+		"BACK": "0e0918", "CELL": "1c1230", "RAISED": "2a1c44", "WELL": "0c0717", "TRACK": "2a1e40"},
+	"kaiba": {"GOLD": "8fb4d6", "YELLOW": "7fd6ff", "INK": "eef5fc", "MUTED": "9db4cc", "FILL": "0d1624", "LINE": "35506e",
+		"BACK": "080d16", "CELL": "142238", "RAISED": "1f3654", "WELL": "070c15", "TRACK": "1b2c44"},
+}
+static var GOLD := Color(SKINS["yugi"]["GOLD"])
+static var YELLOW := Color(SKINS["yugi"]["YELLOW"])
+static var INK := Color(SKINS["yugi"]["INK"])
+static var MUTED := Color(SKINS["yugi"]["MUTED"])
+static var FILL := Color(SKINS["yugi"]["FILL"])
+static var LINE := Color(SKINS["yugi"]["LINE"])
+static var BACK := Color(SKINS["yugi"]["BACK"])
+static var CELL := Color(SKINS["yugi"]["CELL"])
+static var RAISED := Color(SKINS["yugi"]["RAISED"])
+static var WELL := Color(SKINS["yugi"]["WELL"])
+static var TRACK := Color(SKINS["yugi"]["TRACK"])
+static var skin := "yugi"
 const LIFE_SIZE := Vector2(216.7, 52)
 const LIFE_AT := [Vector2(6.7, 541.3), Vector2(6.7, 6.7)]   # jugador y rival
 ## Por debajo de aqui el agua del original se vuelve roja (DuelLifePoints).
@@ -21,12 +34,16 @@ const PORTRAIT_SIZE := 192
 ## Cara de Yugi en el dibujo del tutorial y recuadro de la ilustracion en una carta (fracciones).
 const YUGI_FILE := "yugi/tutorial/bustup/yugi_t_r01.png"
 const YUGI_FACE := Rect2(38.0 / 320.0, 48.0 / 525.0, 190.0 / 320.0, 190.0 / 525.0)
+## Kaiba, del dibujo que sale al empezar el duelo (739x559).
+const KAIBA_FILE := "kaiba/bust_up/kaiba_bu/start_2#.png"
+const KAIBA_FACE := Rect2(398.0 / 739.0, 94.0 / 559.0, 188.0 / 739.0, 188.0 / 559.0)
 const CARD_ART := Rect2(0.15, 0.215, 0.70, 0.4828)
 ## Mismo orden que los textos: es, en, de, fr, it, ja.
 const LANGUAGES := ["s", "e", "g", "f", "i", "j"]
 const TEXT := {
 	"you": ["Tú", "You", "Du", "Toi", "Tu", "あなた"],
 	"rival": ["Yugi", "Yugi", "Yugi", "Yugi", "Yugi", "遊戯"],
+	"rival_kaiba": ["Kaiba", "Kaiba", "Kaiba", "Kaiba", "Kaiba", "海馬"],
 	"level": ["Nivel %d", "Level %d", "Stufe %d", "Niveau %d", "Livello %d", "レベル%d"],
 	"spell": ["Magia", "Spell", "Zauber", "Magie", "Magia", "魔法"],
 	"trap": ["Trampa", "Trap", "Falle", "Piège", "Trappola", "罠"],
@@ -36,6 +53,22 @@ const TEXT := {
 static var _icons := {}
 static var _portraits := {}
 static var _serif: Font
+
+
+static func use_skin(game: String) -> void:
+	skin = game if SKINS.has(game) else "yugi"
+	var tones: Dictionary = SKINS[skin]
+	GOLD = Color(tones["GOLD"])
+	YELLOW = Color(tones["YELLOW"])
+	INK = Color(tones["INK"])
+	MUTED = Color(tones["MUTED"])
+	FILL = Color(tones["FILL"])
+	LINE = Color(tones["LINE"])
+	BACK = Color(tones["BACK"])
+	CELL = Color(tones["CELL"])
+	RAISED = Color(tones["RAISED"])
+	WELL = Color(tones["WELL"])
+	TRACK = Color(tones["TRACK"])
 
 
 static func text(key: String) -> String:
@@ -58,7 +91,7 @@ static func own_portrait_path() -> String:
 	return Paths.settings_path().get_base_dir().path_join("portrait.webp")
 
 
-## Retrato "yugi", "own" (imagen del jugador) o el id interno de una carta; null si no se puede.
+## Retrato "yugi", "kaiba", "own" (imagen del jugador) o el id interno de una carta; null si no se puede.
 static func portrait(key: String) -> Texture2D:
 	if not _portraits.has(key): _portraits[key] = _load_portrait(key)
 	return _portraits[key]
@@ -80,9 +113,10 @@ static func _load_portrait(key: String) -> Texture2D:
 		image = Image.load_from_file(own_portrait_path())
 	else:
 		var source: Texture2D
-		if key == "yugi":
-			if Assets.exists(YUGI_FILE): source = Assets.texture(YUGI_FILE)
-			area = YUGI_FACE
+		if key in ["yugi", "kaiba"]:
+			var file := YUGI_FILE if key == "yugi" else KAIBA_FILE
+			if Assets.exists(file): source = Assets.texture(file)
+			area = YUGI_FACE if key == "yugi" else KAIBA_FACE
 		else:
 			if not CardDB.by_id(int(key)).is_empty(): source = CardDB.card_texture(int(key))
 			area = CARD_ART
@@ -94,11 +128,13 @@ static func _load_portrait(key: String) -> Texture2D:
 	image.clear_mipmaps()
 	image.convert(Image.FORMAT_RGBA8)
 	image.resize(PORTRAIT_SIZE, PORTRAIT_SIZE, Image.INTERPOLATE_LANCZOS)
-	if key == "yugi":
-		# El dibujo viene recortado: lleva detras un fondo morado.
+	if key in ["yugi", "kaiba"]:
+		# El dibujo viene recortado: lleva detras un fondo morado, o azul para Kaiba.
+		var top := Color("1e1446" if key == "yugi" else "0c1c36")
+		var bottom := Color("641e82" if key == "yugi" else "2f6fae")
 		var back := Image.create(PORTRAIT_SIZE, PORTRAIT_SIZE, false, Image.FORMAT_RGBA8)
 		for y in PORTRAIT_SIZE:
-			back.fill_rect(Rect2i(0, y, PORTRAIT_SIZE, 1), Color("1e1446").lerp(Color("641e82"), float(y) / PORTRAIT_SIZE))
+			back.fill_rect(Rect2i(0, y, PORTRAIT_SIZE, 1), top.lerp(bottom, float(y) / PORTRAIT_SIZE))
 		back.blend_rect(image, Rect2i(0, 0, PORTRAIT_SIZE, PORTRAIT_SIZE), Vector2i.ZERO)
 		image = back
 	image.generate_mipmaps()
@@ -121,6 +157,7 @@ static func save_own_portrait(file: String) -> bool:
 static func release() -> void:
 	_icons.clear()
 	_portraits.clear()
+	use_skin("yugi")
 
 
 # --- dibujo ------------------------------------------------------------------------------------
@@ -184,19 +221,19 @@ static func portrait_frame(canvas: CanvasItem, rect: Rect2, texture: Texture2D, 
 	canvas.draw_style_box(style, rect.grow(0.5))
 
 
-## Retrato de un jugador: el rival es Yugi salvo en LAN, donde solo se sabe su nombre.
+## Retrato de un jugador: el rival es el del juego salvo en LAN, donde solo se sabe su nombre.
 static func duelist_portrait(p: int) -> Texture2D:
 	if p == 0:
 		var own := portrait(LauncherSettings.player_portrait)
 		return own if own != null else portrait("34")   # el Mago Oscuro del mazo inicial
-	return null if Game.duel_mode == 3 and Lan.active() else portrait("yugi")
+	return null if Game.duel_mode == 3 and Lan.active() else portrait(skin)
 
 
 static func duelist_name(p: int) -> String:
 	if Game.duel_mode == 3 and Lan.active():
 		var value: String = Lan.local_name if p == 0 else Lan.remote_name
 		if value.strip_edges() != "": return value
-	return text("you" if p == 0 else "rival")
+	return text("you" if p == 0 else ("rival_kaiba" if skin == "kaiba" else "rival"))
 
 
 ## Recuadro de LP. `tint` tiñe la cifra mientras cambia y `marks` son los 3 duelos del match:
@@ -217,11 +254,11 @@ static func life_box(canvas: CanvasItem, at: Vector2, p: int, lp: int, with_port
 	label(canvas, "LP", at + Vector2(left, 29.5), 10, YELLOW)
 	for i in marks.size():
 		var dot := at + Vector2(left + 21.0 + i * 10.0, 30)
-		var fill: Color = [Color("2a1e40"), Color("59c35b"), Color("c8433c"), Color("9a93a6"), YELLOW][marks[i]]
+		var fill: Color = [TRACK, Color("59c35b"), Color("c8433c"), Color("9a93a6"), YELLOW][marks[i]]
 		canvas.draw_circle(dot, 3.6, fill, true, -1.0, true)
 		canvas.draw_arc(dot, 3.6, 0, TAU, 24, LINE if marks[i] == 0 else GOLD, 0.8, true)
 	var track := Rect2(at + Vector2(left, 41.3), Vector2(right - left, 4.7))
-	box(canvas, track, Color("2a1e40"), Color.TRANSPARENT, 2, 0)
+	box(canvas, track, TRACK, Color.TRANSPARENT, 2, 0)
 	var part := clampf(lp / 8000.0, 0.0, 1.0)
 	if lp > 0: box(canvas, Rect2(track.position, Vector2(maxf(4.0, track.size.x * part), track.size.y)),
 		Color("e2483c") if low else Color("5aa8ff"), Color.TRANSPARENT, 2, 0)

@@ -194,7 +194,8 @@ func _panel_rect() -> Rect2:
 
 func _rows() -> Array:
 	var rows: Array = TAB_ROWS[_tab]
-	return rows if _mobile_controls() else rows.filter(func(key: String) -> bool: return key != "touch")
+	# El ojo del milenio es de Yugi: las mesas de Kaiba llevan su emblema.
+	return rows.filter(func(key: String) -> bool: return (key != "touch" or _mobile_controls()) and (key != "millennium_eye" or panel_game != "kaiba"))
 
 
 func _focused_key() -> String:
@@ -550,7 +551,7 @@ func _cycle_option(key: String, step: int) -> void:
 			var cameras := LauncherSettings.CAMERAS
 			LauncherSettings.camera = cameras[wrapi(cameras.find(LauncherSettings.camera) + step, 0, cameras.size())]
 		"field":
-			var fields := LauncherSettings.FIELDS
+			var fields := LauncherSettings.fields()
 			LauncherSettings.field = fields[wrapi(fields.find(LauncherSettings.field) + step, 0, fields.size())]
 		"field_damage":
 			LauncherSettings.field_damage = not LauncherSettings.field_damage
@@ -764,7 +765,7 @@ func _tooltip_text() -> String:
 	match _tip_key:
 		"sound": return Tips.text("unmute" if muted else "mute", Assets.lang)
 		"update": return Tips.text("update", Assets.lang) % Updates.available if update_available else ""
-	return Tips.text(_tip_key, Assets.lang)
+	return Tips.text("field_kaiba" if _tip_key == "field" and panel_game == "kaiba" else _tip_key, Assets.lang)
 
 
 func _draw_tooltip() -> void:
@@ -864,7 +865,9 @@ func _draw_panel() -> void:
 		"card_viewer": ("Vista nueva" if spanish else "New view") if LauncherSettings.modern_card_viewer else "Original",
 		"hand_style": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizado" if spanish else "Custom"}[LauncherSettings.hand_style],
 		"camera": {"master": "Master Duel", "links": "Duel Links", "original": "Original", "custom": "Personalizada" if spanish else "Custom"}[LauncherSettings.camera],
-		"field": {"egyptian": "Egipcio" if spanish else "Egyptian", "clean": "Limpio" if spanish else "Clean", "original": "Original"}[LauncherSettings.field],
+		"field": {"egyptian": "Egipcio" if spanish else "Egyptian", "clean": "Limpio" if spanish else "Clean", "original": "Original",
+			"arena": "Arena KC" if spanish else "KC Arena", "torre": "Torre KC" if spanish else "KC Tower", "virtual": "Mundo virtual" if spanish else "Virtual world",
+			"orbital": "Estación orbital" if spanish else "Orbital station", "cubo": "Cubo cuántico" if spanish else "Quantum cube", "steel": "Limpio" if spanish else "Clean"}[LauncherSettings.field],
 		"field_damage": ("Sí" if spanish else "On") if LauncherSettings.field_damage else "No" if spanish else "Off",
 		"attribute_glow": ("Sí" if spanish else "On") if LauncherSettings.attribute_glow else "No" if spanish else "Off",
 		"card_panel": {"sheet": "Ficha" if spanish else "Card sheet", "large": "Carta grande" if spanish else "Large card", "original": "Original"}[LauncherSettings.card_panel],
