@@ -1046,6 +1046,7 @@ func _shown_lp() -> Array:
 		var initial_kaiba := game == "kaiba" and value == 0 and _duel.executed <= 1 and (_duel.cmd_op() & 0xfff) != 0x10
 		if _visual != null and (initial_kaiba or (_visual.active.get("mode", "") == "lp_total" and _visual.active.get("p", -1) == p)):
 			value = _visual.displayed_lp[p]
+		elif _visual != null and _visual.paid_lp.has(p): value = _visual.paid_lp[p]
 		out.append(value)
 	return out
 

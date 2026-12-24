@@ -131,6 +131,7 @@ func reset(duel: Duel) -> void:
 	_phase_was_battle = false
 	draw_phase = DEALING
 	_lp_number = {}
+	paid_lp = {}
 	_shade_on = false
 	_shade_c = 0
 	_start_banner_shade = false
@@ -1471,6 +1472,7 @@ func _battle_event(kind: String, e: Dictionary, p: int) -> void:
 var _phase_was_battle := false
 ## Número retenido del objeto de LP por jugador: zona, cantidad e inicio del rebote.
 var _lp_number := {}
+var paid_lp := {}                  # LP que una capa ya ha contado; valen hasta que llega lp_total
 
 
 ## Sombreado de pantalla (DAT_005af884, modo 0; FUN_00464490): lo activan el rotulo de inicio
@@ -2142,6 +2144,11 @@ func _begin() -> void:
 		# 0x100: la cifra del combate ya lleva ese tiempo a la vista y empieza a contar en el acto.
 		var delay := int(active.get("count_delay", 32))
 		if settled and not active.has("count_delay"): delay = clampi(32 - (visual_tick - int(_lp_number[active["p"]].get("start", visual_tick))), 0, 32)
+		if paid_lp.has(active["p"]):
+			paid_lp.erase(active["p"])
+			displayed_lp[active["p"]] = active["to"]
+			active["remaining_amount"] = 0
+			delay = 0
 		active["count_delay"] = delay
 		active["frames"] = delay + lp_ticks(absi(int(active["remaining_amount"])))
 		_lp_number.erase(active["p"])

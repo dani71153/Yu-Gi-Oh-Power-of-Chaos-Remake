@@ -70,11 +70,16 @@ const TAUT := 0.42              # la cadena engancha la trampa
 const TEAR := 0.75              # y la arranca
 const SNAP := 1.05              # hasta que se rompe
 const PATIENCE := 25.0
+## Lo que otra capa puede alargar (duel_spell_families_kaiba.gd): tics de cada tramo, momentos de
+## ese tramo y segundos que el dibujo se queda despues.
+const SPANS := {"equip": EQUIP, "field": FIELD, "held": HELD, "arrives": ARRIVES, "wave": WAVE,
+	"equipped": BOOST, "trapped": BOOST, "arrows": ARROWS, "blow": BLOW, "erase": ERASE, "snap": SNAP, "break": BREAK}
 
 var stats: DuelCardStats           # ATK y DEF reales
 var field: Node2D                  # duel_field_visual.gd: descubre la mesa nueva
 var attack: Node2D                 # duel_attack_fx.gd: pone los cristales y la sacudida
 var life: Node2D                   # duel_life_points.gd: caja de LP ancha o estrecha
+var spans := SPANS
 var _time := 0.0
 var _nature := Nature.new()
 var _it := {}                      # efecto en curso; "go" = segundos desde que el motor lo resuelve, -1 antes
@@ -139,13 +144,13 @@ func notice(event: Dictionary) -> int:
 			var b := int(event["b"])
 			if (b >> 8) & 15 > 4: return 0
 			_aim(b & 1, (b >> 8) & 15)
-			var ticks := _paced(EQUIP, _it["speed"])
-			event["sounds"] = [[int(ticks * ARRIVES), _visual.game + "/voice/internal/equip.wav"]]
+			var ticks := _paced(spans["equip"], _it["speed"])
+			event["sounds"] = [[int(ticks * float(spans["arrives"])), _visual.game + "/voice/internal/equip.wav"]]
 			return _claim(event, ticks)
 		"field_change":
 			if kind != "field" or int(event.get("terrain", 0)) == 0 or field == null: return 0
 			field.begin_sweep(_it["at"])
-			return _claim(event, _paced(FIELD, _it["speed"]))
+			return _claim(event, _paced(spans["field"], _it["speed"]))
 		"change_position":
 			if kind != "stop": return 0
 			var z := clampi(int(event.get("zone", 0)), 0, 4)
@@ -191,7 +196,7 @@ func take_down(p: int, z: int) -> bool:
 	_it["seed"] = randi()
 	_spend(p, z, object)
 	_visual.table.revision += 1
-	_visual.wait_for(_paced(HELD, _it["speed"]))
+	_visual.wait_for(_paced(spans["held"], _it["speed"]))
 	Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 	return true
 
@@ -237,35 +242,35 @@ func _advance(delta: float, real: float) -> void:
 		elif float(_it["u"]) >= 0.0: _it["u"] = 1.0
 	var go: float = _it["go"]
 	var u: float = _it["u"]
-	var limit := BLOW
+	var limit: float = spans["blow"]
 	match str(_it["kind"]):
 		"equip":
-			if go < 0.0 and u >= ARRIVES: _it["go"] = 0.0
+			if go < 0.0 and u >= float(spans["arrives"]): _it["go"] = 0.0
 			if go >= 0.0:
 				_lift_monster(go < 0.45)
 				# El motor suma el equipo un poco despues de que llegue.
 				if not _it.has("told") and _gain(_it["cell"][0], _it["cell"][1]) != [0, 0]: _it["told"] = go
-			limit = maxf(BOOST, float(_it.get("told", 0.0)) + TEXT)
+			limit = maxf(spans["equipped"], float(_it.get("told", 0.0)) + TEXT)
 		"field":
-			if go < 0.0 and u >= WAVE:
+			if go < 0.0 and u >= float(spans["wave"]):
 				_it["go"] = 0.0
 				_it["arrows"] = _helped()
-			if u >= WAVE and not _it.has("open"):
+			if u >= float(spans["wave"]) and not _it.has("open"):
 				field.sweep(_radius())
 				if u >= 1.0:
 					_it["open"] = true
 					field.end_sweep()
-			limit = ARROWS + FIELD * (1.0 - WAVE) / NativeClock.HZ
+			limit = float(spans["arrows"]) + int(spans["field"]) * (1.0 - float(spans["wave"])) / NativeClock.HZ
 		"rein", "wall":
 			if go < 0.0: _watch_gain()
 			else: _lift_monster(go < 0.55)
-			limit = BOOST
+			limit = spans["trapped"]
 		"stop":
 			if go < 0.0 and u >= 1.0: _it["go"] = 0.0
 			limit = 0.35
 		"despell", "untrap":
-			if go >= (SNAP if _it["kind"] == "untrap" else ERASE) and not _it.has("snapped"): _snap()
-			limit = BREAK
+			if go >= float(spans["snap" if _it["kind"] == "untrap" else "erase"]) and not _it.has("snapped"): _snap()
+			limit = spans["break"]
 	if go > limit:
 		_drop()
 		return
@@ -285,7 +290,13 @@ func _watch_gain() -> void:
 		_aim(key / 5, key % 5)
 		_it["go"] = 0.0
 		Audio.play_sfx(_visual.game + "/voice/internal/equip.wav")
+		_gained()
 		return
+
+
+## Una trampa de ATK o DEF acaba de cambiar las cifras de su monstruo.
+func _gained() -> void:
+	pass
 
 
 ## Monstruos a la vista a los que el terreno cambia las cifras: {at, up}.
@@ -587,7 +598,8 @@ func _draw_boost_light(tall: float) -> void:
 # --- campos ------------------------------------------------------------------------------------
 
 func _radius() -> float:
-	var f := clampf((float(_it["u"]) - WAVE) / (1.0 - WAVE), 0.0, 1.0)
+	var from: float = spans["wave"]
+	var f := clampf((float(_it["u"]) - from) / (1.0 - from), 0.0, 1.0)
 	return REACH * (0.35 * f + 0.65 * f * f)
 
 
