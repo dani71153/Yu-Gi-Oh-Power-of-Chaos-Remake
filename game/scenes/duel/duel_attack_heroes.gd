@@ -19,12 +19,16 @@ const FACING := {"mag": 1.0, "cal": 0.0, "dra": -1.0, "gai": -1.0, "cur": -1.0, 
 const TRAVEL_WAY := {"gai": -1.0, "cur": 1.0}
 const SCALE := {"mag": 1.0, "cal": 1.05, "dra": 1.1, "gai": 0.95, "cur": 1.15, "cha": 1.05, "tri": 0.92, "cel": 0.9, "kur": 0.72}
 ## Parte del golpe (0-1) en que llega a la carta
-const HIT_AT := {"mag": 0.2, "cal": 0.12, "dra": 0.22, "gai": 0.14, "cur": 0.2, "cha": 0.1, "tri": 0.1, "cel": 0.08, "kur": 0.1}
+const HIT_AT := {"mag": 0.32, "cal": 0.12, "dra": 0.22, "gai": 0.14, "cur": 0.2, "cha": 0.1, "tri": 0.1, "cel": 0.08, "kur": 0.1}
 const HERO_END := [1.05, 0.6]           # segundos del golpe: completo y corto
 const LANCE := Vector2(-0.79, 0.61)     # las lanzas de Gaia, como en su ilustracion
 const LANCE_TONE := Color(0.62, 0.74, 1.0)
 const CELT_TONES := [Color(0.4, 1.0, 0.65, 0.4), Color(0.8, 1.0, 0.88, 0.9), Color.WHITE]
 const STAFF_TIP := Vector2(0.957, 0.452)    # punta del baculo de Dark Magician en su ilustracion
+## Dark Magician ataca a distancia: espera junto a su propia carta (respecto a `_perch`, y su
+## tamaño) y lanza una esfera negra en arco (Pen 201).
+const MAGE_SIDE := Vector2(-128, 22)
+const MAGE_SIZE := 1.0
 const MOUTH := Vector2(0.168, 0.444)        # boca de Blue-Eyes
 ## Contornos de las figuras, en fracciones de la ilustracion (_temp_claude/contornos.py)
 const MAGICIAN := [
@@ -121,9 +125,9 @@ func _pose() -> Dictionary:
 	var stand := _stand()
 	var k: float = stand[1] / 167.0
 	var home: Vector2 = stand[0]
-	var ready: Vector2 = home + READY[kind] * k
-	if kind == "cha": ready.y = maxf(ready.y, 40.0)
+	var ready := _ready_at()
 	var size: float = stand[1] * SCALE[kind]
+	if kind == "mag" and not _it["direct"]: size = float(perch[1]) * MAGE_SIZE
 	if _it["step"] == "fly":
 		var f: float = _it["f"]
 		var go := smoothstep(0.0, 0.75, f)
@@ -149,7 +153,11 @@ func _pose() -> Dictionary:
 			at = ready.lerp(home + Vector2(0, -12) * k, ease(smoothstep(0.0, HIT_AT[kind], u), 2.2))
 			turn = 0.1 * sin(u * 9.0) * (1.0 - back)
 		"tri": at = ready + Vector2(0, -34) * k * sin(clampf(u / 0.24, 0.0, 1.0) * PI)
-		"mag": turn = -0.1 * sin(clampf(u / 0.35, 0.0, 1.0) * PI)
+		"mag":
+			# Alza el baculo al lanzar y retrocede un poco con el empujon.
+			var kick := sin(clampf(u / HIT_AT[kind], 0.0, 1.0) * PI)
+			turn = -0.12 * kick
+			at = ready + (ready - hit).normalized() * 8.0 * k * smoothstep(HIT_AT[kind] * 0.6, HIT_AT[kind], u) * (1.0 - smoothstep(0.4, 0.6, u))
 		"dra": at = ready + Vector2(10, -4) * k * sin(clampf(u / 0.5, 0.0, 1.0) * PI)
 		"cel":
 			at = home + Vector2(120, -34) * k
@@ -174,6 +182,18 @@ func _pose() -> Dictionary:
 	return {"at": at, "size": size, "turn": turn * (1.0 - back), "tint": Color(Color.WHITE.lerp(DUSK, back), alpha * (1.0 - smoothstep(0.35, 1.0, back))), "squash": squash}
 
 
+## Donde espera la figura a dar su golpe: ante el rival o, Dark Magician, junto a su carta.
+func _ready_at() -> Vector2:
+	var kind := str(_it["kind"])
+	if kind == "mag" and not _it["direct"]:
+		var perch := _perch()
+		return Vector2(perch[0]) + MAGE_SIDE * float(perch[1]) / 138.0
+	var stand := _stand()
+	var ready: Vector2 = stand[0] + READY[kind] * float(stand[1]) / 167.0
+	if kind == "cha": ready.y = maxf(ready.y, 40.0)
+	return ready
+
+
 ## -1 si la figura va en espejo para mirar hacia su golpe.
 func _flip() -> float:
 	var kind := str(_it["kind"])
@@ -181,8 +201,7 @@ func _flip() -> float:
 	if face == 0.0: return 1.0
 	var way: float = TRAVEL_WAY.get(kind, 0.0)
 	if way == 0.0:
-		var stand := _stand()
-		var ready: Vector2 = stand[0] + READY[kind] * float(stand[1]) / 167.0
+		var ready := _ready_at()
 		way = signf(Vector2(_it.get("prey", _it.get("hit", ready))).x - ready.x)
 	return -1.0 if way != 0.0 and way != face else 1.0
 
@@ -296,17 +315,43 @@ func _draw_ether() -> void:
 			_stream(_ether, path, 22.0 * n, 14.0 * n, Color(0.35, 0.62, 1.0, 0.9 * left))
 			_stream(_ether, path, 11.0 * n, 7.0 * n, Color(0.75, 0.9, 1.0, left))
 			_stream(_ether, path, 4.0 * n, 2.6 * n, Color(1, 1, 1, left))
-	if kind == "mag" and step in ["fly", "blow"]:
-		# La magia negra viaja de la punta del baculo a la carta.
-		var u := _done() if step == "blow" else 0.0
-		var from := _source(STAFF_TIP)
-		if step == "blow" and u < HIT_AT["mag"] + 0.05:
-			var go := smoothstep(0.0, HIT_AT["mag"], u)
-			var orb := from.lerp(_it["hit"], ease(go, 1.6))
-			_stream(_ether, _wavy(from, orb, 5.0 * _n(), 1.5, 1.0, 16), 3.0 * _n(), 9.0 * _n(), Color(0.7, 0.25, 1.0, 0.8))
+	if kind == "mag" and step == "blow":
+		# Estela de humo violeta tras la esfera negra.
+		var u := _done()
+		var at := HIT_AT["mag"] as float
+		var left := 1.0 - smoothstep(at, at + 0.12, u)
+		if left > 0.0:
+			var path: Array = []
+			for i in 12: path.append(_orb_at(maxf(u - 0.012 * (11 - i), 0.0)))
+			_stream(_ether, path, 2.0 * _n(), 13.0 * _n(), Color(0.45, 0.15, 0.7, 0.55 * left))
 
 
 # --- piezas ------------------------------------------------------------------------------------
+
+## La esfera de Dark Magician: de la punta del baculo a la carta, en arco.
+func _orb_at(u: float) -> Vector2:
+	var from := _source(STAFF_TIP)
+	var hit: Vector2 = _it["hit"]
+	var k := ease(smoothstep(0.0, HIT_AT["mag"], u), 1.4)
+	var bend := from.lerp(hit, 0.5) - Vector2(0, minf(90.0, from.distance_to(hit) * 0.3))
+	return from.lerp(bend, k).lerp(bend.lerp(hit, k), k)
+
+
+## Esfera negra: nucleo oscuro (cara) o borde magenta, halo y remolinos (brillo).
+func _dark_orb(at: Vector2, radius: float, alpha: float, face: bool) -> void:
+	if alpha <= 0.0 or radius < 0.5: return
+	if face:
+		_face.draw_circle(at, radius, Color(0.03, 0.0, 0.06, 0.95 * alpha))
+		return
+	var tone: Color = _it["tone"]
+	_blob(_shine, at, Vector2.ONE * radius * 6.0, Color(0.5, 0.15, 0.85, 0.6 * alpha))
+	_hoop(at, radius, 1.0, Color(1.0, 0.4, 0.9, alpha), maxf(1.2, radius * 0.18))
+	for i in 3:
+		var arm := PackedVector2Array()
+		for j in 10:
+			var q := j / 9.0
+			arm.append(at + Vector2.from_angle(_time * 5.0 + i * TAU / 3.0 + q * 2.0) * radius * (1.15 + 0.4 * q) * Vector2(1, 0.8))
+		_shine.draw_polyline(arm, Color(tone.lightened(0.3), 0.7 * alpha), 1.2, true)
 
 ## Tamaño del golpe en la mesa: 1 con la carta rota, menos contra el escudo o si cae.
 func _n() -> float:
@@ -393,6 +438,7 @@ func _hero_fly_face() -> void:
 		"gai", "tri": _dust(Vector2(pose["at"]) + Vector2(0, 40) * near, Vector2(60, 26) * near, f, 16, 22.0 * near, Color(DIRT, 0.5))
 		"cal": _storm(_it["prey"], near, smoothstep(0.3, 1.0, f) * 0.8)
 		"cha": _dust(_it["prey"], Vector2(70, 26) * near, smoothstep(0.5, 1.0, f), 12, 20.0 * near, Color(0.6, 0.7, 0.55, 0.4))
+		"mag": _dark_orb(_on_figure(pose, STAFF_TIP), 0.045 * float(pose["size"]) * smoothstep(0.35, 1.0, f), smoothstep(0.35, 1.0, f), true)
 
 
 func _hero_fly_shine() -> void:
@@ -402,10 +448,11 @@ func _hero_fly_shine() -> void:
 	var tone: Color = _it["tone"]
 	match str(_it["kind"]):
 		"mag":
-			var tip := _on_figure(pose, STAFF_TIP)
-			_blob(_shine, tip, Vector2(40, 40) * near * smoothstep(0.3, 1.0, f), Color(tone, 0.8))
-			_blob(_shine, tip, Vector2(14, 14) * near * smoothstep(0.3, 1.0, f), Color(1, 0.9, 1, 1))
-			_draw_rune_ring_shine(_it["prey"], 56.0 * near * smoothstep(0.4, 1.0, f), 0.8 * smoothstep(0.4, 1.0, f), _time * 2.0)
+			# Carga la esfera en la punta del baculo, sobre su circulo de runas.
+			var charge := smoothstep(0.35, 1.0, f)
+			var size: float = pose["size"]
+			_dark_orb(_on_figure(pose, STAFF_TIP), 0.045 * size * charge, charge, false)
+			_draw_rune_ring_shine(Vector2(pose["at"]) + Vector2(0, 0.42) * size, 0.42 * size * smoothstep(0.2, 0.7, f), 0.7 * smoothstep(0.2, 0.7, f), _time * 2.0)
 		"dra":
 			var mouth := _on_figure(pose, MOUTH)
 			var charge := smoothstep(0.35, 1.0, f)
@@ -463,8 +510,9 @@ func _hero_blow_face() -> void:
 	match str(_it["kind"]):
 		"mag":
 			# Un hueco oscuro que se traga la carta, con su aro de luz.
+			if u < at: _dark_orb(_orb_at(u), lerpf(10.0, 15.0, u / at) * n, 1.0, true)
 			var hole := smoothstep(at, at + 0.1, u) * (1.0 - smoothstep(0.55, 0.8, u))
-			_face.draw_circle(hit, 16.0 * n * hole, Color(0.04, 0.0, 0.08, 0.9 * hole))
+			_face.draw_circle(hit, 20.0 * n * hole, Color(0.04, 0.0, 0.08, 0.9 * hole))
 		"cal":
 			_storm(hit, n, 1.0 - smoothstep(0.55, 0.95, u))
 			_puff(hit + Vector2(0, -6) * n, 70.0 * n * _after(0.6), _time, 0.5 * (1.0 - _after(0.6)), Color(0.25, 0.24, 0.28))
@@ -491,7 +539,8 @@ func _hero_blow_shine() -> void:
 	if flash > 0.0: _blob(_shine, hit, Vector2(130, 110) * n, Color(tone, 0.7 * flash))
 	match str(_it["kind"]):
 		"mag":
-			_draw_rune_ring_shine(hit, 70.0 * n * smoothstep(0.0, at, u), 0.9 * (1.0 - smoothstep(0.5, 0.8, u)), _time * 2.0)
+			if u < at: _dark_orb(_orb_at(u), lerpf(10.0, 15.0, u / at) * n, 1.0, false)
+			_draw_rune_ring_shine(hit, 70.0 * n * smoothstep(at - 0.05, at + 0.1, u), 0.9 * (1.0 - smoothstep(0.5, 0.8, u)), _time * 2.0)
 			var burst := _after(0.4)
 			if burst > 0.0 and burst < 1.0:
 				for i in 12:
@@ -499,7 +548,7 @@ func _hero_blow_shine() -> void:
 					var reach := (70.0 + 30.0 * sin(i * 2.7)) * n * ease(burst, 0.4)
 					_zap(hit + Vector2.from_angle(a) * 14.0 * n, hit + Vector2(cos(a), sin(a) * 0.8) * reach, int(_it["seed"]) + i + int(_time * 15.0) % 2, 1.4 * n, 1.0 - burst, tone if i % 2 else Color(0.5, 0.2, 1.0))
 			var hole := smoothstep(at, at + 0.1, u) * (1.0 - smoothstep(0.55, 0.8, u))
-			_hoop(hit, 17.0 * n, 1.0, Color(1.0, 0.45, 0.95, 0.9 * hole), 1.6 * n)
+			_hoop(hit, 21.0 * n, 1.0, Color(1.0, 0.45, 0.95, 0.9 * hole), 1.6 * n)
 			_sparks_from(hit, Vector2(0, -1), _after(0.5), 26, 110.0 * n)
 		"cal":
 			var cloud := _cloud_at(hit, n)
