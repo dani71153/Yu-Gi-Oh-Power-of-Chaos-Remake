@@ -41,7 +41,7 @@ OWN_ASSETS |= {f"game/assets/panel/kaiba_{name}.webp{suffix}" for suffix in ("",
                for name in ("classic", "classic_life", "hologram", "hologram_life", "quantum", "quantum_life", "digits", "phase_capsule", "phase_rail", "phase_track")}
 # Drawn by tools/duel_menu_kaiba.py, exported the same way.
 OWN_ASSETS |= {f"game/assets/panel/kaiba_menu_{name}.webp{suffix}" for suffix in ("", ".import")
-               for name in ("window", "console", "reactor", "visor", "parts")}
+               for name in ("window", "console", "reactor", "visor", "bus", "parts")}
 # Drawn by tools/field_damage.py, exported the same way.
 OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ["smoke", "marks_0", "marks_1"] + [f"{m}_{t}" for m in ("cracks", "slabs", "glow", "haze") for t in ("0", "1", "hit")]}

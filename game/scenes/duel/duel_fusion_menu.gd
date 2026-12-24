@@ -6,9 +6,15 @@ extends "res://scenes/duel/duel_pick_menu.gd"
 
 const Holo := preload("res://scenes/duel/duel_card_holo.gdshader")
 const CONSOLE := Rect2(285, 72, 480, 406)
-const PROJECTED := Rect2(392 - 178 * RATIO / 2, 149, 178 * RATIO, 178)
-const CORE := Vector2(462, 232)
-const SOCKETS := {2: [188.0, 276.0], 3: [150.0, 226.0, 302.0]}
+const AXIS := 226.0                 # altura comun del monstruo, el nudo de la conexion y el grupo de materiales
+const PROJECTED := Rect2(392 - 178 * RATIO / 2, AXIS - 89, 178 * RATIO, 178)
+const SOCKETS := {2: [AXIS - 44, AXIS + 44], 3: [AXIS - 76, AXIS, AXIS + 76]}
+## Conexion (kaiba_menu_bus): sitio de la pieza, nudo y extremos.
+const BUS := Rect2(452, AXIS - 86, 78, 172)
+const HUB := Vector2(491, AXIS)
+const BUS_START := 459.0
+const BUS_END := 523.0
+const BUS_BEND := 9.0
 const TRAY := Rect2(306, 380, 248, 80)
 const BUTTON := Rect2(591, 403, 146, 34)
 const REACTOR := Vector2(335, 112)  # esquina de sus aros; el rotulo va en HEADING
@@ -168,23 +174,15 @@ func _draw_console() -> void:
 	var heights: Array = SOCKETS.get(parts.size(), [])
 	for i in heights.size():
 		var y: float = heights[i]
-		var tone := Color(GREEN, 0.95) if _scan >= 0.25 * i else Color(GREEN, 0.25)
-		var path := PackedVector2Array([Vector2(528, y), Vector2(505, y), Vector2(488, lerpf(y, CORE.y, 0.35)), Vector2(488, CORE.y), CORE])
-		Digital.neon(self, path, Color("39c6ff") * Color(1, 1, 1, tone.a), 1.5)
-		var pulse := _along(path, fposmod(_time * 0.7 + i * 0.31, 1.0))
-		draw_circle(pulse, 4.5, Color(CYAN, 0.3), true, -1.0, true)
-		draw_circle(pulse, 2.0, Color.WHITE, true, -1.0, true)
 		part(self, "socket", Vector2(636.5, y))
-		draw_circle(Vector2(528, y), 3.2, tone, true, -1.0, true)
 		var box := Rect2(Vector2(551, y) - Vector2(57 * RATIO, 57) / 2.0, Vector2(57 * RATIO, 57))
 		card(self, parts[i]["id"], box, CYAN, 1.0 if _spot(Rect2(528, y - 34, 217, 68), "part", i, parts[i]["id"]) else 0.0)
 		Art.label(self, _name_of(CardDB.by_id(parts[i]["id"])), Vector2(580, y - 13), 11, INK, 0.0, 158, 8)
 		var place: String = _texts["short"][0] if parts[i]["hand"] else _texts["field"]
 		chip(self, place, Vector2(586.0 + Art._width(Art.font(), place, 9) / 2.0, y + 11), Color("5dffb8"), 9)
 		Art.label(self, _texts["ready"], Vector2(735, y + 11), 10, Color("5dffb8"), 1.0)
-	draw_circle(CORE, 7.0, Color(CYAN, 0.3), true, -1.0, true)
-	draw_circle(CORE, 4.0, Color("bff2ff"), true, -1.0, true)
 	_draw_projected(self, option, PROJECTED)
+	_draw_bus(heights)
 	_spot(PROJECTED, "big", 0, option["id"])
 	chip(self, _values(option), Vector2(392, 352), Color("9fe4ff"), 12)
 	_draw_tray()
@@ -193,6 +191,49 @@ func _draw_console() -> void:
 	if hot: draw_rect(BUTTON.grow(-3), Color(0.6, 0.9, 1.0, 0.16))
 	Art.label(self, _texts["fuse"], BUTTON.get_center(), 15, Color.WHITE, 0.5, 134, 9)
 	Art.label(self, _texts["peek"], Vector2(664, 452), 9, Color("7fa8cf"), 0.5, 186, 7)
+
+
+## La luz sale del monstruo hacia los materiales al cambiar de fusion; despues los pulsos vuelven de todos
+## a la vez, se juntan en el nudo y entran como uno solo.
+func _draw_bus(heights: Array) -> void:
+	if heights.is_empty(): return
+	var size := BUS.size + Vector2(PAD, PAD) * 2.0
+	draw_texture_rect_region(sheet("bus"), Rect2(BUS.position - Vector2(PAD, PAD), size), Rect2(Vector2(0.0 if heights.size() == 3 else size.x, 0) * SCALE, size * SCALE))
+	var start := Vector2(BUS_START, AXIS)
+	var out := clampf(_scan * 3.0, 0.0, 1.0)
+	var spread := clampf(_scan * 1.5 - 0.5, 0.0, 1.0)
+	var beat := fposmod(_time * 0.55, 1.0)
+	Digital.neon(self, PackedVector2Array([start, start.lerp(HUB - Vector2(9, 0), out)]), CYAN, 1.5)
+	for y: float in heights:
+		var way := signf(y - AXIS)
+		var path := PackedVector2Array([HUB + Vector2(9, 0), Vector2(BUS_END, y)]) if way == 0.0 else \
+			PackedVector2Array([HUB + Vector2(0, 9 * way), Vector2(HUB.x, y - BUS_BEND * way), Vector2(HUB.x + BUS_BEND, y), Vector2(BUS_END, y)])
+		if spread > 0.0: Digital.neon(self, _upto(path, spread), CYAN, 1.5)
+		if _scan >= 1.0 and beat < 0.65: _pulse(_along(path, 1.0 - beat / 0.65))
+		var ready := Color(GREEN, 0.95 if _scan >= 1.0 else 0.25)
+		draw_circle(Vector2(BUS_END + 2.0, y), 4.6, Color(ready, ready.a * 0.25), true, -1.0, true)
+		draw_circle(Vector2(BUS_END + 2.0, y), 2.4, ready, true, -1.0, true)
+	if _scan >= 1.0 and beat >= 0.7: _pulse((HUB - Vector2(9, 0)).lerp(start, (beat - 0.7) / 0.3))
+	var flare := maxf(0.0, 1.0 - absf(beat - 0.68) * 7.0) if _scan >= 1.0 else 0.0
+	draw_circle(HUB, 4.4 + 2.0 * flare, Color(CYAN, 0.3 + 0.3 * flare), true, -1.0, true)
+	draw_circle(HUB, 2.6, CYAN.lerp(Color.WHITE, 0.45 + 0.55 * flare), true, -1.0, true)
+
+
+func _pulse(at: Vector2) -> void:
+	draw_circle(at, 3.8, Color(CYAN, 0.35), true, -1.0, true)
+	draw_circle(at, 1.7, Color.WHITE, true, -1.0, true)
+
+
+static func _upto(path: PackedVector2Array, t: float) -> PackedVector2Array:
+	var out := PackedVector2Array([path[0]])
+	var left := 0.0
+	for i in path.size() - 1: left += path[i].distance_to(path[i + 1]) * t
+	for i in path.size() - 1:
+		var step := path[i].distance_to(path[i + 1])
+		out.append(path[i].lerp(path[i + 1], minf(left / maxf(step, 0.001), 1.0)))
+		left -= step
+		if left <= 0.0: break
+	return out
 
 
 static func _along(path: PackedVector2Array, t: float) -> Vector2:

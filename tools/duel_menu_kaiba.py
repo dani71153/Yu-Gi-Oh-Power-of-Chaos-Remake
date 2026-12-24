@@ -8,10 +8,11 @@ para su sombra y su luz:
     kaiba_menu_console.webp  consola de fusion (480x406)
     kaiba_menu_reactor.webp  aros del reactor con su haz (380x330) y, debajo, su rotulo (340x30)
     kaiba_menu_visor.webp    visor de materiales (406x66)
+    kaiba_menu_bus.webp      conexion de los materiales con la fusion: para tres (78x172) y para dos (78x108)
     kaiba_menu_parts.webp    piezas sueltas: ver PARTS
 Las leen duel_pick_menu.gd, duel_fusion_menu.gd y duel_fusion_visor.gd.
 
-    python tools/duel_menu_kaiba.py [window console reactor visor parts]
+    python tools/duel_menu_kaiba.py [window console reactor visor bus parts]
 """
 import sys
 
@@ -83,6 +84,30 @@ def reactor():
     m = np.maximum(inside(rim), inside(h - 2.5)); return np.concatenate([cutout(s, m, 95, 70, 380, 330), cutout(s, m, 95, 440, 380, 30)])
 
 
+def bus():
+    """Conducto de acero con canal de luz: tronco, nudo y ramas iguales arriba y abajo."""
+    s = Surface(rgb("0a1424")); m = np.zeros((H, W), F); cy, steel = 200, ramp("8ea6c0", "f1f6fc", smooth(.2, .85, fractal(81, 120, 5)))
+
+    def wire(points):
+        d = np.full((H, W), 1e3, F)
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            t = np.clip(((X - ax) * (bx - ax) + (Y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+            d = np.minimum(d, np.hypot(X - ax - t * (bx - ax), Y - ay - t * (by - ay)))
+        return d.astype(F)
+    for x0, reach, middle in ((100, 76, True), (260, 44, False)):
+        hub, end = x0 + 39, x0 + 76
+        d = wire([(end - 3, cy - reach), (hub + 9, cy - reach), (hub, cy - reach + 9), (hub, cy + reach - 9), (hub + 9, cy + reach), (end - 3, cy + reach)])
+        d = np.minimum(d, wire([(x0 + 5, cy), (end - 3 if middle else hub, cy)]))
+        plugs = [chamfer(x0 + 1, cy - 12, x0 + 9, cy + 12, 2)] + [chamfer(end - 7, y - 9, end + 1, y + 9, 2) for y in ([cy - reach, cy, cy + reach] if middle else [cy - reach, cy + reach])]
+        node = np.maximum(np.maximum(abs(X - hub), abs(Y - cy)) - 9, (abs(X - hub) + abs(Y - cy)) - 12.5).astype(F)
+        d = np.maximum(d, 4.2 - np.minimum.reduce(plugs + [node]))      # el conducto acaba donde empieza cada pieza
+        s.plate(d - 4.2, 3, 1.5, color=steel, metal=.6, gloss=.95); s.plate(d - 2.1, -2.4, .8, color=rgb("030c1a"), metal=0); s.lamp(inside(d - .8), "39c6ff", .22)
+        for q in plugs + [node]: s.plate(q, 5, 1.7, color=steel, metal=.6, gloss=.95); m = np.maximum(m, inside(q))
+        for q in plugs: s.plate(q + 2.4, -2, .8, color=rgb("04122a"), metal=.05, gloss=.95)
+        s.plate(node + 3.4, -3, 1, color=rgb("04122a"), metal=.05, gloss=.95); s.lamp(line(node + 3.8, .6), "39c6ff", .7); m = np.maximum(m, inside(d - 4.2))
+    return np.concatenate([cutout(s, m, 100, 114, 78, 172), cutout(s, m, 260, 114, 78, 172)], 1)
+
+
 def visor():
     s = Surface(rgb("0a1424")); o = chamfer(82, 100, 488, 166, 10); titanium(s, o, 8, 3.5)
     i = chamfer(88, 106, 482, 160, 7); s.plate(i, -5, 1.2, color=rgb("061429"), metal=.05, gloss=.9); s.lamp(line(i + 1.4, .8), "2f9dff", .8)
@@ -107,7 +132,7 @@ def parts():
     out = cutout(s, m, 14, 46, 520, 230); return out
 
 
-JOBS = {"window": window, "console": console, "reactor": reactor, "visor": visor, "parts": parts}
+JOBS = {"window": window, "console": console, "reactor": reactor, "visor": visor, "bus": bus, "parts": parts}
 
 if __name__ == "__main__":
     for job in sys.argv[1:] or JOBS:
