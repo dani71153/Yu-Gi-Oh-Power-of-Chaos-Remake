@@ -236,7 +236,9 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_spell_fx = _layer_of("spell_fx", "spell_kaiba").new()
 				add_child(_spell_fx)
 			_spell_fx.style = _visual.spell_style
-			if "look" in _spell_fx: _spell_fx.look = LauncherSettings.spell_look
+			if "look" in _spell_fx:
+				_spell_fx.look = LauncherSettings.spell_look
+				_spell_fx.trap_look = LauncherSettings.trap_look
 			_spell_fx.tempo = LauncherSettings.EFFECT_SPEEDS[LauncherSettings.effect_speed]
 			_spell_fx.attack = _attack_fx
 			_spell_fx.families.stats = _card_stats

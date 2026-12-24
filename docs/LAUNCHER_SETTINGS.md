@@ -134,6 +134,8 @@ esquina superior; el selector redundante del panel se ha retirado.
   haz y la deshace en cubos; Circuito manda corriente por los canales de la mesa y la carta sube como
   un chip. Las trampas son una alerta roja con los dos (`duel_spell_kaiba.gd`). En Kaiba, Ayudas del
   cursor está en la pestaña Mesa.
+- **Estilo de trampa** (solo Kaiba, pestaña Efectos): Centro sube la carta al medio de la pantalla;
+  Casilla hace la misma alerta sobre su sitio, con la mesa a la vista, y dura menos.
 - **Velocidad de efectos** (Yugi y Kaiba): Rápida (1,4×), Normal o Pausada (0,65×). Ritmo de las
   animaciones de magias y trampas; los tiempos que marca el motor no cambian.
 - **Sacrificio** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas

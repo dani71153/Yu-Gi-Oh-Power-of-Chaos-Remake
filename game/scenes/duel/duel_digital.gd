@@ -4,6 +4,7 @@ extends RefCounted
 ## pantalla salvo donde dice "mesa".
 
 const Paint := preload("res://scenes/duel/duel_card_paint.gd")
+const Art := preload("res://scenes/duel/duel_panel_art.gd")
 const Fx := preload("res://scenes/duel/duel_fx_layer.gd")
 const Hologram := preload("res://scenes/duel/duel_hologram.gdshader")
 const CYAN := Color(0.27, 0.84, 1.0)
@@ -325,3 +326,98 @@ static func light_material() -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = Hologram
 	return out
+
+
+# --- efectos de cada carta (Pen de Kaiba, K17) ---------------------------------------------------
+
+## Rayo en angulos rectos y diagonales, como una pista de circuito.
+static func bolt(canvas: CanvasItem, from: Vector2, to: Vector2, color: Color, width: float, seed_at: int, power: float) -> void:
+	if power <= 0.01: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_at
+	var path := PackedVector2Array([from])
+	var bend := minf(from.distance_to(to) * 0.05, 13.0)
+	for i in range(1, 7):
+		var at := from.lerp(to, i / 7.0)
+		var last := path[path.size() - 1]
+		path.append(Vector2(last.x, lerpf(last.y, at.y, 0.72)))
+		path.append(Vector2(at.x + (1.0 if rng.randf() < 0.5 else -1.0) * bend * rng.randf_range(0.5, 1.4), at.y))
+	path.append(Vector2(to.x, lerpf(path[path.size() - 1].y, to.y, 0.6)))
+	path.append(to)
+	neon(canvas, path, Color(color, 0.9 * power), width)
+	canvas.draw_polyline(path, Color(1, 1, 1, power), width * 0.45, true)
+	for i: int in [4, 8]:
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var end := path[i] + Vector2(side * bend * rng.randf_range(1.2, 2.2), bend * 1.5)
+		neon(canvas, PackedVector2Array([path[i], Vector2(end.x, path[i].y + bend * 0.7), end]), Color(color, 0.7 * power), maxf(width * 0.35, 0.8))
+		canvas.draw_rect(Rect2(end - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), Color(1, 1, 1, power))
+
+
+## Doble helice en pantalla. `front` elige la mitad que pasa por delante o la de detras.
+static func helix(canvas: CanvasItem, foot: Vector2, tall: float, radius: float, turn: float, front: bool, a_tone: Color, b_tone: Color, power: float) -> void:
+	if power <= 0.01 or tall < 2.0: return
+	for strand in 2:
+		var tone := a_tone if strand == 0 else b_tone
+		var run := PackedVector2Array()
+		for i in 65:
+			var angle := i / 64.0 * 3.2 * PI + turn + strand * PI
+			var here := (sin(angle) >= 0.0) == front
+			if here: run.append(foot + Vector2(cos(angle) * radius, -tall * i / 64.0 + sin(angle) * radius * 0.16))
+			if (not here or i == 64) and run.size() > 1: neon(canvas, run, Color(tone, power * (1.0 if front else 0.5)), 2.0 if front else 1.4)
+			if not here: run.clear()
+	for i in range(1, 16):
+		var angle := i / 16.0 * 3.2 * PI + turn
+		var side := Vector2(cos(angle) * radius, sin(angle) * radius * 0.16)
+		var middle := foot - Vector2(0, tall * i / 16.0)
+		if not front:
+			canvas.draw_line(middle - side, middle, Color(b_tone, 0.55 * power), 1.0, true)
+			canvas.draw_line(middle, middle + side, Color(a_tone, 0.55 * power), 1.0, true)
+		for way: float in [-1.0, 1.0]:
+			if (sin(angle) * way >= 0.0) == front: canvas.draw_circle(middle + side * way, 2.0 if front else 1.4, Color(1, 1, 1, power), true, -1.0, true)
+
+
+## Contornos de la casilla que suben: `t` 0-1.
+static func rising(canvas: CanvasItem, at: Vector2, color: Color, t: float, tall: float, power: float, count := 5) -> void:
+	for i in count:
+		var f := t - i * 0.12
+		if f > 0.0 and f < 1.0: neon(canvas, closed(octagon(at, 1.0 + 0.05 * i, tall * f)), Color(color, power * (1.0 - f)), 1.4)
+
+
+## Trozo `uv` de una textura en un cuadrilatero.
+static func part(canvas: CanvasItem, q: PackedVector2Array, texture: Texture2D, uv: Rect2, tint: Color) -> void:
+	if texture == null or tint.a <= 0.01: return
+	var colors := PackedColorArray([tint, tint, tint, tint])
+	for y in 4:
+		for x in 4:
+			var points := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var f := (Vector2(x, y) + corner) / 4.0
+				uvs.append(uv.position + f * uv.size)
+				points.append(spot(q, f.x, f.y))
+			canvas.draw_primitive(points, colors, uvs, texture)
+
+
+## Rotulo luminoso centrado, con sombra para que se lea sobre las cartas.
+static func caption(canvas: CanvasItem, value: String, at: Vector2, size: int, color: Color) -> void:
+	if color.a <= 0.01: return
+	var face := Art.font()
+	var place := at + Vector2(-Art._width(face, value, size) / 2.0, (face.get_ascent(size) - face.get_descent(size)) / 2.0)
+	canvas.draw_string_outline(face, place, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0.01, 0.04, 0.8 * color.a))
+	canvas.draw_string(face, place, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+## Puas de luz alrededor de un punto.
+static func rays(canvas: CanvasItem, at: Vector2, count: int, near: float, far: float, color: Color, seed_at: int, power: float) -> void:
+	if power <= 0.01: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_at
+	for i in count:
+		var way := Vector2.from_angle(rng.randf() * TAU)
+		var from := near * rng.randf_range(0.7, 1.3)
+		canvas.draw_line(at + way * from, at + way * (from + (far - near) * rng.randf()), Color(color if i % 3 > 0 else Color.WHITE, power * rng.randf_range(0.4, 1.0)), rng.randf_range(0.8, 2.0), true)
+
+
+## Texto de estos efectos en el idioma del juego.
+static func word(texts: Dictionary) -> String:
+	return texts.get(Assets.lang, texts["e"])

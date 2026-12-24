@@ -76,6 +76,9 @@ var spell_style := "auto"
 ## Duelo de Kaiba: como se activa una magia (duel_spell_kaiba.gd).
 const SPELL_LOOKS := ["projector", "circuit"]
 var spell_look := "projector"
+## Y una trampa: en el centro de la pantalla o sin salir de su casilla.
+const TRAP_LOOKS := ["center", "cell"]
+var trap_look := "center"
 ## Duelo de Yugi: ritmo de esas animaciones.
 const EFFECT_SPEEDS := {"fast": 1.4, "normal": 1.0, "slow": 0.65}
 var effect_speed := "normal"
@@ -210,6 +213,8 @@ func reload_preferences() -> void:
 	if spell_style not in SPELL_STYLES: spell_style = "auto"
 	spell_look = str(config.get_value("launcher", "spell_look", "projector"))
 	if spell_look not in SPELL_LOOKS: spell_look = "projector"
+	trap_look = str(config.get_value("launcher", "trap_look", "center"))
+	if trap_look not in TRAP_LOOKS: trap_look = "center"
 	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
 	if not EFFECT_SPEEDS.has(effect_speed): effect_speed = "normal"
 	field_ambient = bool(config.get_value("launcher", "field_ambient", true))
@@ -317,6 +322,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "card_hop", card_hop)
 	config.set_value("launcher", "spell_style", spell_style)
 	config.set_value("launcher", "spell_look", spell_look)
+	config.set_value("launcher", "trap_look", trap_look)
 	config.set_value("launcher", "effect_speed", effect_speed)
 	config.set_value("launcher", "field_ambient", field_ambient)
 	config.set_value("launcher", "hover_aids", hover_aids)

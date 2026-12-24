@@ -70,7 +70,7 @@ func _init() -> void:
 	_under.draw.connect(_draw_under)
 	add_child(_under)
 	move_child(_under, 0)
-	stars = Stars.new()
+	stars = _star_layer()
 	add_child(stars)
 	families = Families.new()
 	add_child(families)
@@ -78,6 +78,11 @@ func _init() -> void:
 	add_child(tricks)
 	monsters = Monsters.new()
 	add_child(monsters)
+
+
+## Capa de las cinco magias grandes; Kaiba pone la suya.
+func _star_layer() -> Node2D:
+	return Stars.new()
 
 
 func setup(visual: Node2D) -> void:
@@ -231,7 +236,8 @@ func _take_down(p: int, z: int) -> int:
 			Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 		"pit":
 			if p == int(_effect["p"]): return 0
-			_pits.append({"at": DuelGeometry.zone(p, z), "pose": _rest(p, z, object), "texture": texture, "age": 0.0, "speed": _effect["speed"], "seed": randi()})
+			_pits.append({"at": DuelGeometry.zone(p, z), "pose": _rest(p, z, object), "texture": texture, "age": 0.0, "speed": _effect["speed"], "seed": randi(),
+				"card": int(object["card"]), "from": [int(_effect["p"]), int(_effect["z"])]})
 			_effect = {}
 			Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 		"mirror":
@@ -532,6 +538,14 @@ func _swirled(it: Dictionary, age: float) -> PackedVector2Array:
 	return quad
 
 
+func _draw_swallowed(it: Dictionary) -> void:
+	for k in 5: Paint.card(_face, _swirled(it, float(it["age"]) - 0.035 * (5 - k)), it["texture"], Color(0.75, 0.5, 1.0, 0.08 + 0.05 * k))
+	var quad := _swirled(it, it["age"])
+	var left := 1.0 - smoothstep(0.85, 1.0, float(it["age"]))
+	Paint.glow(_face, quad, VIOLET, 0.9 * left)
+	Paint.card(_face, quad, it["texture"], Color(0.86, 0.76, 1.0, left))
+
+
 # --- dibujo: Trap Hole -------------------------------------------------------------------------
 
 ## El suelo se agrieta, se abre bajo el monstruo, este cae y el agujero se cierra.
@@ -667,8 +681,13 @@ func _draw_beams() -> void:
 
 # --- dibujo ------------------------------------------------------------------------------------
 
+## Cuanto se oscurece la mesa durante la activacion.
+func _veil() -> float:
+	return 1.0 if _act.get("full", false) else 0.4
+
+
 func _draw() -> void:
-	var dark := 0.3 * _power() * (1.0 if _act.get("full", false) else 0.4)
+	var dark := 0.3 * _power() * _veil()
 	if not _hole.is_empty(): dark = maxf(dark, 0.42 * float(_hole["open"]))
 	if not _wall.is_empty(): dark = maxf(dark, 0.32 * float(_wall["open"]))
 	if dark > 0.0: draw_rect(Rect2(DuelGeometry.FIELD_X, 0, 570, 600), Color(0.01, 0.0, 0.04, dark))
@@ -705,12 +724,7 @@ func _draw_act_shine(power: float) -> void:
 
 func _draw_face() -> void:
 	for it: Dictionary in _pits: _draw_pit(it)
-	for it: Dictionary in _falling:
-		for k in 5: Paint.card(_face, _swirled(it, float(it["age"]) - 0.035 * (5 - k)), it["texture"], Color(0.75, 0.5, 1.0, 0.08 + 0.05 * k))
-		var quad := _swirled(it, it["age"])
-		var left := 1.0 - smoothstep(0.85, 1.0, float(it["age"]))
-		Paint.glow(_face, quad, VIOLET, 0.9 * left)
-		Paint.card(_face, quad, it["texture"], Color(0.86, 0.76, 1.0, left))
+	for it: Dictionary in _falling: _draw_swallowed(it)
 	if not _wall.is_empty(): _draw_wall()
 	for it: Dictionary in _glows: Paint.glow(_face, _quad(_rest(it["p"], it["z"], {})), it["tone"], 1.3 * sin(float(it["age"]) * PI))
 	if _act.get("held", false): _draw_act_face(_power())

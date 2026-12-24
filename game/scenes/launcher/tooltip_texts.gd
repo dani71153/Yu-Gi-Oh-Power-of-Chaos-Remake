@@ -394,6 +394,14 @@ const COPY := {
 		"Duelli di Kaiba: come si attivano le magie. Con Proiettore un fascio costruisce la carta riga per riga; con Circuito la corrente percorre i canali del tavolo e la carta sale come un chip.",
 		"海馬のデュエル：魔法の発動演出です。「プロジェクター」は光がカードを一行ずつ作り、「サーキット」はテーブルの溝を電流が走り、カードがチップのように浮かびます。",
 	],
+	"trap_look": [
+		"Duelos de Kaiba: dónde se activan las trampas. En Centro la carta sube al medio de la pantalla; en Casilla hace lo mismo sin moverse de su sitio, y dura menos.",
+		"Kaiba duels: where traps activate. With Center the card rises to the middle of the screen; with Zone it does the same without leaving its place, and takes less time.",
+		"Kaiba-Duelle: wo Fallen aktiviert werden. Bei Mitte steigt die Karte in die Bildschirmmitte; bei Zone geschieht dasselbe an ihrem Platz und dauert kürzer.",
+		"Duels de Kaiba : où s'activent les pièges. Avec Centre, la carte monte au milieu de l'écran ; avec Zone, elle fait la même chose sans quitter sa place, et plus vite.",
+		"Duelli di Kaiba: dove si attivano le trappole. Con Centro la carta sale in mezzo allo schermo; con Zona fa lo stesso senza lasciare il suo posto, e dura meno.",
+		"海馬のデュエル：罠の発動場所です。「中央」はカードが画面の中央に浮かび、「ゾーン」は置かれた場所のまま同じ演出を短く行います。",
+	],
 	"attack_arrow_kaiba": [
 		"Con el ataque Moderno: la flecha que señala el objetivo. Digital son galones de luz entre dos raíles, Galones va sin raíles y Rayo toma el color del atributo de tu monstruo.",
 		"With the Modern attack: the arrow that marks the target. Digital shows chevrons of light between two rails, Chevrons drops the rails and Beam takes your monster's attribute color.",
