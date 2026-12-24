@@ -8,7 +8,10 @@ const PACE := [0.72, 0.85]         # con uno y con dos: algo mas pausado que el 
 const QUICK := 1.7                 # version corta
 const WIDTH := [104.0, 128.0]
 
+const PARTING := 0.3               # lo que tarda en deshacerse antes de salir al cementerio
+
 var brief := false
+var light: Node2D                  # duel_grave_kaiba.gd; sin el ataque moderno no hay
 var _holo: Node2D
 
 
@@ -34,8 +37,31 @@ func _tick() -> float:
 
 
 func _notice(what: String, p: int, z: int) -> int:
+	# Para invocar, el motor marca antes la carta. Sin marca es el coste o el efecto de otra (Share
+	# the Pain, los rituales) y ningun monstruo vendra a recoger sus cubos.
+	var cost: bool = what == "offer" and not _visual.table.field[p][z].is_empty() and not _visual._taken_at(p, z) and not _chosen(p, z)
 	var ticks := super(what, p, z)
+	if cost: _to_grave(p, z)
 	return ceili(ticks / _pace(mini(z, 2) - 1)) if what == "land" else ticks
+
+
+func _chosen(p: int, z: int) -> bool:
+	return _marks.any(func(mark: Dictionary) -> bool: return mark["p"] == p and mark["z"] == z and not mark["leaving"])
+
+
+## Los cubos de una carta sacrificada sin invocar vuelan al cementerio de su dueño.
+func _to_grave(p: int, z: int) -> void:
+	_visual._tributes[p] = 0       # tampoco cuentan para la siguiente invocacion
+	if _energy.is_empty(): return
+	_energy.pop_back()
+	if light == null: return
+	var object: Dictionary = _visual.table.field[p][z]
+	light.send(int(object.get("owner", p)), int(object.get("card", -1)), _gone[-1]["quad"], PARTING, Vector2(0, -46), 0 if brief else 1)
+
+
+## La carta no vuelve a verse en su casilla mientras sus cubos van de camino.
+func _forget(keep: bool) -> void:
+	super(keep or not _gone.is_empty() or (light != null and light.busy()))
 
 
 func _mark(p: int, z: int) -> void:

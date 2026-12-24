@@ -6,10 +6,13 @@ extends "res://scenes/duel/duel_spell_fx.gd"
 ## LauncherSettings.trap_look "cell" (Pen, K14) no pasan por el centro: crecen sobre su casilla.
 ##
 ## Dark Hole, Trap Hole y Mirror Force se dibujan aqui (Pen, K17); las cinco grandes, en
-## duel_spell_stars_kaiba.gd. Los demas efectos de carta son aun los de siempre.
+## duel_spell_stars_kaiba.gd; las nueve sueltas, en duel_spell_tricks_kaiba.gd; Stop Defense y Block
+## Attack, en duel_spell_families_kaiba.gd. Las demas familias son aun las de siempre.
 
 const Digital := preload("res://scenes/duel/duel_digital.gd")
 const KaibaStars := preload("res://scenes/duel/duel_spell_stars_kaiba.gd")
+const KaibaTricks := preload("res://scenes/duel/duel_spell_tricks_kaiba.gd")
+const KaibaFamilies := preload("res://scenes/duel/duel_spell_families_kaiba.gd")
 const VOID := Color(0.55, 0.35, 1.0)
 const LONG := 50                   # tics de la entera y de la corta
 const BRIEF := 18
@@ -18,6 +21,7 @@ const HEART := Vector2(525, 296)   # centro de la carta grande
 const WIDTH := 174.0
 const NEGATE := 960                # Negate Attack: su escudo para el golpe
 const SHIELD := 1.0
+const ANTI := 1022                 # Anti Raigeki
 
 var look := "projector"
 var trap_look := "center"
@@ -36,6 +40,14 @@ func _init() -> void:
 
 func _star_layer() -> Node2D:
 	return KaibaStars.new()
+
+
+func _family_layer() -> Node2D:
+	return KaibaFamilies.new()
+
+
+func _trick_layer() -> Node2D:
+	return KaibaTricks.new()
 
 
 func reset() -> void:
@@ -63,6 +75,8 @@ func _process(delta: float) -> void:
 
 func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	_staying = trap and trap_look == "cell"
+	# Anti Raigeki se lleva la tormenta: sus marcas no tapan la carta que se activa.
+	if int(event.get("card", -1)) == ANTI: stars.reset()
 	return super(event, z, trap)
 
 

@@ -43,8 +43,9 @@ func busy() -> bool:
 	return not _trips.is_empty()
 
 
-## Una carta rota en `quad` (pantalla) va al cementerio de `owner` tras `wait` segundos.
-func send(owner: int, card: int, quad: PackedVector2Array, wait: float) -> void:
+## Una carta rota en `quad` (pantalla) va al cementerio de `owner` tras `wait` segundos. La luz sale
+## a `off` de su centro; `length` fuerza la version corta (0) o la entera (1).
+func send(owner: int, card: int, quad: PackedVector2Array, wait: float, off := Vector2.ZERO, length := -1) -> void:
 	if _visual == null or card < 0 or quad.size() != 4: return
 	owner &= 1
 	if veil[owner].is_empty():
@@ -52,10 +53,11 @@ func send(owner: int, card: int, quad: PackedVector2Array, wait: float) -> void:
 		veil[owner] = {"count": int(grave["count"]), "top": int(grave["top"])}
 		_visual.table.revision += 1
 	var full := style == "full" or (style == "auto" and _whole < AUTO_FULL)
-	if full and style == "auto": _whole += 1
+	if length >= 0: full = length == 1
+	elif full and style == "auto": _whole += 1
 	# Con cuantas cartas estara ya en el cementerio de verdad.
 	var count: int = veil[owner]["count"] + 1 + _trips.filter(func(trip: Dictionary) -> bool: return trip["p"] == owner).size()
-	_trips.append({"p": owner, "card": card, "quad": quad, "at": _middle(quad), "wait": wait, "age": 0.0,
+	_trips.append({"p": owner, "card": card, "quad": quad, "at": _middle(quad) + off, "wait": wait, "age": 0.0,
 		"full": full, "seed": randi(), "count": count})
 	_refresh()
 

@@ -72,17 +72,25 @@ func _init() -> void:
 	move_child(_under, 0)
 	stars = _star_layer()
 	add_child(stars)
-	families = Families.new()
+	families = _family_layer()
 	add_child(families)
-	tricks = Tricks.new()
+	tricks = _trick_layer()
 	add_child(tricks)
 	monsters = Monsters.new()
 	add_child(monsters)
 
 
-## Capa de las cinco magias grandes; Kaiba pone la suya.
+## Capas de las cinco magias grandes, de las familias y de las nueve sueltas; Kaiba pone las suyas.
 func _star_layer() -> Node2D:
 	return Stars.new()
+
+
+func _family_layer() -> Node2D:
+	return Families.new()
+
+
+func _trick_layer() -> Node2D:
+	return Tricks.new()
 
 
 func setup(visual: Node2D) -> void:

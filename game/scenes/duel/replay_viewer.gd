@@ -219,6 +219,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_tribute_fx.slam = _slam
 				add_child(_tribute_fx)
 			if "brief" in _tribute_fx: _tribute_fx.brief = LauncherSettings.tribute_style == "short"
+			if "light" in _tribute_fx: _tribute_fx.light = _attack_fx.light if _attack_fx != null else null
 			_tribute_fx.setup(_visual)
 		_visual.fusion_style = "original" if LauncherSettings.fusion_style == "original" else "modern"
 		if _visual.fusion_style == "modern":
