@@ -1,5 +1,5 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
-## Sacrificio moderno (LauncherSettings.tribute_style; no existe en el original; solo Yugi): las
+## Sacrificio moderno (LauncherSettings.tribute_style; no existe en el original; Yugi y Kaiba): las
 ## cartas elegidas se levantan sobre un sello, se deshacen en el color de su atributo y esa energia
 ## trae al monstruo nuevo. Con dos sacrificios la entrada es mayor; boca abajo todo va en dorado.
 ##
@@ -96,7 +96,7 @@ func _mark(p: int, z: int) -> void:
 		"color": _tone(int(object["card"]), face), "rise": 0.0, "leaving": false})
 	_visual.offered.append(object)
 	_visual.table.revision += 1
-	Audio.play_sfx("yugi/voice/internal/card_move.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 
 
 ## Las elegidas se deshacen a la vez, aunque el motor las retire una a una.
@@ -112,7 +112,7 @@ func _offer(p: int) -> void:
 		_spend(p, mark["z"], mark["object"])
 		_marks.erase(mark)
 	_total = 0
-	Audio.play_sfx("yugi/voice/internal/ikenie.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/ikenie.wav")
 
 
 func _pose(mark: Dictionary) -> Dictionary:
@@ -183,7 +183,7 @@ func _hit() -> void:
 	_landing["hit"] = true
 	if slam != null: slam.hit(_landing["p"], _landing["z"], _landing["card"], _landing["face"])
 	_after = {"goal": _landing["goal"], "cell": _landing["cell"], "color": _landing["color"], "kind": _landing["kind"], "p": _landing["p"], "age": 0.0, "seed": randi()}
-	Audio.play_sfx("yugi/voice/internal/card_move.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 
 
 # --- dibujo en la piedra -----------------------------------------------------------------------

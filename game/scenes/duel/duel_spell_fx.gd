@@ -1,6 +1,6 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
 ## Activacion moderna de magias y trampas (LauncherSettings.spell_style; no existe en el original;
-## solo Yugi): la magia se levanta sobre un circulo de jeroglificos y la trampa salta rompiendo su
+## Yugi y Kaiba): la magia se levanta sobre un circulo de jeroglificos y la trampa salta rompiendo su
 ## sello. Algunas cartas tienen ademas su propio efecto (SIGNATURES).
 ##
 ## La presentacion avisa con on_spell al activarse (aqui se decide cuantos tics dura) y con
@@ -165,7 +165,7 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	if object.is_empty() or int(object.get("card", -1)) != card: return 0
 	var again := _used.any(func(other: Dictionary) -> bool: return is_same(other, object))
 	if again and style != "full":
-		_glows.append({"p": p, "z": z, "tone": PINK if trap else TEAL, "age": 0.0})
+		_glows.append({"p": p, "z": z, "tone": _accent(trap), "age": 0.0})
 		return AGAIN
 	if not again: _used.append(object)
 	var known := _seen.has(card)
@@ -176,13 +176,27 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	event["spell_tag"] = tag
 	_release()
 	_act = {"p": p, "z": z, "at": DuelGeometry.zone(p, z), "object": object, "texture": CardDB.card_texture(card), "trap": trap,
-		"full": full, "tag": tag, "u": -1.0, "age": 0.0, "held": false, "span": float(_paced(FULL if full else SHORT))}
+		"full": full, "tag": tag, "u": -1.0, "age": 0.0, "held": false, "span": float(_paced(_span_of(full)))}
 	_effect = {}
 	if SIGNATURES.has(card) or family != "":
 		_effect = {"kind": SIGNATURES.get(card, family), "card": card, "p": p, "z": z, "object": object, "age": 0.0, "idle": 0.0, "begun": false, "speed": 1.0 if style == "full" or (style == "auto" and not known) else 2.0}
 	var extra := int(Stars.LEAD.get(_effect.get("kind", ""), 0)) if not _effect.is_empty() else 0
 	if _effect.get("kind", "") == "heart" and float(_effect["speed"]) > 1.0: extra = 0   # sin ilustracion
 	return int(_act["span"]) + (_paced(extra, _effect["speed"]) if extra > 0 else 0)
+
+
+## Tics de la activacion. Kaiba (duel_spell_kaiba.gd) cambia estos tres y los _draw_act_*.
+func _span_of(full: bool) -> int:
+	return FULL if full else SHORT
+
+
+## Momento de la activacion en que arranca el efecto propio de la carta.
+func _cue() -> float:
+	return 0.6
+
+
+func _accent(trap: bool) -> Color:
+	return PINK if trap else TEAL
 
 
 ## El motor destruye una carta. 0 = no es cosa de esta capa, 1 = rota, 2 = tragada (sin cristales).
@@ -214,12 +228,12 @@ func _take_down(p: int, z: int) -> int:
 			if _hole.is_empty(): _open_hole()
 			_hole["idle"] = 0.0
 			_falling.append({"pose": _rest(p, z, object), "texture": texture, "age": 0.0, "turn": 3.1 + 0.15 * z, "speed": _effect["speed"]})
-			Audio.play_sfx("yugi/voice/internal/attack.wav")
+			Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 		"pit":
 			if p == int(_effect["p"]): return 0
 			_pits.append({"at": DuelGeometry.zone(p, z), "pose": _rest(p, z, object), "texture": texture, "age": 0.0, "speed": _effect["speed"], "seed": randi()})
 			_effect = {}
-			Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+			Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 		"mirror":
 			if p == int(_effect["p"]): return 0
 			if _wall.is_empty(): _open_wall()
@@ -304,7 +318,7 @@ func _advance(delta: float) -> void:
 			_visual.offered.append(_act["object"])
 			_visual.table.revision += 1
 		_act["u"] = clampf(_tick() / float(_act["span"]), 0.0, 1.0)
-		if float(_act["u"]) > 0.6: _begin_effect()
+		if float(_act["u"]) > _cue(): _begin_effect()
 	elif float(_act["u"]) >= 0.0:
 		# Termino el tramo: la carta ya esta en su casilla y el circulo se apaga.
 		if _act["held"]:
@@ -665,8 +679,28 @@ func _draw_light() -> void:
 	if not _wall.is_empty(): _blob(_light, _spot(CENTER) - Vector2(0, 40), Vector2(640, 330), Color(0.3, 0.65, 1.0, 0.28 * float(_wall["open"])))
 	var power := _power()
 	if power <= 0.0: return
+	_draw_act_light(power)
+
+
+func _draw_act_light(power: float) -> void:
 	if _act["trap"]: _draw_trap(power)
 	else: _draw_magic(power)
+
+
+func _draw_act_face(power: float) -> void:
+	var quad := _lifted()
+	var tone := PINK if _act["trap"] else TEAL
+	Paint.shade(_face, _quad(_rest(_act["p"], _act["z"], {})), Vector2(3, 6), 0.5)
+	Paint.glow(_face, quad, tone, 1.3 * power)
+	Paint.card(_face, quad, _act["texture"])
+	Paint.glow(_face, quad, tone, 0.35 * power)
+
+
+func _draw_act_shine(power: float) -> void:
+	_motes(_act["at"], 74.0, 190.0 if _act["full"] else 110.0, PINK if _act["trap"] else TEAL, 34 if _act["full"] else 16, 0.9 * power, 4)
+	if _act["trap"]:
+		var flash := 1.0 - clampf(absf(float(_act["u"]) - 0.12) / 0.14, 0.0, 1.0)
+		_blob(_shine, _spot(_act["at"]), Vector2(300, 230) * (0.6 + flash), Color(PINK.lightened(0.4), 0.8 * flash))
 
 
 func _draw_face() -> void:
@@ -679,23 +713,12 @@ func _draw_face() -> void:
 		Paint.card(_face, quad, it["texture"], Color(0.86, 0.76, 1.0, left))
 	if not _wall.is_empty(): _draw_wall()
 	for it: Dictionary in _glows: Paint.glow(_face, _quad(_rest(it["p"], it["z"], {})), it["tone"], 1.3 * sin(float(it["age"]) * PI))
-	if _act.get("held", false):
-		var quad := _lifted()
-		var tone := PINK if _act["trap"] else TEAL
-		var power := _power()
-		Paint.shade(_face, _quad(_rest(_act["p"], _act["z"], {})), Vector2(3, 6), 0.5)
-		Paint.glow(_face, quad, tone, 1.3 * power)
-		Paint.card(_face, quad, _act["texture"])
-		Paint.glow(_face, quad, tone, 0.35 * power)
+	if _act.get("held", false): _draw_act_face(_power())
 
 
 func _draw_shine() -> void:
 	var power := _power()
-	if power > 0.0:
-		_motes(_act["at"], 74.0, 190.0 if _act["full"] else 110.0, PINK if _act["trap"] else TEAL, 34 if _act["full"] else 16, 0.9 * power, 4)
-		if _act["trap"]:
-			var flash := 1.0 - clampf(absf(float(_act["u"]) - 0.12) / 0.14, 0.0, 1.0)
-			_blob(_shine, _spot(_act["at"]), Vector2(300, 230) * (0.6 + flash), Color(PINK.lightened(0.4), 0.8 * flash))
+	if power > 0.0: _draw_act_shine(power)
 	if not _hole.is_empty():
 		_motes(CENTER, 190.0, 24.0, Color(0.75, 0.4, 1.0), 36, 0.9 * float(_hole["open"]), 21)
 		if _hole["closing"]:

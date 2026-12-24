@@ -130,8 +130,8 @@ func _ready() -> void:
 		add_child(_phase_bar)
 		if not is_instance_valid(Game._mobile_pointer):
 			_phase_bar.shortcuts = _phase_shortcuts()
-	var draggable: bool = game == "yugi" and LauncherSettings.drag_cards and not is_instance_valid(Game._mobile_pointer)
-	if game == "yugi" and (LauncherSettings.manual_zones or draggable) and not is_instance_valid(Game._mobile_pointer):
+	var draggable: bool = _modern_game() and LauncherSettings.drag_cards and not is_instance_valid(Game._mobile_pointer)
+	if _modern_game() and (LauncherSettings.manual_zones or draggable) and not is_instance_valid(Game._mobile_pointer):
 		_zone_picker = ZonePicker.new()
 		add_child(_zone_picker)
 	if draggable:
@@ -141,7 +141,7 @@ func _ready() -> void:
 		add_child(_drag)
 	_setup_cursor()
 	# En movil el menu tactil (mobile_pointer.gd) ya simula estos clics: no se duplica.
-	if game == "yugi" and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
+	if _modern_game() and LauncherSettings.card_context_menu and not is_instance_valid(Game._mobile_pointer):
 		_card_menu = CardMenu.new()
 		_card_menu.chosen.connect(_on_card_menu_chosen)
 		_card_menu.dismissed.connect(_card_menu_release)
@@ -162,7 +162,7 @@ func _ready() -> void:
 		_log.visible = true
 		return
 	_duel.manual_zones = _zone_picker != null and LauncherSettings.manual_zones
-	_duel.manual_draw = game == "yugi" and LauncherSettings.manual_draw and not is_instance_valid(Game._mobile_pointer)
+	_duel.manual_draw = _modern_game() and LauncherSettings.manual_draw and not is_instance_valid(Game._mobile_pointer)
 	if checkpoint_enabled:
 		_checkpoint_image = Checkpoint.image_id(_duel)
 	if checkpoint_to_resume.is_empty():
@@ -196,7 +196,7 @@ func _ready() -> void:
 		camera.visual = _visual
 		camera.phase_bar = _phase_bar
 		add_child(camera)
-	if game == "yugi" and (LauncherSettings.usable_cards != "off" or LauncherSettings.summon_marks):
+	if _modern_game() and (LauncherSettings.usable_cards != "off" or LauncherSettings.summon_marks):
 		_usable = preload("res://scenes/duel/duel_usable.gd").new()
 		_usable.style = LauncherSettings.usable_cards
 		_usable.monsters = LauncherSettings.summon_marks
@@ -689,7 +689,7 @@ func _show_list() -> void:
 		return
 	# Mirar el cementerio o el mazo de fusion: vista propia. En movil, la lista original, que es
 	# la que sabe desplazar mobile_pointer.gd.
-	if game == "yugi" and LauncherSettings.modern_card_viewer and CardViewer.handles(_duel.list_open) \
+	if _modern_game() and LauncherSettings.modern_card_viewer and CardViewer.handles(_duel.list_open) \
 			and not is_instance_valid(Game._mobile_pointer):
 		_list_window = CardViewer.new()
 		_list_window.setup(self, _duel, _replay_decks)
@@ -971,7 +971,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_duel.ui_key_cursor = false
 
 
-# --- Robo manual (solo Yugi en PC; no existe en el original) ---------------------------------
+# --- Robo manual (Yugi y Kaiba en PC; no existe en el original) ---------------------------------
 
 ## El motor espera que el jugador robe la carta de su turno.
 func _draw_waiting() -> bool:
@@ -993,7 +993,7 @@ func _draw_input(event: InputEvent) -> bool:
 	return false
 
 
-# --- Eleccion de casilla (solo Yugi en PC; no existe en el original) -------------------------
+# --- Eleccion de casilla (Yugi y Kaiba en PC; no existe en el original) -------------------------
 
 ## El motor espera que el jugador elija donde colocar la carta que esta jugando.
 func _zone_picking() -> bool:
@@ -1010,7 +1010,7 @@ func _zone_key(bit: int) -> void:
 		_zone_picker.move(1 if bit & 0x10 else -1)
 
 
-# --- Menu contextual de acciones (solo Yugi en PC; no existe en el original) -----------------
+# --- Menu contextual de acciones (Yugi y Kaiba en PC; no existe en el original) -----------------
 
 func _card_menu_active() -> bool:
 	return (_card_menu != null or _drag != null) and ((_card_menu != null and _card_menu.is_open()) or not _menu_request.is_empty() \
@@ -1131,7 +1131,7 @@ func _card_menu_release() -> void:
 	_refresh_cursor(true)
 
 
-# --- Arrastrar cartas de la mano (solo Yugi en PC; no existe en el original) -----------------
+# --- Arrastrar cartas de la mano (Yugi y Kaiba en PC; no existe en el original) -----------------
 
 ## Raton y Esc mientras hay una carta pulsada o en el aire. Devuelve true si el evento se queda aqui.
 func _drag_input(event: InputEvent) -> bool:

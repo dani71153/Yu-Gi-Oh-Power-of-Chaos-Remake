@@ -1,6 +1,6 @@
 extends Node
 ## Temblor de los combates (LauncherSettings.shake) y de los monstruos que caen en la mesa
-## (duel_slam.gd, LauncherSettings.slam_force); no existe en el original; solo Yugi. Mueve
+## (duel_slam.gd, LauncherSettings.slam_force); no existe en el original; Yugi y Kaiba. Mueve
 ## unos pixeles lo que se ve de la mesa, o la escena entera en un ataque directo. La amplitud
 ## cae sola y al terminar todo vuelve a su sitio exacto.
 

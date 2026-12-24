@@ -1238,6 +1238,10 @@ func _modern_fusion(d: Dictionary) -> void:
 	elif d["mode"] == "fusion":
 		d["fusion_tag"] = {}
 		_by_layer(d, on_fusion.call("fuse", p, {}, 0))
+		# En la version corta de Kaiba el sonido del revelado se adelanta con el dibujo.
+		var whole := preload("res://scenes/duel/duel_fusion_fx.gd").FUSE_TICKS
+		if int(d["frames"]) != whole:
+			d["sounds"] = d.get("sounds", []).map(func(sound: Array) -> Array: return [maxi(int(sound[0]) * int(d["frames"]) / whole, 1)] + sound.slice(1))
 		d["native_silent"] = false
 		_fused = {"p": p, "card": int(d.get("card", -1))}
 	elif not _fused.is_empty() and d["mode"] == "special" and int(_fused["p"]) == p and int(_fused["card"]) == int(d.get("card", -1)):
@@ -2169,13 +2173,13 @@ func _begin() -> void:
 		sound = {"attack": "card_move", "strike": "attack"}.get(mode, sound)
 		if active.get("star", false):
 			sound = "card_move"
-			active["sounds"] = [[int(active["frames"]) - 3, "yugi/voice/internal/attack.wav"]]
+			active["sounds"] = [[int(active["frames"]) - 3, game + "/voice/internal/attack.wav"]]
 		elif mode == "strike" and int(active["target_zone"]) < 0:
 			sound = "card_move"
-			active["sounds"] = [[DIRECT_WAIT - 2, "yugi/voice/internal/attack.wav"]]
+			active["sounds"] = [[DIRECT_WAIT - 2, game + "/voice/internal/attack.wav"]]
 	elif mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":
 		sound = ""
-		active["sounds"] = [[12, "yugi/voice/internal/attack.wav"]]
+		active["sounds"] = [[12, game + "/voice/internal/attack.wav"]]
 	if mode == "explosion" and _broken_by_layer(active):
 		active["modern_broken"] = true
 		sound = ""

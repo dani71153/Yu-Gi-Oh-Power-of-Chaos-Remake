@@ -152,7 +152,7 @@ func unseal(event: Dictionary, full: bool) -> int:
 	gather["by_layer"] = true
 	gather["frames"] = ticks
 	gather["sounds"] = []
-	for i in 5: gather["sounds"].append([1 + int(ticks * 0.13 * i), "yugi/voice/internal/exodia_a.wav"])
+	for i in 5: gather["sounds"].append([1 + int(ticks * 0.13 * i), _visual.game + "/voice/internal/exodia_a.wav"])
 	_claim(gather, ticks)
 	event.erase("opening_ticks")   # la cortina original taparia el dibujo: oscurece esta capa
 	var total := _paced(int(float(_it["span"]) * NativeClock.HZ))
@@ -160,7 +160,7 @@ func unseal(event: Dictionary, full: bool) -> int:
 	_it["finale"] = event["family_tag"]
 	event["sounds"] = []
 	for cue: Array in [[0.0, "b"], [0.2, "c"], [0.42, "d"], [RAY, "e"]]:
-		event["sounds"].append([maxi(int(total * float(cue[0])), 1), "yugi/voice/internal/exodia_%s.wav" % cue[1]])
+		event["sounds"].append([maxi(int(total * float(cue[0])), 1), _visual.game + "/voice/internal/exodia_%s.wav" % cue[1]])
 	return total
 
 

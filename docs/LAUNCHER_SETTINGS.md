@@ -46,20 +46,20 @@ esquina superior; el selector redundante del panel se ha retirado.
   Original. Cada magia de campo cambia el suelo que se ve bajo las casillas y alrededor de la mesa.
   Las imágenes son propias, las dibuja `tools/modern_fields_kaiba.py`. Mano, Cámara, Barra de fases,
   Panel de carta, Retratos, Daño, Ambiente y Color de atributo también funcionan con Kaiba.
-- **Color de atributo** (solo Yugi; no en el tutorial ni la demo): la casilla de cada monstruo boca
+- **Color de atributo** (Yugi y Kaiba; no en el tutorial ni la demo): la casilla de cada monstruo boca
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
-- **Ambiente del campo** (solo Yugi; no en el tutorial ni la demo): con una magia de campo activa,
+- **Ambiente del campo** (Yugi y Kaiba; no en el tutorial ni la demo): con una magia de campo activa,
   hojas, niebla, burbujas, viento o arena en los bordes, entre la mesa y las cartas
   (`duel_ambient.gd`).
-- **Ayudas del cursor** (solo Yugi; no en el tutorial ni la demo): Modernas u Originales. En
+- **Ayudas del cursor** (Yugi y Kaiba; no en el tutorial ni la demo): Modernas u Originales. En
   Modernas, al señalar un campo, un equipo o una carta continua se iluminan los monstruos a los que
   afecta, con lo que esa carta les da o les quita según el motor, y los equipados llevan un sello
   (`duel_aids.gd`). En Originales salen los iconos azules (`duel_affect.gd`).
-- **Daño en el campo** (solo Yugi; no en el tutorial ni la demo): la mitad de cada jugador se
+- **Daño en el campo** (Yugi y Kaiba; no en el tutorial ni la demo): la mitad de cada jugador se
   agrieta con 6000, 4000, 2000 y 1000 LP o menos, una pérdida de 1000 o más parte la piedra y
   al recuperar LP las grietas se sellan con oro. `tools/field_damage.py` genera los mapas de
   `game/assets/damage` y `duel_field_damage.gdshader` los anima (`duel_field_damage.gd`).
-- **Panel de carta** (solo Yugi): Ficha, Carta grande u Original (`duel_card_panel.gd`). Los
+- **Panel de carta** (Yugi y Kaiba): Ficha, Carta grande u Original (`duel_card_panel.gd`). Los
   modernos enseñan ATK y DEF en grande, en verde o rojo si en el campo han cambiado, y los LP en
   recuadros (`DuelLifePoints.modern`). El tutorial y la demo conservan el original porque
   señalan sitios de ese panel. Los iconos son propios, los dibuja `tools/panel_icons.py` y van en
@@ -67,49 +67,52 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Retratos en los LP** (solo Yugi, con el panel moderno): Yugi sale de los datos del juego; el
   del jugador es la ilustración de una carta o una imagen propia, que se copia como
   `portrait.webp` junto a los ajustes (`portrait_picker.gd`). En LAN el rival lleva su inicial.
-- **Arrastrar cartas** (solo Yugi en PC): se suelta una carta de la mano en una casilla para
+- **Arrastrar cartas** (Yugi y Kaiba en PC): se suelta una carta de la mano en una casilla para
   jugarla; el clic derecho sin soltarla alterna las acciones que permite el motor
   (`duel_card_drag.gd`). Con «Casillas: Automáticas» también decide la casilla. El clic normal
   no cambia.
-- **Robo de turno** (solo Yugi en PC): Automático, como el original, o Manual: la fase de robo
+- **Robo de turno** (Yugi y Kaiba en PC): Automático, como el original, o Manual: la fase de robo
   espera a que el jugador haga clic en su mazo, tire de la carta o pulse Intro
   (`DuelBase.manual_draw`). Los robos por efecto siguen solos y las repeticiones no cambian.
-- **Cartas activables** (solo Yugi): marca en tu turno las magias (verde) y trampas (rosa) que puedes
+- **Cartas activables** (Yugi y Kaiba): marca en tu turno las magias (verde) y trampas (rosa) que puedes
   activar en ese momento, en la mano y en la mesa. Borde y sello, Borde, Sello o No. Lo decide el
   motor, con la misma regla que ofrece Activar en el menú de la carta.
-- **Enlace de equipo** (solo Yugi; necesita Ayudas del cursor en Modernas): Rayo, Destellos, Trenza o No.
-  Luz que une el equipo con su monstruo al pasar el cursor por cualquiera de los dos.
-- **Monstruos invocables** (solo Yugi): Sello o No. Sello azul en los monstruos de la mano que puedes
+- **Enlace de equipo** (Yugi y Kaiba; necesita Ayudas del cursor en Modernas): une el equipo con su
+  monstruo al pasar el cursor por cualquiera de los dos. En Yugi es luz: Rayo, Destellos, Trenza o No.
+  En Kaiba son datos de casilla a casilla: Conexión (un cable fino), Flujo de datos (una cinta de
+  código) o No.
+- **Monstruos invocables** (Yugi y Kaiba): Sello o No. Sello azul en los monstruos de la mano que puedes
   invocar; se apaga al gastar la invocación del turno.
-- **Animación de robo** (solo Yugi; no en el tutorial ni la demo): Giro, Destino (enseña en
+- **Animación de robo** (Yugi y Kaiba; no en el tutorial ni la demo): Giro, Destino (enseña en
   grande la carta del turno propio; el resto usa Giro) u Original (`duel_draw_fx.gd`).
-- **Ataque** (solo Yugi; no en el tutorial ni la demo): Moderno u Original (la espada). En Moderno
+- **Ataque** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original (la espada). En Moderno
   la carta se levanta, una flecha señala el objetivo con el resultado previsto según los ATK/DEF a
   la vista (sin contar efectos ni cartas ocultas) y embiste (`duel_attack_fx.gd`). Al chocar dos
   monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
   El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
   (`duel_direct_fx.gd`).
-- **Ataques de monstruo** (solo Yugi, pestaña Efectos; con Ataque en Moderno): Automático, Completo,
+- **Ataques de monstruo** (Yugi y Kaiba, pestaña Efectos; con Ataque en Moderno): Automático, Completo,
   Corto o No. Reaper of the Cards ataca con su figura (`duel_attack_star.gd`) y
   67 monstruos golpean según su familia (`duel_attack_families.gd`): Sombra (los demonios envuelven al rival en el Reino de las Sombras, con el ojo de Udjat; a los zombis los ayudan manos que salen de la tumba),
   Hechizo (lanzadores y hadas), que atacan desde su casilla, y Tajo (guerreros) y Garra (bestias,
   dinosaurios y reptiles), que embisten y se paran ante el rival. En Completo la carta se queda en su casilla y ataca su figura; en Corto la carta embiste
   como siempre y solo cambia el golpe; Automático saca la figura la primera vez en cada duelo.
-- **Flecha de ataque** (solo Yugi; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
-  atributo del atacante). Siempre recta (`duel_attack_arrow.gd`).
-- **Temblor del ataque** (solo Yugi, con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla
+- **Flecha de ataque** (Yugi y Kaiba; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
+  atributo del atacante). Siempre recta (`duel_attack_arrow.gd`). En Kaiba: Digital (galones de luz
+  entre dos raíles), Galones o Rayo (`duel_arrow_kaiba.gd`).
+- **Temblor del ataque** (Yugi y Kaiba, con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla
   cuando chocan dos monstruos, según la diferencia, y toda la pantalla en un ataque directo
   (`duel_shake.gd`).
-- **Temblor al invocar** (solo Yugi, pestaña Mesa): No o de 25 % a 200 %. La mesa tiembla al caer un
+- **Temblor al invocar** (Yugi y Kaiba, pestaña Mesa): No o de 25 % a 200 %. La mesa tiembla al caer un
   monstruo boca arriba, según su nivel y su ATK (`duel_slam.gd`).
-- **Salto de las cartas** (solo Yugi, pestaña Mesa): con ese temblor, las demás cartas de la mesa dan
+- **Salto de las cartas** (Yugi y Kaiba, pestaña Mesa): con ese temblor, las demás cartas de la mesa dan
   un saltito, más alto cuanto más fuerte es el monstruo (`duel_card_hop.gd`).
-- **Barra de fases** (solo Yugi, pestaña Mesa; con la barra central): Separada deja ver el ojo de la
+- **Barra de fases** (Yugi y Kaiba, pestaña Mesa; con la barra central): Separada deja ver el ojo de la
   mesa entre M1 y BP y pone el turno a la izquierda; Junta, todo en una fila.
 - **Ojo del milenio** (solo Yugi, pestaña Mesa; con la barra Separada): en el centro de la mesa.
   Completo brilla si atacas, se pone rojo si te dañan y turquesa con magias y trampas; Corto solo
   cambia la gema en los combates; Original deja la mesa sin él (`duel_millennium_eye.gd`).
-- **Magias y trampas** (solo Yugi; no en el tutorial ni la demo): Automático, Completo, Corto u
+- **Magias y trampas** (Yugi y Kaiba; no en el tutorial ni la demo): Automático, Completo, Corto u
   Original. La carta se activa sobre su círculo o su sello (`duel_spell_fx.gd`). Automático la muestra
   entera la primera vez y corta si se repite; una carta que sigue en la
   mesa solo brilla. Un clic la salta. Agujero Oscuro, Trap Hole y Fuerza de Espejo tienen efecto
@@ -127,13 +130,19 @@ esquina superior; el selector redundante del panel se ha retirado.
   (la cúpula vuelve un instante cada vez que para un ataque) y Reverse Trap.
   De-Spell envuelve la carta en una cinta escrita y la borra; Remove Trap la arranca con una cadena;
   el duelo espera a las dos (`wait_for`, en `duel_presentation.gd`).
-- **Velocidad de efectos** (solo Yugi): Rápida (1,4×), Normal o Pausada (0,65×). Ritmo de las
+- **Estilo de magia** (solo Kaiba, pestaña Efectos): Proyector construye la carta línea a línea con un
+  haz y la deshace en cubos; Circuito manda corriente por los canales de la mesa y la carta sube como
+  un chip. Las trampas son una alerta roja con los dos (`duel_spell_kaiba.gd`). En Kaiba, Ayudas del
+  cursor está en la pestaña Mesa.
+- **Velocidad de efectos** (Yugi y Kaiba): Rápida (1,4×), Normal o Pausada (0,65×). Ritmo de las
   animaciones de magias y trampas; los tiempos que marca el motor no cambian.
-- **Sacrificio** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
+- **Sacrificio** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
   elegidas se levantan sobre un sello, se deshacen en energía del color de su atributo y esa energía
-  trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`).
-- **Fusión** (solo Yugi; no en el tutorial ni la demo): Moderno u Original. En Moderno los materiales
-  giran sobre un remolino, se funden y el monstruo sale de la silueta (`duel_fusion_fx.gd`).
+  trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`). En Kaiba se
+  deshacen en cubos de datos que construyen al nuevo, y hay además Corto (`duel_tribute_kaiba.gd`).
+- **Fusión** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno los materiales
+  giran sobre un remolino, se funden y el monstruo sale de la silueta (`duel_fusion_fx.gd`). En Kaiba
+  se conectan a un reactor, y hay además Corto (`duel_fusion_kaiba.gd`).
 - **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
   1 a 5: esa cantidad por duelo y el doble por match.
 - **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder

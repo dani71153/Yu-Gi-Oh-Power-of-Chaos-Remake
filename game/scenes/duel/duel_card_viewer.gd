@@ -1,6 +1,6 @@
 extends Node2D
 ## Vista moderna para mirar el cementerio, las excluidas y el mazo de fusion (no existe en el
-## original). Sustituye a duel_list_window.gd solo en el modo 0 (ver) del duelo de Yugi en PC,
+## original). Sustituye a duel_list_window.gd solo en el modo 0 (ver) de los duelos de Yugi y Kaiba en PC,
 ## cuando LauncherSettings.modern_card_viewer esta activo; las listas para elegir cartas siguen
 ## en la ventana original. Lee las mismas entradas del motor (f4073e0 / f4073f0) y cierra con el
 ## mismo protocolo: list_close(0) al empezar a cerrarse y list_gone() al desaparecer.
@@ -25,16 +25,17 @@ const HEADER := 27.0
 const DETAIL_EDGE := 230.0
 const FADE_SECONDS := 0.12
 
-const GOLD := Color("ffdb93")
-const INK := Color("f6ebd6")
-const MUTED := Color("c9b594")
-const WOOD := Color("21150d")
-const RAISED := Color("3a2717")
-const SELECTED := Color("5a3d22")
-const LINE := Color("6e5230")
-const TRACK := Color("120b06")
+## Madera y oro en Yugi; acero y cian en Kaiba (_wear_steel).
+var GOLD := Color("ffdb93")
+var INK := Color("f6ebd6")
+var MUTED := Color("c9b594")
+var WOOD := Color("21150d")
+var RAISED := Color("3a2717")
+var SELECTED := Color("5a3d22")
+var LINE := Color("6e5230")
+var TRACK := Color("120b06")
 ## Barra de cada filtro: todas, monstruos, magicas y trampas.
-const SHARE_COLORS := [Color("ffdb93"), Color("d79b4b"), Color("3fae93"), Color("d066a0")]
+var SHARE_COLORS := [Color("ffdb93"), Color("d79b4b"), Color("3fae93"), Color("d066a0")]
 const CATEGORIES := ["", "monster", "spell", "trap"]
 
 enum Order { RECENT, NAME, TYPE }
@@ -77,6 +78,7 @@ static var _as_list := false
 
 var duel: Duel
 var scene: Node
+var game := "yugi"
 var p := 0
 var loc := -1
 ## Cartas en el orden del motor: {"id", "card", "arrival"}; id -1 = oculta.
@@ -108,6 +110,8 @@ static func handles(info: Dictionary) -> bool:
 func setup(scene_node: Node, the_duel: Duel, decks: Array[Dictionary]) -> void:
 	scene = scene_node
 	duel = the_duel
+	game = str(scene.game) if scene != null and "game" in scene else "yugi"
+	if game == "kaiba": _wear_steel()
 	p = int(duel.list_open.get("p", 0)) & 1
 	loc = int(duel.list_open.get("loc", -1))
 	_texts = TEXTS.get(Assets.lang, TEXTS["e"])
@@ -312,9 +316,9 @@ func _track_pointer(at: Vector2) -> void:
 
 func _key(event: InputEventKey) -> void:
 	var input := preload("res://core/duel_input.gd")
-	var groups: int = input.slots(event, "yugi")
+	var groups: int = input.slots(event, game)
 	# Grupos de FUN_00538770: 1-4 direcciones y cancelar; el resto no hace nada aqui.
-	if groups & (1 << input.cancel_slot("yugi")):
+	if groups & (1 << input.cancel_slot(game)):
 		if not event.echo: close()
 	elif groups & (1 << 1): _move(-_per_row())
 	elif groups & (1 << 2): _move(_per_row())
@@ -465,6 +469,7 @@ func _draw() -> void:
 ## Marco de los cuadros de dialogo de Yugi, el mismo del menu de acciones.
 func _draw_frame() -> void:
 	var r := _window()
+	if game == "kaiba": return _draw_steel_frame(r)
 	var body := Rect2(r.position + Vector2(11, 27), Vector2(r.size.x - 22, r.size.y - 41))
 	draw_rect(body, WOOD)
 	var back := Assets.texture("yugi/duel/dialog/back.png")
@@ -478,6 +483,55 @@ func _draw_frame() -> void:
 	if top != null: draw_texture_rect(top, Rect2(r.position, Vector2(r.size.x, 40)), false)
 	var bottom := Assets.texture("yugi/duel/dialog/yoko_d.png")
 	if bottom != null: draw_texture_rect(bottom, Rect2(r.position.x, r.end.y - 24, r.size.x, 24), false)
+
+
+func _wear_steel() -> void:
+	GOLD = Color("8fe0ff")
+	INK = Color("eef5fc")
+	MUTED = Color("9db4cc")
+	WOOD = Color("0b1524")
+	RAISED = Color("1b3049")
+	SELECTED = Color("28527a")
+	LINE = Color("42688c")
+	TRACK = Color("060b13")
+	SHARE_COLORS[0] = GOLD
+
+
+## Marco de la lista del cementerio de Kaiba (418x170): verde azulado el propio, magenta el del
+## rival. Las esquinas y el arco del centro no cambian; solo se estiran los tramos rectos.
+func _draw_steel_frame(r: Rect2) -> void:
+	var inner := PackedVector2Array()
+	for at: Vector2 in [Vector2(27, 17), Vector2(17, 45)]: inner.append(r.position + at)
+	inner.append_array([Vector2(r.position.x + 17, r.end.y - 45), Vector2(r.position.x + 27, r.end.y - 17),
+		Vector2(r.end.x - 27, r.end.y - 17), Vector2(r.end.x - 17, r.end.y - 45),
+		Vector2(r.end.x - 17, r.position.y + 45), Vector2(r.end.x - 27, r.position.y + 17)])
+	draw_colored_polygon(inner, WOOD)
+	for side: float in [1.0, -1.0]:   # el arco del centro, arriba y abajo
+		var arc := PackedVector2Array()
+		for i in 13:
+			var turn := i / 6.0 - 1.0
+			arc.append(Vector2(r.get_center().x + 40.0 * turn, (r.position.y if side > 0 else r.end.y) + side * (18.0 - 11.0 * (1.0 - turn * turn))))
+		draw_colored_polygon(arc, WOOD)
+	for y in range(int(r.position.y) + 20, int(r.end.y) - 18, 4):
+		draw_line(Vector2(r.position.x + 24, y), Vector2(r.end.x - 24, y), Color(LINE, 0.1), 1.0)
+	var frame := Assets.texture("kaiba/duel/list/waku_boti_%s.png" % ("jibu" if p == 0 else "aite"))
+	if frame == null:
+		inner.append(inner[0])
+		draw_polyline(inner, LINE, 3.0, true)
+		return
+	var grow_x := (r.size.x - 418.0) / 2.0
+	var grow_y := r.size.y - 170.0
+	var across := [[0, 130, 0.0], [130, 30, grow_x], [160, 98, 0.0], [258, 30, grow_x], [288, 130, 0.0]]
+	var down := [[0, 82, 0.0], [82, 2, grow_y], [84, 86, 0.0]]
+	var y := r.position.y
+	for row: Array in down:
+		var x := r.position.x
+		var height: float = row[1] + row[2]
+		for column: Array in across:
+			var width: float = column[1] + column[2]
+			draw_texture_rect_region(frame, Rect2(x, y, width, height), Rect2(column[0], row[0], column[1], row[1]))
+			x += width
+		y += height
 
 
 func _draw_header() -> void:

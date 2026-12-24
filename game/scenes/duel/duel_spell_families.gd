@@ -30,6 +30,18 @@ const CARDS := {
 	338: ["heal", LEAF], 339: ["heal", LEAF], 341: ["heal", LEAF],
 	1015: ["rein", RED], 1016: ["wall", BLUE], 319: ["stop", SUN],
 	1009: ["despell", Color(0.3, 0.85, 1.0)], 1004: ["untrap", Color(1.0, 0.35, 0.7)],
+	# Las que trajo Kaiba y se parecen a estas
+	303: ["equip", Color(0.85, 0.25, 0.2)], 320: ["equip", Color(0.95, 0.25, 0.6)],
+	313: ["equip", Color(0.75, 0.85, 1.0)], 310: ["equip", Color(0.5, 0.3, 0.75)],
+	312: ["equip", Color(1.0, 0.92, 0.55)], 1042: ["equip", Color(0.55, 0.8, 1.0)],
+	1060: ["equip", Color(1.0, 0.45, 0.3)], 1046: ["equip", Color(0.55, 0.85, 0.2)],
+	1047: ["equip", Color(0.8, 0.75, 0.2)], 1058: ["equip", Color(0.95, 0.35, 0.35)],
+	656: ["equip", Color(0.4, 0.75, 1.0)],
+	1125: ["field", Color(0.75, 0.6, 0.25)], 1126: ["field", Color(0.2, 0.6, 1.0)],
+	1127: ["field", Color(1.0, 0.4, 0.12)], 1128: ["field", Color(0.45, 1.0, 0.75)],
+	1129: ["field", Color(1.0, 0.95, 0.6)], 1130: ["field", Color(0.6, 0.25, 1.0)],
+	340: ["heal", LEAF], 346: ["blaze", FIRE], 1075: ["rein", RED], 1076: ["wall", BLUE],
+	1043: ["stop", SUN], 1079: ["despell", Color(0.45, 0.9, 0.85)],
 }
 const LEAFY := {329: Nature.FOREST, 332: Nature.SOGEN}   # campos con hojas y briznas
 const BURNS := ["sparks", "meteor", "blaze"]
@@ -128,7 +140,7 @@ func notice(event: Dictionary) -> int:
 			if (b >> 8) & 15 > 4: return 0
 			_aim(b & 1, (b >> 8) & 15)
 			var ticks := _paced(EQUIP, _it["speed"])
-			event["sounds"] = [[int(ticks * ARRIVES), "yugi/voice/internal/equip.wav"]]
+			event["sounds"] = [[int(ticks * ARRIVES), _visual.game + "/voice/internal/equip.wav"]]
 			return _claim(event, ticks)
 		"field_change":
 			if kind != "field" or int(event.get("terrain", 0)) == 0 or field == null: return 0
@@ -180,7 +192,7 @@ func take_down(p: int, z: int) -> bool:
 	_spend(p, z, object)
 	_visual.table.revision += 1
 	_visual.wait_for(_paced(HELD, _it["speed"]))
-	Audio.play_sfx("yugi/voice/internal/attack.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 	return true
 
 
@@ -272,7 +284,7 @@ func _watch_gain() -> void:
 		if _gain(key / 5, key % 5) == [0, 0]: continue
 		_aim(key / 5, key % 5)
 		_it["go"] = 0.0
-		Audio.play_sfx("yugi/voice/internal/equip.wav")
+		Audio.play_sfx(_visual.game + "/voice/internal/equip.wav")
 		return
 
 
@@ -309,7 +321,7 @@ func _put_down() -> void:
 ## Los trozos son los mismos que deja un monstruo al romperse en combate.
 func _snap() -> void:
 	_it["snapped"] = true
-	Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 	if _it["kind"] != "untrap" or attack == null or _visual.attack_style != "modern": return
 	attack._breaks.append({"quad": _quad(_torn_pose(SNAP)), "texture": _it["front"], "dir": Vector2(0, -0.4), "age": 0.0, "seed": _it["seed"]})
 
@@ -372,11 +384,11 @@ func _under(at: Vector2, tone: Color, power: float) -> void:
 	_column(at, 44.0, 74.0, tone, 0.9 * power)
 
 
-func _over(cell: Array, object: Dictionary, tone: Color, power: float) -> void:
+func _over(cell: Array, object: Dictionary, tone: Color, power: float, glow := true) -> void:
 	if power <= 0.0 or not is_same(_visual.table.field[cell[0]][cell[1]], object) or int(object.get("card", -1)) < 0: return
 	if _visual.aloft(object) or object.has("moving") or _visual._taken_at(cell[0], cell[1]): return
 	var quad := _quad(_lying(cell, object))
-	Paint.glow(_face, quad, tone, 1.1 * power)
+	if glow: Paint.glow(_face, quad, tone, 1.1 * power)
 	Paint.card(_face, quad, _card_texture(int(object["card"]), bool(object.get("face", true))))
 
 

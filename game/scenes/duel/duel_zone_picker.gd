@@ -1,6 +1,6 @@
 extends Node2D
 ## Casillas libres donde puede ir la carta que se esta jugando (no existe en el original; solo
-## Yugi en PC, LauncherSettings.manual_zones). El motor espera con DuelBase.zone_pick.
+## Yugi y Kaiba en PC, LauncherSettings.manual_zones). El motor espera con DuelBase.zone_pick.
 
 const HALF := Vector2(35, 46)
 ## El azul del jugador en la barra de fases: el dorado se pierde sobre los campos amarillos.

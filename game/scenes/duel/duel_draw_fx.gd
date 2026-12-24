@@ -1,5 +1,5 @@
 extends Node2D
-## Robo de cartas moderno (no existe en el original; solo Yugi):
+## Robo de cartas moderno (no existe en el original; Yugi y Kaiba):
 ## - las animaciones de LauncherSettings.draw_style. La presentacion marca el vuelo con "draw_fx"
 ##   y conserva su duracion en ticks; aqui se dibuja entre ticks, con la camara de la mesa:
 ##   "arc" (robo normal), "deal" (reparto inicial, mas sobrio) y "destiny" (robo de turno propio);
@@ -132,7 +132,7 @@ func point(at: Vector2) -> void:
 	if _pull == "press" and at.distance_to(_pull_from) > PULL_START and _visual.draw_style != "original":
 		_pull = "pull"
 		_held = _middle(_deck_quad(0))
-		Audio.play_sfx("yugi/voice/internal/card_move.wav")
+		Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 
 
 func press(at: Vector2) -> bool:
@@ -291,7 +291,7 @@ func _move(delta: float) -> void:
 
 func _hear(sound: String) -> void:
 	_heard += 1
-	Audio.play_sfx("yugi/voice/internal/%s.wav" % sound)
+	Audio.play_sfx(_visual.game + "/voice/internal/%s.wav" % sound)
 
 
 func _trail_length() -> float:

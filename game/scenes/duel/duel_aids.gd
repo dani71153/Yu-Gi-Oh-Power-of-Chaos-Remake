@@ -1,5 +1,5 @@
 extends "res://scenes/duel/duel_spell_families.gd"
-## Ayudas del cursor (LauncherSettings.hover_aids; no existe en el original; solo Yugi). Con el
+## Ayudas del cursor (LauncherSettings.hover_aids; no existe en el original; Yugi y Kaiba). Con el
 ## cursor sobre un campo, un equipo o una carta continua se iluminan desde abajo los monstruos a los
 ## que afecta, con lo que gana o pierde cada uno por esa carta; sobre un monstruo, las cartas que lo
 ## afectan. Los monstruos equipados llevan en una esquina un sello con la ilustracion del equipo.
@@ -7,6 +7,7 @@ extends "res://scenes/duel/duel_spell_families.gd"
 ## A quien afecta cada carta lo dice duel_affect.gd, el mismo recorrido de vinculos del original,
 ## que deja de pintar sus iconos.
 
+const DataLink := preload("res://scenes/duel/duel_data_link.gd")
 const CORNER := Vector2(23, 33)    # sitio del sello, desde el centro de la casilla
 const SEAL := 10.5
 const SEEN := 15.0
@@ -15,6 +16,7 @@ const BITE := 3.0                  # lo que el enlace pisa cada carta
 
 var affect: DuelAffect
 var link := "beam"                 # LauncherSettings.equip_link
+var _data := DataLink.new()        # los enlaces de Kaiba
 var _power := 0.0
 var _hover := {}                   # {at, tone, cell, object, marks: [{at, cell, object, up, tone, text, equip}]}
 var _wanted := {}
@@ -52,6 +54,8 @@ func _process(delta: float) -> void:
 	var same: bool = not _wanted.is_empty() and _hover.get("cell") == _wanted["cell"]
 	if same or _power <= 0.0: _hover = _wanted
 	_power = move_toward(_power, 1.0 if not _wanted.is_empty() and is_same(_hover, _wanted) else 0.0, delta / APPEARS)
+	_data.style = link
+	_data.step(delta, _power)
 	if busy() or _drawn: _refresh()
 
 
@@ -151,25 +155,44 @@ static func _written(gain: Array) -> String:
 
 # --- dibujo ------------------------------------------------------------------------------------
 
+## Parejas [equipo, monstruo] que se unen con el enlace digital.
+func _wires() -> Array:
+	if link not in DataLink.STYLES or _hover.is_empty(): return []
+	var mine: Array = _hover["cell"]
+	return _hover["marks"].filter(_digital).map(func(mark: Dictionary) -> Array: return [mine, mark["cell"]] if int(mine[1]) > 4 else [mark["cell"], mine])
+
+
+func _digital(mark: Dictionary) -> bool:
+	return mark["equip"] and link in DataLink.STYLES
+
+
+func _wired() -> bool:
+	return link in DataLink.STYLES and not _hover.is_empty() and _hover["marks"].any(_digital)
+
+
 func _draw() -> void:
-	if _power > 0.0: draw_rect(Rect2(DuelGeometry.FIELD_X, 0, 570, 600), Color(0.0, 0.0, 0.05, 0.2 * _power))
+	if _power > 0.0: draw_rect(Rect2(DuelGeometry.FIELD_X, 0, 570, 600), Color(0.0, 0.0, 0.05, (0.42 if _wired() else 0.2) * _power))
 
 
 func _draw_light() -> void:
 	if _power <= 0.0: return
 	var breath := _power * (0.88 + 0.12 * sin(_time * 4.0))
-	_under(_hover["at"], _hover["tone"], 0.7 * breath)
-	for mark: Dictionary in _hover["marks"]: _under(mark["at"], mark["tone"], breath)
+	if not _wired(): _under(_hover["at"], _hover["tone"], 0.7 * breath)
+	for mark: Dictionary in _hover["marks"]:
+		if not _digital(mark): _under(mark["at"], mark["tone"], breath)
 
 
 func _draw_face() -> void:
 	if _power > 0.0:
-		_over(_hover["cell"], _hover["object"], _hover["tone"], _power)
-		for mark: Dictionary in _hover["marks"]: _over(mark["cell"], mark["object"], mark["tone"], _power)
+		if _wired(): _data.draw(_face, _wires(), _power)
+		_over(_hover["cell"], _hover["object"], _hover["tone"], _power, not _wired())
+		for mark: Dictionary in _hover["marks"]: _over(mark["cell"], mark["object"], mark["tone"], _power, not _digital(mark))
 	for badge: Dictionary in _badges: _draw_badge(badge)
 	if _power <= 0.0: return
 	# El valor va sobre el monstruo; con el cursor en el, sobre cada carta que se lo da.
-	for mark: Dictionary in _hover["marks"]: _draw_chip(_spot(mark["at"]) + Vector2(0, 10), mark)
+	for mark: Dictionary in _hover["marks"]:
+		if _digital(mark): _data.chip(_face, _spot(mark["at"]) + Vector2(0, 17), mark["text"], mark["up"], _power)
+		else: _draw_chip(_spot(mark["at"]) + Vector2(0, 10), mark)
 
 
 ## Enlace recto del equipo al monstruo, este donde este el cursor: luz por encima de las cartas, de
@@ -241,8 +264,9 @@ func _rim(one: Dictionary, other: Dictionary) -> Vector2:
 func _draw_shine() -> void:
 	if _power <= 0.0: return
 	for mark: Dictionary in _hover["marks"]:
-		if mark["equip"] and link != "off": _draw_tie(mark)
-	for mark: Dictionary in _hover["marks"]: _motes(mark["at"], 40.0, 60.0, mark["tone"], 12, 0.8 * _power, int(mark["at"].x + mark["at"].y))
+		if mark["equip"] and link != "off" and not _digital(mark): _draw_tie(mark)
+	for mark: Dictionary in _hover["marks"]:
+		if not _digital(mark): _motes(mark["at"], 40.0, 60.0, mark["tone"], 12, 0.8 * _power, int(mark["at"].x + mark["at"].y))
 
 
 func _draw_badge(badge: Dictionary) -> void:

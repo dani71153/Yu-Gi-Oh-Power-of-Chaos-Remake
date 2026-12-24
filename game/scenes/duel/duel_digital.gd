@@ -1,0 +1,327 @@
+extends RefCounted
+## Pinceles de las animaciones de Kaiba (Pen de Kaiba, K13): cubos de datos, escaner, visor,
+## circuitos y suelo de cuadricula. Los comparten duel_*_kaiba.gd. Todo va en coordenadas de
+## pantalla salvo donde dice "mesa".
+
+const Paint := preload("res://scenes/duel/duel_card_paint.gd")
+const Fx := preload("res://scenes/duel/duel_fx_layer.gd")
+const Hologram := preload("res://scenes/duel/duel_hologram.gdshader")
+const CYAN := Color(0.27, 0.84, 1.0)
+const ICE := Color(0.75, 0.95, 1.0)
+const ALERT := Color(1.0, 0.09, 0.31)
+const COLUMNS := 18                # piezas en que se deshace una carta
+const ROWS := 26
+const TILE := 15.0                 # cuadricula del suelo, en la mesa
+
+static var _palettes := {}         # colores de cada carta, por textura
+
+
+## Triangulos de muchos cubos o baldosas en una sola orden de dibujo.
+class Batch:
+	var points := PackedVector2Array()
+	var tones := PackedColorArray()
+	var order := PackedInt32Array()
+
+	func quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
+		var n := points.size()
+		points.append_array([a, b, c, d])
+		tones.append_array([color, color, color, color])
+		order.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+
+	## Cubo de medio lado `s` con tres caras a la vista.
+	func cube(at: Vector2, s: float, color: Color) -> void:
+		if s < 0.3 or color.a <= 0.01: return
+		var k := s * 0.5
+		var a := at + Vector2(-s, -s)
+		var b := at + Vector2(s, -s)
+		var c := at + Vector2(s, s)
+		var up := Vector2(k, -k)
+		quad(a, b, c, at + Vector2(-s, s), Color(color * 0.85, color.a))
+		quad(a, a + up, b + up, b, Color((color * 1.45).clamp(), color.a))
+		quad(b, b + up, c + up, c, Color(color * 0.42, color.a))
+
+	func flush(canvas: CanvasItem) -> void:
+		if not order.is_empty(): RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, tones)
+
+
+## Colores de la carta en una rejilla de COLUMNS x ROWS.
+static func palette(texture: Texture2D) -> PackedColorArray:
+	if texture == null: return PackedColorArray([CYAN])
+	var key := texture.get_rid()
+	if _palettes.has(key): return _palettes[key]
+	var out := PackedColorArray()
+	var image := texture.get_image()
+	if image != null and not image.is_empty():
+		image = image.duplicate()
+		if image.is_compressed(): image.decompress()
+		image.clear_mipmaps()
+		image.resize(COLUMNS, ROWS, Image.INTERPOLATE_TRILINEAR if image.has_mipmaps() else Image.INTERPOLATE_BILINEAR)
+		for y in ROWS:
+			for x in COLUMNS: out.append(Color(image.get_pixel(x, y), 1.0))
+	if out.is_empty(): out.append(CYAN)
+	if _palettes.size() > 60: _palettes.clear()
+	_palettes[key] = out
+	return out
+
+
+static func spot(q: PackedVector2Array, u: float, v: float) -> Vector2:
+	return q[0].lerp(q[1], u).lerp(q[3].lerp(q[2], u), v)
+
+
+static func closed(points: PackedVector2Array) -> PackedVector2Array:
+	var out := points.duplicate()
+	out.append(points[0])
+	return out
+
+
+static func neon(canvas: CanvasItem, points: PackedVector2Array, color: Color, width := 1.6) -> void:
+	if points.size() < 2 or color.a <= 0.01: return
+	canvas.draw_polyline(points, Color(color, color.a * 0.10), width * 6.0, true)
+	canvas.draw_polyline(points, Color(color, color.a * 0.24), width * 2.8, true)
+	canvas.draw_polyline(points, color, width, true)
+
+
+static func plate(canvas: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	if color.a > 0.01: canvas.draw_colored_polygon(points, color)
+
+
+# --- mesa --------------------------------------------------------------------------------------
+
+## Centro de la casilla dibujada, en la mesa.
+static func cell(p: int, z: int) -> Vector2:
+	var at := DuelGeometry.zone(p, z)
+	return Vector2(at.x, 360 if p == 0 else 240) if z < 5 else at
+
+
+## Contorno de la casilla (ocho lados), en pantalla.
+static func octagon(at: Vector2, grow := 1.0, height := 0.0) -> PackedVector2Array:
+	var a := 34.0 * grow
+	var b := 45.0 * grow
+	var out := PackedVector2Array()
+	for v: Vector2 in [Vector2(10 - a, -b), Vector2(a - 10, -b), Vector2(a, 10 - b), Vector2(a, b - 10), Vector2(a - 10, b), Vector2(10 - a, b), Vector2(-a, b - 10), Vector2(-a, 10 - b)]:
+		out.append(Fx._lift(at + v, height))
+	return out
+
+
+## La casilla encendida.
+static func lit_cell(canvas: CanvasItem, at: Vector2, color: Color, power: float, fill := 0.3) -> void:
+	if power <= 0.01: return
+	var shape := octagon(at)
+	plate(canvas, shape, Color(color, fill * power))
+	neon(canvas, closed(shape), Color(color.lightened(0.45), 0.95 * power), 1.5)
+
+
+## Onda que levanta las baldosas del suelo alrededor de `at` (mesa).
+static func wave(canvas: CanvasItem, at: Vector2, radius: float, wide: float, tall: float, color: Color, power: float) -> void:
+	if power <= 0.01: return
+	var fill := Batch.new()
+	var far := radius + wide
+	var from := Vector2(maxf(at.x - far, 326.0), maxf(at.y - far, 84.0))
+	var to := Vector2(minf(at.x + far, 724.0), minf(at.y + far, 516.0))
+	var x := from.x - fposmod(from.x - 322.5, TILE) + TILE
+	while x < to.x:
+		var y := from.y - fposmod(from.y - 82.5, TILE) + TILE
+		while y < to.y:
+			var k := 1.0 - absf(Vector2(x, y).distance_to(at) - radius) / wide
+			if k > 0.05:
+				var top := PackedVector2Array()
+				for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: top.append(Fx._lift(Vector2(x, y) + corner * 6.4, tall * k * k))
+				fill.quad(top[0], top[1], top[2], top[3], Color(color, 0.26 * k * power))
+				canvas.draw_polyline(closed(top), Color(color.lightened(0.5 * k), 0.85 * k * power), 0.9, true)
+			y += TILE
+		x += TILE
+	fill.flush(canvas)
+
+
+## Trazo de circuito por la mesa: se ve de `from` a `to` (0-1 del camino) con la cabeza encendida.
+static func trace(canvas: CanvasItem, path: Array, from: float, to: float, color: Color, power: float) -> void:
+	if power <= 0.01 or to <= from: return
+	var total := 0.0
+	for i in path.size() - 1: total += (path[i] as Vector2).distance_to(path[i + 1])
+	var points := _cut(path, total * maxf(from, 0.0), total * minf(to, 1.0))
+	neon(canvas, points, Color(color, 0.85 * power), 1.6)
+	if to < 1.0:
+		neon(canvas, _cut(path, total * maxf(to - 0.12, maxf(from, 0.0)), total * to), Color(1, 1, 1, power), 1.7)
+		var head := points[points.size() - 1]
+		canvas.draw_rect(Rect2(head - Vector2(2.6, 2.6), Vector2(5.2, 5.2)), Color(1, 1, 1, power))
+
+
+static func _cut(path: Array, from: float, to: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var run := 0.0
+	for i in path.size() - 1:
+		var a: Vector2 = path[i]
+		var b: Vector2 = path[i + 1]
+		var step := maxf(a.distance_to(b), 0.001)
+		if run + step >= from and run <= to:
+			if out.is_empty(): out.append(DuelCamera.project(a.lerp(b, clampf((from - run) / step, 0.0, 1.0))))
+			out.append(DuelCamera.project(a.lerp(b, clampf((to - run) / step, 0.0, 1.0))))
+		run += step
+	return out
+
+
+# --- carta -------------------------------------------------------------------------------------
+
+## Carta grande de cara al jugador, algo inclinada. `upside` = como la ve el rival.
+static func facing(at: Vector2, width: float, upside := false) -> PackedVector2Array:
+	var w := width / 2.0
+	var h := w * 1.45
+	var q := PackedVector2Array([at + Vector2(-w * 0.96, -h), at + Vector2(w * 0.96, -h), at + Vector2(w * 1.04, h), at + Vector2(-w * 1.04, h)])
+	return PackedVector2Array([q[2], q[3], q[0], q[1]]) if upside else q
+
+
+## Franja de la carta entre las alturas `top` y `low` (0-1), corrida `push`.
+static func slice(canvas: CanvasItem, q: PackedVector2Array, texture: Texture2D, top: float, low: float, tint := Color.WHITE, push := Vector2.ZERO) -> void:
+	if texture == null or low - top < 0.002 or tint.a <= 0.01: return
+	var rows := maxi(ceili((low - top) * 6.0), 1)
+	var colors := PackedColorArray([tint, tint, tint, tint])
+	for y in rows:
+		for x in 4:
+			var points := PackedVector2Array()
+			var uvs := PackedVector2Array()
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var uv := Vector2((x + corner.x) / 4.0, lerpf(top, low, (y + corner.y) / rows))
+				uvs.append(uv)
+				points.append(spot(q, uv.x, uv.y) + push)
+			canvas.draw_primitive(points, colors, uvs, texture)
+
+
+## Escaner a la altura `s`: raya blanca que sobresale por los lados.
+static func scanner(canvas: CanvasItem, q: PackedVector2Array, s: float, color: Color, power: float, out := 0.09) -> void:
+	if power <= 0.01: return
+	var line := PackedVector2Array([spot(q, -out, s), spot(q, 1.0 + out, s)])
+	canvas.draw_line(line[0], line[1], Color(color, 0.3 * power), 9.0, true)
+	neon(canvas, line, Color(1, 1, 1, power), 1.8)
+	for tip in line: canvas.draw_rect(Rect2(tip - Vector2(2.4, 2.4), Vector2(4.8, 4.8)), Color(1, 1, 1, power))
+
+
+## Esquinas de visor alrededor de la carta.
+static func brackets(canvas: CanvasItem, q: PackedVector2Array, color: Color, width := 2.0, part := 0.17, gap := 0.06) -> void:
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+		var su := 1.0 if corner.x == 0.0 else -1.0
+		var sv := 1.0 if corner.y == 0.0 else -1.0
+		var u := corner.x - gap * su
+		var v := corner.y - gap * 0.7 * sv
+		neon(canvas, PackedVector2Array([spot(q, u + part * su, v), spot(q, u, v), spot(q, u, v + part * 0.7 * sv)]), color, width)
+
+
+## Aro de visor con marcas y arcos que giran.
+static func dial(canvas: CanvasItem, at: Vector2, radius: float, turn: float, color: Color) -> void:
+	canvas.draw_arc(at, radius, 0, TAU, 96, Color(color, 0.16 * color.a), 6.0, true)
+	canvas.draw_arc(at, radius, 0, TAU, 96, color, 1.3, true)
+	for arc: Array in [[1.07, 0.2, 1.1, 3.0, 1.0], [1.07, 2.27, 2.6, 3.0, 1.0], [1.07, 3.3, 4.2, 3.0, 1.0], [1.07, 5.4, 5.8, 3.0, 1.0], [1.14, 0.7, 2.1, 1.0, -0.6], [1.14, 3.8, 5.2, 1.0, -0.6]]:
+		canvas.draw_arc(at, radius * arc[0], arc[1] + turn * arc[4], arc[2] + turn * arc[4], 28, Color(color, 0.22 * color.a), float(arc[3]) * 3.0, true)
+		canvas.draw_arc(at, radius * arc[0], arc[1] + turn * arc[4], arc[2] + turn * arc[4], 28, color, arc[3], true)
+	for i in 60:
+		var ray := Vector2.from_angle(turn * 0.4 + i * TAU / 60.0)
+		canvas.draw_line(at + ray * radius * 0.965, at + ray * radius * (0.90 if i % 5 == 0 else 0.935), Color(color, 0.7 * color.a), 0.9, true)
+
+
+static func hexagon(at: Vector2, radius: float, turn := PI / 6.0, stretch := Vector2.ONE) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 7: out.append(at + Vector2.from_angle(turn + i * TAU / 6.0) * radius * stretch)
+	return out
+
+
+## Patillas de chip a los dos lados de la carta.
+static func pins(canvas: CanvasItem, q: PackedVector2Array, color: Color, count: int, length: float) -> void:
+	neon(canvas, closed(PackedVector2Array([spot(q, -0.03, -0.02), spot(q, 1.03, -0.02), spot(q, 1.03, 1.02), spot(q, -0.03, 1.02)])), color, 1.4)
+	for i in count:
+		var v := 0.08 + 0.84 * i / (count - 1.0)
+		for side: Array in [[-0.03, -1.0], [1.03, 1.0]]:
+			var at := spot(q, side[0], v)
+			var end := at + Vector2(length * float(side[1]), 0)
+			neon(canvas, PackedVector2Array([at, end]), color, 2.0)
+			canvas.draw_rect(Rect2(end - Vector2(1.8, 1.8), Vector2(3.6, 3.6)), Color(1, 1, 1, color.a))
+
+
+## La carta se deshace de arriba abajo (`k` 0-1): lo que queda, con su dibujo, y lo demas en cubos.
+## Con `goal` los cubos se curvan hacia alli; sin el (Vector2.INF) saltan hacia fuera.
+static func crumble(canvas: CanvasItem, q: PackedVector2Array, texture: Texture2D, k: float, seed_at: int, goal: Vector2, tone: Color, push := Vector2.ZERO) -> void:
+	if texture == null: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_at
+	var colors := palette(texture)
+	var middle := (q[0] + q[2]) / 2.0
+	var size := q[0].distance_to(q[1]) / COLUMNS * 0.5
+	var burst := goal == Vector2.INF
+	var loose := Batch.new()
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var order := PackedInt32Array()
+	var tints := PackedColorArray()
+	var step := Vector2(1.0 / COLUMNS, 1.0 / ROWS)
+	for y in ROWS:
+		for x in COLUMNS:
+			var early := rng.randf()
+			var wild := rng.randf()
+			var lift := rng.randf()
+			var start := early * 0.18 if burst else early * 0.25 + float(y) / ROWS * 0.35
+			var uv := Vector2(x, y) * step
+			if k <= start:
+				var n := points.size()
+				for corner: Vector2 in [Vector2.ZERO, Vector2(step.x, 0), step, Vector2(0, step.y)]:
+					uvs.append(uv + corner)
+					points.append(spot(q, uv.x + corner.x, uv.y + corner.y))
+					tints.append(Color.WHITE)
+				order.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+				continue
+			if not burst and wild > 0.72: continue   # menos cubos en vuelo: no se tapa la mesa
+			var t := clampf((k - start) / (1.0 - start) * (1.0 + 0.35 * early), 0.0, 1.0)
+			if t >= 1.0: continue
+			var from := spot(q, uv.x + step.x / 2.0, uv.y + step.y / 2.0)
+			var at := from
+			var small := size * (0.55 + 0.5 * wild)
+			if burst:
+				var run := 1.0 - (1.0 - t) * (1.0 - t)
+				at += (from - middle) * run * (0.4 + 1.6 * early) + push * run * (12.0 + 46.0 * wild) + Vector2(0, -52.0 * lift * run + 40.0 * t * t)
+				small *= 1.0 - 0.75 * t
+			else:
+				var run := t * t * (3.0 - 2.0 * t)
+				at = from.lerp(goal, run) + Vector2((70.0 if x * 2 >= COLUMNS else -70.0) * (0.4 + 0.8 * wild), -26.0 * lift) * sin(run * PI)
+				small *= 1.0 - 0.55 * t
+			var color := (colors[(y * COLUMNS + x) % colors.size()] as Color).lerp(tone, 0.12 + 0.45 * t)
+			loose.cube(at, small, Color(color, minf((1.0 - t) * 3.0, 1.0)))
+	if not order.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, tints, uvs, PackedInt32Array(), PackedFloat32Array(), texture.get_rid())
+	loose.flush(canvas)
+
+
+## Hilera de cubos por un arco, con los colores de la carta: ocupa de `tail` a `head`.
+static func stream(batch: Batch, texture: Texture2D, from: Vector2, bend: Vector2, goal: Vector2, tail: float, head: float, count: int, wide: float, size: float, seed_at: int, tone: Color) -> void:
+	if head <= tail: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_at
+	var colors := palette(texture)
+	var side := (goal - from).normalized().orthogonal()
+	for i in count:
+		var t := lerpf(tail, head, (i + rng.randf()) / count)
+		var off := rng.randfn(0.0, 0.5) * wide * sin(PI * clampf(t, 0.1, 0.95))
+		var small := size * rng.randf_range(0.35, 1.0) * (1.0 - 0.35 * t)
+		var color := (colors[rng.randi() % colors.size()] as Color).lerp(tone, 0.35)
+		var fade := minf((head - t) * 12.0, 1.0) * minf((t - tail) * 12.0 + 0.3, 1.0)
+		if t <= 0.0 or t >= 1.0: continue
+		batch.cube(from.lerp(bend, t).lerp(bend.lerp(goal, t), t) + side * off, small, Color(color, fade))
+
+
+## Panal de luz: se enciende desde el centro (`age` 0-1).
+static func comb(canvas: CanvasItem, middle: Vector2, near: float, age: float, color: Color) -> void:
+	var radius := 13.0 * near
+	var alpha := 1.0 - smoothstep(0.6, 1.0, age)
+	var front := age * 2.6 + 0.15
+	for row in range(-4, 5):
+		for column in range(-5, 6):
+			var off := Vector2(column * radius * 1.5, (row + 0.5 * (absi(column) % 2)) * radius * 1.732 * 0.8)
+			var far := Vector2(off.x / (78.0 * near), off.y / (58.0 * near)).length()
+			if far > 1.0 or far > front: continue
+			var power := clampf(1.2 - absf(far - front * 0.5) * 1.3, 0.2, 1.0) * (1.0 - far * 0.5) * alpha
+			var shape := hexagon(middle + off, radius * 0.94, 0.0, Vector2(1, 0.8))
+			canvas.draw_colored_polygon(shape.slice(0, 6), Color(color, 0.3 * power))
+			neon(canvas, shape, Color(color.lightened(0.35), power), 1.2)
+
+
+## Lienzo de las cartas de luz.
+static func light_material() -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = Hologram
+	return out

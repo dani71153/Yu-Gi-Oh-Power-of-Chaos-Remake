@@ -194,8 +194,11 @@ func _panel_rect() -> Rect2:
 
 func _rows() -> Array:
 	var rows: Array = TAB_ROWS[_tab]
-	# El ojo del milenio es de Yugi: las mesas de Kaiba llevan su emblema.
-	return rows.filter(func(key: String) -> bool: return (key != "touch" or _mobile_controls()) and (key != "millennium_eye" or panel_game != "kaiba"))
+	# El ojo del milenio es de Yugi: las mesas de Kaiba llevan su emblema. Su hueco lo ocupan las
+	# ayudas del cursor, que en Efectos dejan sitio al estilo de las magias.
+	if panel_game == "kaiba":
+		rows = rows.map(func(key: String) -> String: return {"millennium_eye": "hover_aids", "hover_aids": "spell_look"}.get(key, key))
+	return rows.filter(func(key: String) -> bool: return (key != "touch" or _mobile_controls()))
 
 
 func _focused_key() -> String:
@@ -574,7 +577,7 @@ func _cycle_option(key: String, step: int) -> void:
 		"attack_style":
 			LauncherSettings.attack_style = "original" if LauncherSettings.attack_style == "modern" else "modern"
 		"attack_arrow":
-			var arrows := LauncherSettings.ATTACK_ARROWS
+			var arrows := LauncherSettings.attack_arrows()
 			LauncherSettings.attack_arrow = arrows[wrapi(arrows.find(LauncherSettings.attack_arrow) + step, 0, arrows.size())]
 		"monster_attacks":
 			var blows := LauncherSettings.MONSTER_ATTACKS
@@ -595,6 +598,8 @@ func _cycle_option(key: String, step: int) -> void:
 		"spell_style":
 			var spells := LauncherSettings.SPELL_STYLES
 			LauncherSettings.spell_style = spells[wrapi(spells.find(LauncherSettings.spell_style) + step, 0, spells.size())]
+		"spell_look":
+			LauncherSettings.spell_look = "circuit" if LauncherSettings.spell_look == "projector" else "projector"
 		"effect_speed":
 			var speeds := LauncherSettings.EFFECT_SPEEDS.keys()
 			LauncherSettings.effect_speed = speeds[wrapi(speeds.find(LauncherSettings.effect_speed) + step, 0, speeds.size())]
@@ -608,12 +613,14 @@ func _cycle_option(key: String, step: int) -> void:
 		"summon_marks":
 			LauncherSettings.summon_marks = not LauncherSettings.summon_marks
 		"equip_link":
-			var links := LauncherSettings.EQUIP_LINKS
+			var links := LauncherSettings.equip_links()
 			LauncherSettings.equip_link = links[wrapi(links.find(LauncherSettings.equip_link) + step, 0, links.size())]
 		"tribute_style":
-			LauncherSettings.tribute_style = "original" if LauncherSettings.tribute_style == "modern" else "modern"
+			var tributes := LauncherSettings.tribute_styles()
+			LauncherSettings.tribute_style = tributes[wrapi(tributes.find(LauncherSettings.tribute_style) + step, 0, tributes.size())]
 		"fusion_style":
-			LauncherSettings.fusion_style = "original" if LauncherSettings.fusion_style == "modern" else "modern"
+			var fusions := LauncherSettings.fusion_styles()
+			LauncherSettings.fusion_style = fusions[wrapi(fusions.find(LauncherSettings.fusion_style) + step, 0, fusions.size())]
 		"prizes":
 			var amounts := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.prize_cards = amounts[wrapi(amounts.find(LauncherSettings.prize_cards) + step, 0, amounts.size())]
@@ -765,7 +772,7 @@ func _tooltip_text() -> String:
 	match _tip_key:
 		"sound": return Tips.text("unmute" if muted else "mute", Assets.lang)
 		"update": return Tips.text("update", Assets.lang) % Updates.available if update_available else ""
-	return Tips.text("field_kaiba" if _tip_key == "field" and panel_game == "kaiba" else _tip_key, Assets.lang)
+	return Tips.text(_tip_key + "_kaiba" if _tip_key in ["field", "equip_link", "attack_arrow", "tribute_style", "fusion_style"] and panel_game == "kaiba" else _tip_key, Assets.lang)
 
 
 func _draw_tooltip() -> void:
@@ -845,11 +852,11 @@ func _draw_panel() -> void:
 		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "spell_look": "Estilo de magia", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "shake": "Attack shake", "phase_split": "Phase bar", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "shake": "Attack shake", "phase_split": "Phase bar", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "spell_look": "Spell style", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
@@ -877,7 +884,7 @@ func _draw_panel() -> void:
 		"manual_draw": "Manual" if LauncherSettings.manual_draw else "Automático" if spanish else "Automatic",
 		"draw_style": {"arc": "Giro" if spanish else "Spin", "destiny": "Destino" if spanish else "Destiny", "original": "Original"}[LauncherSettings.draw_style],
 		"attack_style": "Original" if LauncherSettings.attack_style == "original" else "Moderno" if spanish else "Modern",
-		"attack_arrow": {"lance": "Lanza" if spanish else "Lance", "chevrons": "Galones" if spanish else "Chevrons", "beam": "Rayo" if spanish else "Beam"}[LauncherSettings.attack_arrow],
+		"attack_arrow": {"digital": "Digital", "lance": "Lanza" if spanish else "Lance", "chevrons": "Galones" if spanish else "Chevrons", "beam": "Rayo" if spanish else "Beam"}[LauncherSettings.attack_arrow],
 		"monster_attacks": {"auto": "Automático" if spanish else "Automatic", "full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "off": "No" if spanish else "Off"}[LauncherSettings.monster_attacks],
 		"phase_split": ("Separada" if spanish else "Split") if LauncherSettings.phase_split else "Junta" if spanish else "Joined",
 		"millennium_eye": {"full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.millennium_eye],
@@ -885,14 +892,15 @@ func _draw_panel() -> void:
 		"slam_force": "%d %%" % LauncherSettings.slam_force if LauncherSettings.slam_force > 0 else "No" if spanish else "Off",
 		"shake": {"strong": "Fuerte" if spanish else "Strong", "soft": "Suave" if spanish else "Soft", "off": "No" if spanish else "Off"}[LauncherSettings.shake],
 		"spell_style": {"auto": "Automático" if spanish else "Automatic", "full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.spell_style],
+		"spell_look": {"projector": "Proyector" if spanish else "Projector", "circuit": "Circuito" if spanish else "Circuit"}[LauncherSettings.spell_look],
 		"effect_speed": {"fast": "Rápida" if spanish else "Fast", "normal": "Normal", "slow": "Pausada" if spanish else "Slow"}[LauncherSettings.effect_speed],
 		"field_ambient": ("Sí" if spanish else "On") if LauncherSettings.field_ambient else "No" if spanish else "Off",
 		"usable_cards": {"both": "Borde y sello" if spanish else "Edge and seal", "edge": "Borde" if spanish else "Edge", "seal": "Sello" if spanish else "Seal", "off": "No" if spanish else "Off"}[LauncherSettings.usable_cards],
-		"equip_link": {"beam": "Rayo" if spanish else "Beam", "sparks": "Destellos" if spanish else "Sparks", "braid": "Trenza" if spanish else "Braid", "off": "No" if spanish else "Off"}[LauncherSettings.equip_link],
+		"equip_link": {"cable": "Conexión" if spanish else "Connection", "code": "Flujo de datos" if spanish else "Data stream", "beam": "Rayo" if spanish else "Beam", "sparks": "Destellos" if spanish else "Sparks", "braid": "Trenza" if spanish else "Braid", "off": "No" if spanish else "Off"}[LauncherSettings.equip_link],
 		"summon_marks": ("Sello" if spanish else "Seal") if LauncherSettings.summon_marks else "No" if spanish else "Off",
 		"hover_aids": "Originales" if LauncherSettings.hover_aids == "original" and spanish else "Original" if LauncherSettings.hover_aids == "original" else "Modernas" if spanish else "Modern",
-		"tribute_style": "Original" if LauncherSettings.tribute_style == "original" else "Moderno" if spanish else "Modern",
-		"fusion_style": "Original" if LauncherSettings.fusion_style == "original" else "Moderno" if spanish else "Modern",
+		"tribute_style": {"modern": "Moderno" if spanish else "Modern", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.tribute_style],
+		"fusion_style": {"modern": "Moderno" if spanish else "Modern", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.fusion_style],
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
 			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
 		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",

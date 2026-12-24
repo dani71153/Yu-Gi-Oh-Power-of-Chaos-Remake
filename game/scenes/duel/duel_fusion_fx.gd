@@ -1,5 +1,5 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
-## Fusion moderna (LauncherSettings.fusion_style; no existe en el original; solo Yugi): los
+## Fusion moderna (LauncherSettings.fusion_style; no existe en el original; Yugi y Kaiba): los
 ## materiales se levantan, giran sobre un remolino con sus colores, se derriten en uno solo y la
 ## silueta se rompe para enseñar al monstruo nuevo, que espera en una esfera hasta saber su sitio.
 ##
@@ -120,7 +120,7 @@ func _mark(p: int, object: Dictionary) -> Dictionary:
 	_marks.append(mark)
 	_visual.offered.append(object)
 	_visual.table.revision += 1
-	Audio.play_sfx("yugi/voice/internal/card_move.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 	return mark
 
 
@@ -253,7 +253,7 @@ func _hit() -> void:
 	_born["event"].erase("hide")   # la carta de la mesa ya puede verse
 	_visual.table.revision += 1
 	_after = {"goal": _born["goal"], "cell": _born["cell"], "color": _born["color"], "p": _born["p"], "age": 0.0, "seed": randi()}
-	Audio.play_sfx("yugi/voice/internal/card_move.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 
 
 # --- dibujo en la piedra -----------------------------------------------------------------------

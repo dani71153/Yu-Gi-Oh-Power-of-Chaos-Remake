@@ -163,7 +163,7 @@ func fell(p: int, z: int) -> int:
 	_spend(p, z, object)
 	_visual.table.revision += 1
 	_visual.wait_for(_waiting())
-	Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 	return 2
 
 
@@ -200,7 +200,7 @@ func _hit_time() -> float:
 
 func _strike() -> void:
 	_it["hit"] = true
-	Audio.play_sfx("yugi/voice/internal/attack.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 	if _it["kind"] == "kuriboh" and attack != null and attack.shake != null: attack.shake.direct(600, Vector2(-1, 0), 1.0)
 
 

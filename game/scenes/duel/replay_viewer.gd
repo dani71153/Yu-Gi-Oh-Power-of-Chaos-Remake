@@ -135,7 +135,7 @@ var _tutorial: Node2D
 func _setup_presentation(conceal_hand: bool = false) -> void:
 	_duel.card_screen_position_query = _native_card_position
 	# ATK/DEF de los monstruos (0x410890): sobre las cartas y bajo las animaciones.
-	if game == "yugi" and LauncherSettings.hover_aids == "modern" and _allows_modern_panel():
+	if _modern_game() and LauncherSettings.hover_aids == "modern" and _allows_modern_panel():
 		_aids = preload("res://scenes/duel/duel_aids.gd").new()
 		_aids.link = LauncherSettings.equip_link
 		add_child(_aids)           # sobre las cartas y bajo sus cifras
@@ -165,7 +165,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 	_visual.native_field_tick = func(tick: int) -> void:
 		if _field_visual != null: _field_visual.native_tick(_duel, game, tick)
 	_visual.hand_positions = _hand_positions
-	if game == "yugi" and _allows_modern_panel():
+	if _modern_game() and _allows_modern_panel():
 		_visual.draw_style = LauncherSettings.draw_style
 		if _draw_fx == null:
 			_draw_fx = preload("res://scenes/duel/duel_draw_fx.gd").new()
@@ -174,7 +174,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 		_visual.attack_style = LauncherSettings.attack_style
 		if _visual.attack_style == "modern":
 			if _attack_fx == null:
-				_attack_fx = preload("res://scenes/duel/duel_attack_fx.gd").new()
+				_attack_fx = _layer_of("attack_fx", "attack_kaiba").new()
 				_attack_fx.hovered = _hovered_rival_monster
 				_attack_fx.shake = preload("res://scenes/duel/duel_shake.gd").new()
 				_attack_fx.add_child(_attack_fx.shake)
@@ -184,7 +184,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.star.attack = _attack_fx
 				_attack_fx.add_child(_attack_fx.star)
 				_attack_fx.move_child(_attack_fx.star, 0)   # la sombra, tras la carta
-				_attack_fx.light = preload("res://scenes/duel/duel_grave_light.gd").new()
+				_attack_fx.light = _layer_of("grave_light", "grave_kaiba").new()
 				_attack_fx.add_child(_attack_fx.light)
 				add_child(_attack_fx)
 			_attack_fx.arrow.style = LauncherSettings.attack_arrow
@@ -211,29 +211,32 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_slam.shake.stop()
 			_slam.shake.table = _table_nodes()
 		_slam.reset()
-		_visual.tribute_style = LauncherSettings.tribute_style
+		_visual.tribute_style = "original" if LauncherSettings.tribute_style == "original" else "modern"
 		if _visual.tribute_style == "modern":
 			if _tribute_fx == null:
-				_tribute_fx = preload("res://scenes/duel/duel_tribute_fx.gd").new()
+				_tribute_fx = _layer_of("tribute_fx", "tribute_kaiba").new()
 				_tribute_fx.seal = _ritual_seal()
 				_tribute_fx.slam = _slam
 				add_child(_tribute_fx)
+			if "brief" in _tribute_fx: _tribute_fx.brief = LauncherSettings.tribute_style == "short"
 			_tribute_fx.setup(_visual)
-		_visual.fusion_style = LauncherSettings.fusion_style
+		_visual.fusion_style = "original" if LauncherSettings.fusion_style == "original" else "modern"
 		if _visual.fusion_style == "modern":
 			if _fusion_fx == null:
-				_fusion_fx = preload("res://scenes/duel/duel_fusion_fx.gd").new()
+				_fusion_fx = _layer_of("fusion_fx", "fusion_kaiba").new()
 				_fusion_fx.seal = _ritual_seal()
 				_fusion_fx.slam = _slam
 				_fusion_fx.stage = [[_card_stats, 0.35]]
 				add_child(_fusion_fx)
+			if "brief" in _fusion_fx: _fusion_fx.brief = LauncherSettings.fusion_style == "short"
 			_fusion_fx.setup(_visual)
 		_visual.spell_style = LauncherSettings.spell_style
 		if _visual.spell_style != "original":
 			if _spell_fx == null:
-				_spell_fx = preload("res://scenes/duel/duel_spell_fx.gd").new()
+				_spell_fx = _layer_of("spell_fx", "spell_kaiba").new()
 				add_child(_spell_fx)
 			_spell_fx.style = _visual.spell_style
+			if "look" in _spell_fx: _spell_fx.look = LauncherSettings.spell_look
 			_spell_fx.tempo = LauncherSettings.EFFECT_SPEEDS[LauncherSettings.effect_speed]
 			_spell_fx.attack = _attack_fx
 			_spell_fx.families.stats = _card_stats
@@ -254,9 +257,14 @@ func _table_nodes() -> Array:
 	return [field, _board, _visual, _card_stats, _attack_fx]
 
 
+## La capa de animacion de Yugi o su version de Kaiba (Pen de Kaiba, K13).
+func _layer_of(yugi: String, kaiba: String) -> GDScript:
+	return load("res://scenes/duel/duel_%s.gd" % (kaiba if game == "kaiba" else yugi))
+
+
 ## Dibujos de una capa en la piedra del campo, debajo de las cartas.
 func _ritual_seal() -> Node2D:
-	var seal := preload("res://scenes/duel/duel_ritual_seal.gd").new()
+	var seal: Node2D = _layer_of("ritual_seal", "ritual_seal_kaiba").new()
 	_field_visual.add_child(seal)
 	return seal
 

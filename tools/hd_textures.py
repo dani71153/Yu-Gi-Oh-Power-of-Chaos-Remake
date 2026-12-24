@@ -61,6 +61,8 @@ GROUPS = [
 ]
 # Fondos tejidos: su trama tiene tanto contraste como un dibujo y no debe afilarse.
 WOVEN = {"kabegami_c", "kabegami_c_2"}
+# Ventanas con pixeles sueltos del verde clave; en otras imagenes ese verde es un color del dibujo.
+KEYED = {"win_mid"}
 
 
 def shock(image, sigma, steps, blend):
@@ -91,8 +93,10 @@ def undither(image):
     return (image - checker).clip(0, 255).astype(np.uint8)
 
 
-def enlarge(picture, scale=SCALE, woven=False):
+def enlarge(picture, scale=SCALE, woven=False, keyed=False):
     pixels = np.array(picture.convert("RGBA"))
+    if keyed:
+        pixels[(pixels[..., 0] == 0) & (pixels[..., 1] > 225) & (pixels[..., 2] == 0), 3] = 0
     color, alpha = pixels[..., 2::-1].copy(), pixels[..., 3]
     empty = (alpha == 0).astype(np.uint8)
     if empty.any() and not empty.all():
@@ -153,7 +157,7 @@ def build(resources, packs, game=""):
             output.parent.mkdir(parents=True, exist_ok=True)
             picture = Image.open(source)
             name = source.relative_to(resources).with_suffix("").as_posix()
-            big = hd_labels.redraw(name, picture, SCALE, undither, enlarge) or enlarge(picture, woven=source.stem in WOVEN)
+            big = hd_labels.redraw(name, picture, SCALE, undither, enlarge) or enlarge(picture, woven=source.stem in WOVEN, keyed=source.stem in KEYED)
             big.save(output, quality=93, method=4)
             count += 1
     # logical_size: el juego sigue midiendo estas imagenes con el tamaño del original.

@@ -104,7 +104,7 @@ func hurry() -> void:
 func strike(p: int, z: int) -> void:
 	if _it.get("kind", "") == "raigeki": _it["struck"] = true
 	_strikes.append({"to": DuelGeometry.zone(p, z), "age": 0.0, "seed": randi()})
-	Audio.play_sfx("yugi/voice/internal/attack.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 
 
 ## La presentacion prepara un tramo. Devuelve los tics que debe durar si lo dibuja esta capa.
@@ -185,7 +185,7 @@ func _advance(delta: float) -> void:
 		"swords":
 			var hits := 0
 			for i in 3: hits += int(_sword_age(i) >= SWORD_FALL)
-			if hits > int(_it["hits"]): Audio.play_sfx("yugi/voice/internal/attack.wav")
+			if hits > int(_it["hits"]): Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 			_it["hits"] = hits
 			if _sword_gone() >= 1.0: _it = {}
 		"pot":
@@ -473,7 +473,7 @@ func _beat(step: float) -> void:
 		else: step *= 4.0          # el duelo sigue: lo que quede se apaga deprisa
 		if before <= 0.0 and float(_it["age"]) < 3.0 and _visual.overlays.any(func(over): return over.event.get("mode", "") == "portrait_native"): return
 	_it["splash"] = minf(before + step / SPLASH, 1.0)
-	if before < CLASH and float(_it["splash"]) >= CLASH: Audio.play_sfx("yugi/voice/internal/attack.wav")
+	if before < CLASH and float(_it["splash"]) >= CLASH: Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 	if _flying() and float(_flight["u"]) > OPENS: _it["shed"] = minf(float(_it["shed"]) + step / SHED, 1.0)
 
 

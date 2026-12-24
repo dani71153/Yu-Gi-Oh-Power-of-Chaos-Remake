@@ -1,5 +1,5 @@
 extends Node2D
-## Arrastre de una carta de la mano al campo (no existe en el original; solo Yugi en PC,
+## Arrastre de una carta de la mano al campo (no existe en el original; solo Yugi y Kaiba en PC,
 ## LauncherSettings.drag_cards). Solo es la vista: normal_duel.gd decide que cartas, acciones y
 ## casillas valen y ejecuta la accion con los mismos clics que el menu contextual.
 
@@ -12,7 +12,6 @@ const NOT_NOW := {"s": "Ahora no se puede jugar", "e": "Can't be played now", "f
 	"g": "Jetzt nicht spielbar", "i": "Non giocabile ora", "j": "今は使えません"}
 
 const BLUE := Color(0.16, 0.5, 1.0)
-const GOLD := Color("ffd75e")
 const HALF := Vector2(35, 46)          # casilla dibujada en el campo, como duel_zone_picker.gd
 const LIFT := 0.12
 const TURN := 0.18
@@ -33,6 +32,7 @@ var known := false                     # el motor ya ha dicho que acciones hay
 signal landed                          # la carta ha terminado de caer
 signal returned                        # ha vuelto a la mano
 
+var GOLD := Color("ffd75e") if Art.skin == "yugi" else Art.YELLOW
 var _front: Texture2D
 var _back: Texture2D
 var _pointer := Vector2.ZERO
@@ -255,7 +255,7 @@ func _draw_caption() -> void:
 	if mid.y + size.y / 2.0 > 596.0: mid.y = _at.y - half - 10.0 - size.y / 2.0
 	mid.x = clampf(mid.x, 232.0 + width / 2.0, 796.0 - width / 2.0)
 	var rect := Rect2(mid - size / 2.0, size)
-	Art.box(self, rect, Color(0.05, 0.03, 0.1, 0.94), GOLD, 7, 1)
+	Art.box(self, rect, Color(Art.FILL, 0.94) if Art.skin != "yugi" else Color(0.05, 0.03, 0.1, 0.94), GOLD, 7, 1)
 	Art.label(self, title, rect.position + Vector2(width / 2.0, 14 if hint != "" else 13), 15, GOLD, 0.5)
 	if hint == "": return
 	var left := rect.position.x + (width - Art._width(Art.font(), hint, 11) - 16.0) / 2.0

@@ -1,6 +1,6 @@
 extends Node2D
 ## Menu contextual de acciones de carta para raton (no existe en el original). Lo abre el clic
-## derecho sobre una carta propia en el duelo de Yugi (normal_duel.gd) cuando
+## derecho sobre una carta propia en los duelos de Yugi y Kaiba (normal_duel.gd) cuando
 ## LauncherSettings.card_context_menu esta activo. Solo es la vista: lista las acciones que el
 ## motor ya permite (mascara 0xa1340a, en el orden de 0x59df1c) y devuelve la elegida; la escena
 ## la ejecuta con los mismos clics que el original (derecho alterna, izquierdo ejecuta).
@@ -14,9 +14,9 @@ const MENU_TEXT: Dictionary = preload("res://core/mobile_pointer.gd").MENU_TEXT
 ## Coordenadas del tablero (800x600).
 const BUTTON := Vector2(96, 30)
 const GAP := 4.0
-const PAD := 12.0
-const TOP := 34.0
-const BOTTOM := 14.0
+## Margen lateral, inicio de los botones, pie y altura del titulo. El marco de Kaiba es curvo y
+## lleva el emblema arriba: necesita mas aire.
+const LAYOUT := {"yugi": [12.0, 34.0, 14.0, 12.0], "kaiba": [21.0, 41.0, 18.0, 23.0]}
 const FONT_SIZE := 12
 ## Linea inferior que explica la estrella: la accion que ejecuta el clic izquierdo directo.
 const CAPTION := 15.0
@@ -30,6 +30,7 @@ const CAPTION_TEXT := {
 
 var target: Dictionary = {}
 var actions: Array[int] = []
+var _game := "yugi"
 var _frame: Panel = Frame.new()
 var _title := Label.new()
 var _buttons: Array[Button] = []
@@ -72,6 +73,16 @@ func _draw_star(star: Control) -> void:
 	star.draw_polyline(points, Color("#141213"), 1.0, true)
 
 
+## Fondo del marco de Kaiba, que es de rejilla: sin el, la mesa asoma entre sus piezas.
+func _draw() -> void:
+	if _game != "kaiba": return
+	var w := _frame.size.x
+	var h := _frame.size.y
+	draw_colored_polygon(PackedVector2Array([Vector2(6, 16), Vector2(w - 6, 16), Vector2(w - 6, h - 24),
+		Vector2(w * 0.86, h - 14), Vector2(w * 0.7, h - 7), Vector2(w * 0.3, h - 7), Vector2(w * 0.14, h - 14), Vector2(6, h - 24)]),
+		Frame.COLORS["kaiba"][0])
+
+
 func is_open() -> bool:
 	return visible
 
@@ -82,6 +93,11 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 	target = card
 	actions = list.duplicate()
 	var labels: Array = MENU_TEXT.get(Assets.lang, MENU_TEXT["e"])
+	_game = game
+	var layout: Array = LAYOUT.get(game, LAYOUT["yugi"])
+	var pad: float = layout[0]
+	var top_edge: float = layout[1]
+	var bottom_edge: float = layout[2]
 	_frame.configure(game)
 	_title.text = labels[0]
 	_title.add_theme_color_override("font_color", _frame.ink())
@@ -93,8 +109,8 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 		if action >= labels.size(): continue
 		var text_size := _title.get_theme_font("font").get_string_size(labels[action], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 		cell = clampf(text_size + 12.0 + (MARK.x + 4.0 if action == left_click else 0.0), cell, 150.0)
-	var width := PAD * 2 + cell * columns + GAP * (columns - 1)
-	_frame.size = Vector2(width, TOP + rows * (BUTTON.y + GAP) - GAP + BOTTOM)
+	var width := pad * 2 + cell * columns + GAP * (columns - 1)
+	_frame.size = Vector2(width, top_edge + rows * (BUTTON.y + GAP) - GAP + bottom_edge)
 	var marked := actions.find(left_click)
 	_star.visible = marked >= 0
 	_caption.visible = marked >= 0
@@ -105,12 +121,12 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 		var text_width := _caption.get_theme_font("font").get_string_size(
 				_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION_SIZE).x
 		var left := (width - STAR.x - 4.0 - text_width) / 2.0
-		var top := _frame.size.y - BOTTOM - 2.0
+		var top := _frame.size.y - bottom_edge - 2.0
 		_caption_star.position = Vector2(left, top + (CAPTION - STAR.y) / 2.0)
 		_caption.position = Vector2(left + STAR.x + 4.0, top)
 		_caption.size = Vector2(text_width, CAPTION)
 		_frame.size.y += CAPTION
-	_title.position = Vector2(4, 12)
+	_title.position = Vector2(4, layout[3])
 	_title.size = Vector2(width - 8, 18)
 	while _buttons.size() < actions.size():
 		var button := Button.new()
@@ -129,8 +145,8 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 		button.visible = i < actions.size()
 		if not button.visible: continue
 		var full_row := columns == 2 and actions.size() % 2 == 1 and i == actions.size() - 1
-		button.position = Vector2(PAD + (cell + GAP) * (i % 2), TOP + (BUTTON.y + GAP) * (i / 2))
-		button.size = Vector2(width - PAD * 2 if full_row else cell, BUTTON.y)
+		button.position = Vector2(pad + (cell + GAP) * (i % 2), top_edge + (BUTTON.y + GAP) * (i / 2))
+		button.size = Vector2(width - pad * 2 if full_row else cell, BUTTON.y)
 		button.text = labels[actions[i]] if actions[i] < labels.size() else "?"
 		# El texto se centra a la derecha de la estrella.
 		var blank := StyleBoxEmpty.new()
@@ -144,6 +160,7 @@ func open(card: Dictionary, list: Array[int], card_rect: Rect2, game: String, le
 	position = Vector2(x, clampf(y, 2.0, 598.0 - _frame.size.y))
 	_frame.highlight(null)
 	visible = true
+	queue_redraw()
 
 
 func close() -> void:

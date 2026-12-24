@@ -106,7 +106,7 @@ func notice(event: Dictionary) -> int:
 			if kind == "circle" and not _it.has("to"): return 0
 			if kind in ["jar", "circle", "waboku", "reverse"]:
 				_it["go"] = 0.0
-				Audio.play_sfx("yugi/voice/internal/equip.wav")
+				Audio.play_sfx(_visual.game + "/voice/internal/equip.wav")
 			if kind == "waboku": _guard = {"p": p, "turn": _turn()}
 		"card_blink":
 			if not event.has("zone") or event.get("hand", false) or int(event["zone"]) > 4: return 0
@@ -182,13 +182,13 @@ func fell(p: int, z: int) -> int:
 			_spend(p, z, object)
 			_visual.table.revision += 1
 			_it["go"] = 0.0
-			Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+			Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 			return 2
 		"prong":
 			_mark(p, z)
 			if float(_it["go"]) < 0.0:
 				_it["go"] = 0.0
-				Audio.play_sfx("yugi/voice/internal/attack.wav")
+				Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 			# Los tres salen a la vez; los demas avisos del motor ya los encuentran fuera.
 			for mark: Dictionary in _it["marks"]:
 				if _visual._taken_at(mark["p"], mark["z"]) or not is_same(_visual.table.field[mark["p"]][mark["z"]], mark["object"]): continue
@@ -218,7 +218,7 @@ func fell(p: int, z: int) -> int:
 
 func _throw(p: int, z: int) -> void:
 	_bolts.append({"from": _it["at"], "to": DuelGeometry.zone(p, z), "age": 0.0, "seed": randi()})
-	Audio.play_sfx("yugi/voice/internal/attack.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/attack.wav")
 
 
 # --- la mano -----------------------------------------------------------------------------------
@@ -246,7 +246,7 @@ func _shatter_hands(speed: float) -> int:
 			_spend(p, -1, hand[i])
 			_visual.offered.append(hand[i])
 	_visual.table.revision += 1
-	Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 	return _paced(SHATTER, speed)
 
 
@@ -319,7 +319,7 @@ func _watch_attack() -> void:
 	var target := int(active.get("target_zone", -1))
 	var to := DuelGeometry.zone(1 - p, target) if target in range(5) else Vector2(from.x, 600.0 - from.y)
 	_block = {"at": from.lerp(to, 0.55), "p": 1 - p, "age": 0.0}
-	Audio.play_sfx("yugi/voice/internal/equip.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/equip.wav")
 
 
 func _advance(delta: float, real: float) -> void:
@@ -400,7 +400,7 @@ func _land_fan() -> void:
 
 func _crash() -> void:
 	_it["crashed"] = true
-	Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+	Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
 	var target := _prey()
 	if attack != null and attack.shake != null: attack.shake.direct(1500, Vector2(0, -1 if int(_it["p"]) == 0 else 1), 1.0)
 	if not target.is_empty() and not target["air"]: _it["shards"].append(_broken(_quad({"at": target["at"], "h": 16.0, "scale": 1.1, "roll": target["roll"]}), target["texture"], Vector2(0, -24)))

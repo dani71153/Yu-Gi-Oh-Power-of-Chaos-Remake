@@ -1,5 +1,5 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
-## Ataque moderno (LauncherSettings.attack_style; no existe en el original; solo Yugi): la carta
+## Ataque moderno (LauncherSettings.attack_style; no existe en el original; Yugi y Kaiba): la carta
 ## se levanta de la mesa, apunta con una flecha (duel_attack_arrow.gd), embiste y vuelve a su casilla.
 ##
 ## La presentacion marca los tramos y aqui solo se dibujan:
@@ -73,6 +73,10 @@ var _led := false                  # ataca la figura y la carta se queda en su c
 var _far := false                  # ataca a distancia: la carta se levanta y el golpe viaja
 var _glow := 0.0
 var _dark := 0.0
+var _warm := GOLD                  # colores del golpe; Kaiba los cambia (duel_attack_kaiba.gd)
+var _fire := Color(1, 0.5, 0.2)
+var _blaze := Color(1, 0.75, 0.35)
+var _ghost := Color(1, 0.75, 0.6)
 
 ## Efectos sueltos, con su edad en segundos.
 var _burst := {}                   # at, tone, size, angle, age
@@ -206,7 +210,7 @@ func _release() -> void:
 
 
 func _enter(mode: String) -> void:
-	if _mode == "" and mode == "aim": Audio.play_sfx("yugi/voice/internal/card_move.wav")
+	if _mode == "" and mode == "aim": Audio.play_sfx(_visual.game + "/voice/internal/card_move.wav")
 	_mode = mode
 	_clock = 0.0
 	_from = _pose.duplicate()
@@ -278,7 +282,7 @@ func _impact(event: Dictionary) -> void:
 	if shake != null: shake.clash(gap, held, push)
 	_grit = {"at": _goal.lerp(DuelGeometry.zone(_p, _zone), 0.34 if held else 0.15), "touch": touch, "push": -push if held else push,
 		"power": 0.3 if held else lerpf(0.45, 1.0, clampf(gap / 2000.0, 0.0, 1.0)), "held": held, "seed": randi(), "age": 0.0}
-	_burst = {"at": touch, "tone": CYAN if held else Color(1, 0.5, 0.2), "size": 0.45 if held else 1.0,
+	_burst = {"at": touch, "tone": CYAN if held else _fire, "size": 0.45 if held else 1.0,
 		"angle": push.angle() + 1.1, "age": 0.0, "seed": randi()}
 	if own: star.blow("cut" if broken else "held" if held else "lost", _p, _zone, card, touch, _near(_goal))
 	if held:
@@ -291,15 +295,20 @@ func _impact(event: Dictionary) -> void:
 		# La rompe la otra capa, con su golpe; las lascas, solo si el golpe es de piedra.
 		_burst = {}
 		if not star.gritty(card): _grit = {}
-		star.sever(lying, int(foe["card"]), fallen)
-		_gone(_defender, _target, foe, lying, star._span() * 0.6)
+		_sever(lying, foe, fallen, push)
 	elif broken: _shatter(lying, foe, push, _defender, _target)
 	if fallen:
 		_shatter(_quad(_pose), _object, -push, _p, _zone)
 		_release()
 	else:
 		_enter("hit")
-	if broken or fallen: Audio.play_sfx("yugi/voice/internal/card_attacked_brake.wav")
+	if broken or fallen: Audio.play_sfx(_visual.game + "/voice/internal/card_attacked_brake.wav")
+
+
+## El golpe propio del atacante parte la carta a su manera.
+func _sever(lying: PackedVector2Array, foe: Dictionary, fallen: bool, _push: Vector2) -> void:
+	star.sever(lying, int(foe["card"]), fallen)
+	_gone(_defender, _target, foe, lying, star._span() * 0.6)
 
 
 ## Sin daño (anulado o absorbido) solo queda un destello.
@@ -532,7 +541,7 @@ func _draw_light() -> void:
 		var side := (to - from).normalized().orthogonal()
 		var power := 0.75 * (1.0 if _mode == "strike" else _fade(_clock, PAUSE))
 		for k in [-26, -13, 0, 13, 26]:
-			var tone := RED if absi(k) > 13 else GOLD
+			var tone := RED if absi(k) > 13 else _warm
 			_blend(_light, [from + side * k * 1.6, to + side * (k + 3.5), to + side * (k - 3.5)], [Color(tone, 0), Color(tone, power), Color(tone, power)])
 	if not _burst.is_empty() and _wall.is_empty():
 		_rng.seed = _burst["seed"]
@@ -543,7 +552,7 @@ func _draw_light() -> void:
 			var reach: float = _rng.randf_range(90, 210) * reach_out * _burst["size"]
 			var spread := _rng.randf_range(0.02, 0.07)
 			_blend(_light, [_burst["at"], _burst["at"] + Vector2.from_angle(angle - spread) * reach, _burst["at"] + Vector2.from_angle(angle + spread) * reach],
-				[Color(1, 0.75, 0.35, 0.75 * power), Color(1, 0.2, 0.05, 0), Color(1, 0.2, 0.05, 0)])
+				[Color(_blaze, 0.75 * power), Color(_blaze.r, _blaze.g * 0.27, _blaze.b * 0.14, 0), Color(_blaze.r, _blaze.g * 0.27, _blaze.b * 0.14, 0)])
 
 
 func _foe_quad(p: int, z: int, grow: float) -> PackedVector2Array:
@@ -554,7 +563,7 @@ func _foe_quad(p: int, z: int, grow: float) -> PackedVector2Array:
 func _draw_face() -> void:
 	var loomed := _mode != "" and float(_pose["loom"]) > 0.0
 	for i in (0 if loomed else _tail.size()):
-		Paint.card(_face, _quad(_tail[i]), _texture, Color(1, 0.75, 0.6, 0.04 + 0.2 * float(i + 1) / _tail.size()))
+		Paint.card(_face, _quad(_tail[i]), _texture, Color(_ghost, 0.04 + 0.2 * float(i + 1) / _tail.size()))
 	for piece in _breaks: _draw_break(piece)
 	if not _grit.is_empty(): _draw_chips()
 	if _mode == "aim" and _pointed >= 0: _draw_reticle(1, _pointed, _glow)
@@ -562,7 +571,7 @@ func _draw_face() -> void:
 	if not _wall.is_empty(): _draw_wall(_face, 0.35)
 	if _mode != "" and not loomed:
 		var quad := _quad(_pose)
-		var tone := GOLD if _mode in ["strike", "hit", "home"] else _aura()
+		var tone := _warm if _mode in ["strike", "hit", "home"] else _aura()
 		Paint.glow(_face, quad, tone, _glow)
 		Paint.card(_face, quad, _texture)
 		Paint.glow(_face, quad, tone, 0.45 * _glow)
@@ -736,10 +745,14 @@ func _draw_sparks() -> void:
 		var head := _flight(velocity, age)
 		var tail := _flight(velocity, maxf(age - 0.07, 0.0))
 		var side := (head - tail).normalized().orthogonal() * wide
-		var tone := CYAN if cold else Color(1.0, lerpf(0.3, 0.8, left), lerpf(0.05, 0.4, left))
+		var tone := CYAN if cold else _ember(left)
 		_blend(_shine, [tail, head + side, head - side], [Color(tone, 0), Color(tone, minf(left * 1.6, 1.0)), Color(tone, minf(left * 1.6, 1.0))])
 		_blob(_shine, head, Vector2.ONE * wide * 8.0, Color(tone, 0.6 * left))
 		_shine.draw_circle(head, wide * 0.6, Color(1, 0.96, 0.85, left))
+
+
+func _ember(left: float) -> Color:
+	return Color(1.0, lerpf(0.3, 0.8, left), lerpf(0.05, 0.4, left))
 
 
 func _flight(velocity: Vector2, t: float) -> Vector2:
@@ -765,5 +778,5 @@ func _draw_shine() -> void:
 	_rng.seed = int(_burst["seed"]) + 1
 	for i in 46:
 		var spot := at + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(18, 150) * float(_burst["size"]) * ease(age, 0.35)
-		_blob(_shine, spot, Vector2.ONE * _rng.randf_range(5, 14), Color(tone if not _wall.is_empty() else GOLD, 0.8 * power))
+		_blob(_shine, spot, Vector2.ONE * _rng.randf_range(5, 14), Color(tone if not _wall.is_empty() else _warm, 0.8 * power))
 		_shine.draw_circle(spot, _rng.randf_range(0.6, 1.7), Color(1, 0.97, 0.9, power))

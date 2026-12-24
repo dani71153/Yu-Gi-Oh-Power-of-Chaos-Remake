@@ -1,5 +1,5 @@
 extends Node2D
-## Salto de las cartas de la mesa (LauncherSettings.card_hop; no existe en el original; solo Yugi):
+## Salto de las cartas de la mesa (LauncherSettings.card_hop; no existe en el original; Yugi y Kaiba):
 ## cuando un monstruo cae (duel_slam.gd), las demas se levantan y vuelven a su sitio; mas alto
 ## cuanto mas pesa el que cae y cuanto mas cerca estan. Solo cambia lo que se dibuja: igual que
 ## duel_camera.gd, escribe en el RenderingServer despues de ella y no toca los nodos de la mesa.

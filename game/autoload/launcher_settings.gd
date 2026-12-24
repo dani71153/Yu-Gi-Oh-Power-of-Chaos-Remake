@@ -40,7 +40,7 @@ var camera_turn: float = DuelCamera.CUSTOM_PRESETS["deep"]["turn"]
 var camera_shadow := true   # sombra de la mano del rival de pie
 ## Duelo de Yugi en PC: el jugador elige la casilla de las cartas que juega desde la mano.
 var manual_zones := true
-## Arrastrar cartas de la mano al campo con el raton (duel_card_drag.gd; solo Yugi en PC).
+## Arrastrar cartas de la mano al campo con el raton (duel_card_drag.gd; Yugi y Kaiba en PC).
 var drag_cards := true
 ## Duelo de Yugi en PC: el robo de turno espera a que el jugador toque su mazo.
 var manual_draw := false
@@ -51,6 +51,7 @@ var draw_style := "arc"
 const ATTACK_STYLES := ["modern", "original"]
 var attack_style := "modern"
 const ATTACK_ARROWS := ["lance", "chevrons", "beam"]
+const KAIBA_ARROWS := ["digital", "chevrons", "beam"]   # duel_arrow_kaiba.gd
 var attack_arrow := "lance"       # flecha del ataque moderno (duel_attack_arrow.gd)
 ## Golpe propio de algunos monstruos, con su figura (duel_attack_star.gd). "auto" = la figura sale la
 ## primera vez que ataca cada uno en el duelo.
@@ -66,11 +67,15 @@ var slam_force := 100
 ## Las demas cartas de la mesa saltan con ese temblor (duel_card_hop.gd).
 var card_hop := true
 const TRIBUTE_STYLES := ["modern", "original"]
+const KAIBA_SUMMONS := ["modern", "short", "original"]  # sacrificio y fusion de Kaiba
 var tribute_style := "modern"
 ## Duelo de Yugi: activacion de magias y trampas (duel_spell_fx.gd). "auto" = entera la primera vez
 ## y corta si se repite la carta.
 const SPELL_STYLES := ["auto", "full", "short", "original"]
 var spell_style := "auto"
+## Duelo de Kaiba: como se activa una magia (duel_spell_kaiba.gd).
+const SPELL_LOOKS := ["projector", "circuit"]
+var spell_look := "projector"
 ## Duelo de Yugi: ritmo de esas animaciones.
 const EFFECT_SPEEDS := {"fast": 1.4, "normal": 1.0, "slow": 0.65}
 var effect_speed := "normal"
@@ -85,6 +90,7 @@ const USABLE_CARDS := ["both", "edge", "seal", "off"]
 var usable_cards := "both"
 ## Enlace entre el equipo y su monstruo con el cursor encima: rayo, destellos, trenza o nada.
 const EQUIP_LINKS := ["beam", "sparks", "braid", "off"]
+const KAIBA_LINKS := ["cable", "code", "off"]
 var equip_link := "beam"
 var summon_marks := true         # y sello en los monstruos de la mano que se pueden invocar
 const FUSION_STYLES := ["modern", "original"]
@@ -189,7 +195,7 @@ func reload_preferences() -> void:
 	attack_style = str(config.get_value("launcher", "attack_style", "modern"))
 	if attack_style not in ATTACK_STYLES: attack_style = "modern"
 	attack_arrow = str(config.get_value("launcher", "attack_arrow", "lance"))
-	if attack_arrow not in ATTACK_ARROWS: attack_arrow = "lance"
+	if attack_arrow not in attack_arrows(): attack_arrow = attack_arrows()[0]
 	monster_attacks = str(config.get_value("launcher", "monster_attacks", "auto"))
 	if monster_attacks not in MONSTER_ATTACKS: monster_attacks = "auto"
 	shake = str(config.get_value("launcher", "shake", "strong"))
@@ -202,6 +208,8 @@ func reload_preferences() -> void:
 	if millennium_eye not in MILLENNIUM_EYES: millennium_eye = "full"
 	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
 	if spell_style not in SPELL_STYLES: spell_style = "auto"
+	spell_look = str(config.get_value("launcher", "spell_look", "projector"))
+	if spell_look not in SPELL_LOOKS: spell_look = "projector"
 	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
 	if not EFFECT_SPEEDS.has(effect_speed): effect_speed = "normal"
 	field_ambient = bool(config.get_value("launcher", "field_ambient", true))
@@ -210,12 +218,12 @@ func reload_preferences() -> void:
 	usable_cards = str(config.get_value("launcher", "usable_cards", "both"))
 	if usable_cards not in USABLE_CARDS: usable_cards = "both"
 	equip_link = str(config.get_value("launcher", "equip_link", "beam"))
-	if equip_link not in EQUIP_LINKS: equip_link = "beam"
+	if equip_link not in equip_links(): equip_link = equip_links()[0]
 	summon_marks = bool(config.get_value("launcher", "summon_marks", true))
 	tribute_style = str(config.get_value("launcher", "tribute_style", "modern"))
-	if tribute_style not in TRIBUTE_STYLES: tribute_style = "modern"
+	if tribute_style not in tribute_styles(): tribute_style = "modern"
 	fusion_style = str(config.get_value("launcher", "fusion_style", "modern"))
-	if fusion_style not in FUSION_STYLES: fusion_style = "modern"
+	if fusion_style not in fusion_styles(): fusion_style = "modern"
 	field = str(config.get_value("launcher", "field", "egyptian"))
 	if field not in fields(): field = fields()[0]
 	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
@@ -254,6 +262,20 @@ func camera_layout() -> Dictionary:
 ## Mesas entre las que elige el juego cargado.
 func fields() -> Array:
 	return KAIBA_FIELDS if game == "kaiba" else FIELDS
+
+## Flechas de ataque y estilos de sacrificio y fusion del juego cargado.
+func attack_arrows() -> Array:
+	return KAIBA_ARROWS if game == "kaiba" else ATTACK_ARROWS
+
+func tribute_styles() -> Array:
+	return KAIBA_SUMMONS if game == "kaiba" else TRIBUTE_STYLES
+
+func fusion_styles() -> Array:
+	return KAIBA_SUMMONS if game == "kaiba" else FUSION_STYLES
+
+## Enlaces del equipo con su monstruo del juego cargado.
+func equip_links() -> Array:
+	return KAIBA_LINKS if game == "kaiba" else EQUIP_LINKS
 
 ## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*).
 func fair_options() -> int:
@@ -294,6 +316,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "slam_force", slam_force)
 	config.set_value("launcher", "card_hop", card_hop)
 	config.set_value("launcher", "spell_style", spell_style)
+	config.set_value("launcher", "spell_look", spell_look)
 	config.set_value("launcher", "effect_speed", effect_speed)
 	config.set_value("launcher", "field_ambient", field_ambient)
 	config.set_value("launcher", "hover_aids", hover_aids)

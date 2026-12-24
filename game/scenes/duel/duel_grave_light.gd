@@ -1,5 +1,5 @@
 extends "res://scenes/duel/duel_fx_layer.gd"
-## Ataque moderno (solo Yugi): la carta rota no aparece sin mas en el cementerio. Sus trozos se
+## Ataque moderno (Yugi y Kaiba): la carta rota no aparece sin mas en el cementerio. Sus trozos se
 ## vuelven motas de luz que viajan en arco hasta el cementerio de su dueño, dibujan alli el
 ## borde de la carta y la rellenan de abajo arriba con un destello (boceto: Pen, marco 199).
 ##
@@ -16,6 +16,8 @@ const LATE := 4.0                  # espera maxima a que el motor la meta en el 
 var style := "auto"                # LauncherSettings.monster_attacks: "auto", "full", "short", "off"
 var veil := [{}, {}]               # por dueño: {"count", "top"} del cementerio antes de la luz
 var _trips: Array = []             # {p, card, quad, at, wait, age, full, seed, count}
+var _tint := GOLD                  # Kaiba: duel_grave_kaiba.gd
+var _warmth := Color(1.0, 0.92, 0.75)
 var _whole := 0                    # luces enteras ya vistas en este duelo
 
 
@@ -111,7 +113,7 @@ func _draw_face() -> void:
 		# Se rellena de abajo arriba; luego queda la del cementerio y se va el brillo.
 		var k := clampf(fill / plan["fill"], 0.0, 1.0)
 		var top := 1.0 - ease(k, 0.6)
-		_part(_rows(_grave_quad(trip["p"]), top, 1.0), top, CardDB.card_texture(int(trip["card"])), Color(1.0, 0.92, 0.75, 1.0))
+		_part(_rows(_grave_quad(trip["p"]), top, 1.0), top, CardDB.card_texture(int(trip["card"])), _warmth)
 
 
 func _draw_shine() -> void:
@@ -119,7 +121,7 @@ func _draw_shine() -> void:
 		var t: float = trip["age"] - trip["wait"]
 		if t < 0.0: continue
 		var plan := _plan(trip)
-		var tone := GOLD
+		var tone := _tint
 		var quad := _grave_quad(trip["p"])
 		var goal := _middle(quad)
 		_rng.seed = trip["seed"]

@@ -1,6 +1,6 @@
 extends "res://scenes/duel/duel_monster_flips.gd"
 ## Ataques propios de los monstruos (LauncherSettings.monster_attacks; no existe en el original;
-## solo Yugi, con el ataque moderno). La dirige duel_attack_fx.gd, que es su padre.
+## Yugi y Kaiba, con el ataque moderno). La dirige duel_attack_fx.gd, que es su padre.
 ##
 ## Completo: la carta se queda en su casilla y ataca la figura recortada de su ilustracion. Corto:
 ## la carta embiste como siempre y solo cambia el golpe. El resultado ya es firme cuando la figura
