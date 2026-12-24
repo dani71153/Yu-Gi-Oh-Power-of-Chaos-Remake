@@ -43,6 +43,15 @@ Eight effect monsters now act out what they do, and winning with the five pieces
 | **Man-Eater Bug** | **Hane-Hane** | **Wall of Illusion** |
 | ![The bug bursts out and devours a monster](docs/images/effect-man-eater-bug.webp) | ![Hane-Hane knocks a monster back to the hand](docs/images/effect-hane-hane.webp) | ![The attacker dissolves like a mirage and returns to the hand](docs/images/effect-wall-of-illusion.webp) |
 
+### Monsters attack in their own way
+Every Yugi monster attacks with an effect of its own family: shadows, spells, slashes, claws, breath, sparks, tides, thorns, gusts, and crushing blows, from afar or up close. Nine stars have their own move, and a destroyed card turns into light that rebuilds itself in the graveyard:
+
+| Dark Magician | Blue-Eyes White Dragon | To the graveyard |
+|---|---|---|
+| ![Dark Magician stays by his card and throws a black sphere that opens a dark hole](docs/images/attack-dark-magician.webp) | ![Blue-Eyes fires a white beam that shatters the card](docs/images/attack-blue-eyes.webp) | ![The broken card flies as light to the graveyard and rebuilds itself there](docs/images/attack-graveyard-light.webp) |
+
+The stars are Dark Magician, Summoned Skull, Blue-Eyes, Gaia The Fierce Knight, Curse of Dragon, Gaia the Dragon Champion, Tri-Horned Dragon, Celtic Guardian, and Kuriboh. Like the spells, attacks can be full, short, automatic, or off.
+
 ### The table
 - **Tilted camera and fanned hand**, in the style of Master Duel or Duel Links, or set up your own way with an editor.
 - **New tables**, Egyptian and Clean, with a version for each field spell and ambience around the edges.
@@ -76,7 +85,7 @@ The editor includes six starting angles. From any of them you can tilt the table
 ### The duels
 - **50 animated spells and traps**, from Dark Hole to Change of Heart. In Automatic mode they play in full the first time and get shorter when repeated; one click skips them.
 - **Eight effect monsters and the Exodia victory**, also animated. They follow the same setting: full, short, automatic, or original.
-- **New animations** for attacks, tributes, and fusions.
+- **New animations** for attacks, tributes, and fusions; every monster attacks with its own effect.
 - **Easier controls:** a menu on each card, drag to play, zone selection, a phase bar with shortcuts, and a graveyard viewer.
 - **Visual hints:** which cards you can activate or summon, what each card affects, and which equips a monster carries.
 

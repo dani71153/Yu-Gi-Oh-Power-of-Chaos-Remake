@@ -43,6 +43,15 @@ Ocho monstruos de efecto ahora muestran lo que hacen, y ganar con las cinco piez
 | **Man-Eater Bug** | **Hane-Hane** | **Wall of Illusion** |
 | ![El insecto sale y devora a un monstruo](docs/images/effect-man-eater-bug.webp) | ![Hane-Hane devuelve un monstruo a la mano de un golpe](docs/images/effect-hane-hane.webp) | ![El atacante se deshace como un espejismo y vuelve a la mano](docs/images/effect-wall-of-illusion.webp) |
 
+### Cada monstruo ataca a su manera
+Todos los monstruos de Yugi atacan con un efecto de su familia: sombras, hechizos, tajos, garras, aliento, chispas, mareas, espinas, ráfagas y aplastamientos, a distancia o cuerpo a cuerpo. Nueve estrellas tienen su golpe propio, y la carta destruida se vuelve luz que se rehace en el cementerio:
+
+| Mago Oscuro | Dragón Blanco de Ojos Azules | Al cementerio |
+|---|---|---|
+| ![El Mago Oscuro se queda junto a su carta y lanza una esfera negra que abre un agujero negro](docs/images/attack-dark-magician.webp) | ![Ojos Azules lanza un chorro blanco que rompe la carta](docs/images/attack-blue-eyes.webp) | ![La carta rota vuela como luz al cementerio y se rehace allí](docs/images/attack-graveyard-light.webp) |
+
+Las estrellas son Mago Oscuro, Cráneo Convocado, Ojos Azules, Gaia el Caballero Feroz, Maldición de Dragón, Gaia el Campeón Dragón, Dragón de Tres Cuernos, Guardián Celta y Kuriboh. Como las magias, los ataques pueden ser completos, cortos, automáticos o desactivados.
+
 ### La mesa
 - **Cámara inclinada y mano en abanico**, al estilo Master Duel o Duel Links, o a tu medida con un editor.
 - **Mesas nuevas**, Egipcia y Limpia, con una versión para cada magia de campo y ambiente en los bordes.
@@ -76,7 +85,7 @@ El editor trae seis ángulos de partida. Desde cualquiera puedes inclinar la mes
 ### Los duelos
 - **50 magias y trampas con animación**, desde Agujero Oscuro hasta Cambio de Corazón. En modo Automático se ven enteras la primera vez y se acortan al repetirse; un clic las salta.
 - **Ocho monstruos de efecto y la victoria con Exodia**, también animados. Siguen el mismo ajuste: completo, corto, automático u original.
-- **Ataques, sacrificios y fusiones** con animaciones nuevas.
+- **Ataques, sacrificios y fusiones** con animaciones nuevas; cada monstruo ataca con su propio efecto.
 - **Manejo más cómodo:** menú al pulsar una carta, arrastrar para jugarla, elegir casilla, barra de fases con atajos y visor del cementerio.
 - **Ayudas a la vista:** qué cartas puedes activar o invocar, a quién afecta cada una y qué equipo lleva cada monstruo.
 
