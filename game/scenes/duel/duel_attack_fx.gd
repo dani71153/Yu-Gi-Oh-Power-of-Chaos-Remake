@@ -80,6 +80,7 @@ var _grit := {}                    # at (mesa), touch (pantalla), push, power, h
 var _breaks: Array = []            # {quad, texture, dir, age, seed}
 var _wall := {}                    # at, age
 var _note: Array = []              # [titulo, detalle, color, sitio, edad]
+var _late := {}                    # cristal que espera a que llegue el golpe de la estrella: wait, args
 
 
 func _init() -> void:
@@ -106,13 +107,14 @@ func reset() -> void:
 	_wall = {}
 	_breaks.clear()
 	_note.clear()
+	_late = {}
 	_seen = {}
 	_dark = 0.0
 	_refresh()
 
 
 func busy() -> bool:
-	return _mode != "" or not _burst.is_empty() or not _grit.is_empty() or not _wall.is_empty() or not _breaks.is_empty() or not _note.is_empty() or _dark > 0.0 or (star != null and star.busy())
+	return _mode != "" or not _late.is_empty() or not _burst.is_empty() or not _grit.is_empty() or not _wall.is_empty() or not _breaks.is_empty() or not _note.is_empty() or _dark > 0.0 or (star != null and star.busy())
 
 
 # --- tramos ------------------------------------------------------------------------------------
@@ -129,6 +131,12 @@ func _process(delta: float) -> void:
 	_dark = move_toward(_dark, dark, delta * 1.6)
 	_glow = move_toward(_glow, 0.0 if _mode in ["", "home"] else 1.0, delta * 6.0)
 	_age(delta)
+	if not _late.is_empty():
+		_late["wait"] -= delta
+		if _late["wait"] <= 0.0:
+			var args: Array = _late["args"]
+			_late = {}
+			_impact_direct.callv(args)
 	if direct != null: direct.card = _in_front()
 	if busy() or _drawn: _refresh()
 
@@ -262,7 +270,10 @@ func _impact(event: Dictionary) -> void:
 	if _target < 0:
 		if own and gap > 0: star.blow("direct", _p, _zone, card, touch, 1.0)
 		elif star != null: star.leave()
-		_impact_direct(gap, bool(event.get("final_blow", false)), push, star.glass_tone() if own and gap > 0 and star.has_method("glass_tone") else Color(0, 0, 0, 0))
+		var args := [gap, bool(event.get("final_blow", false)), push, star.glass_tone() if own and gap > 0 and star.has_method("glass_tone") else Color(0, 0, 0, 0)]
+		var wait: float = star.hit_delay() if own and gap > 0 else 0.0
+		if wait > 0.0: _late = {"wait": wait, "args": args}
+		else: _impact_direct.callv(args)
 		return
 	if shake != null: shake.clash(gap, held, push)
 	_grit = {"at": _goal.lerp(DuelGeometry.zone(_p, _zone), 0.34 if held else 0.15), "touch": touch, "push": -push if held else push,

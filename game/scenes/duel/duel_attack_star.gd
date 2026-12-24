@@ -45,6 +45,11 @@ func busy() -> bool:
 	return not _it.is_empty()
 
 
+## Segundos desde el impacto hasta que su golpe llega a donde apunta (el cristal en el directo).
+func hit_delay() -> float:
+	return 0.0
+
+
 ## Esta carta tiene golpe propio.
 func marks(card: int) -> bool:
 	return style != "off" and _kind_of(card) != ""

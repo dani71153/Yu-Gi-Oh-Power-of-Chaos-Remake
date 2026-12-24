@@ -26,9 +26,14 @@ const LANCE_TONE := Color(0.62, 0.74, 1.0)
 const CELT_TONES := [Color(0.4, 1.0, 0.65, 0.4), Color(0.8, 1.0, 0.88, 0.9), Color.WHITE]
 const STAFF_TIP := Vector2(0.957, 0.452)    # punta del baculo de Dark Magician en su ilustracion
 ## Dark Magician ataca a distancia: espera junto a su propia carta (respecto a `_perch`, y su
-## tamaño) y lanza una esfera negra en arco (Pen 201).
+## tamaño) y lanza una esfera negra en linea recta (Pen 201).
 const MAGE_SIDE := Vector2(-128, 22)
 const MAGE_SIZE := 1.0
+const MAGE_BELOW := [215.0, -185.0]    # directo: distancia vertical al cristal (propio, rival)
+## Ataque directo: la figura, mas pequeña que en la carta grande para que quepa en pantalla, y
+## movida donde no tape su golpe en el cristal.
+const DIRECT_SCALE := 0.74
+const DIRECT_SHIFT := {"cal": Vector2(-150, 80), "cur": Vector2(0, 40)}
 const MOUTH := Vector2(0.168, 0.444)        # boca de Blue-Eyes
 ## Contornos de las figuras, en fracciones de la ilustracion (_temp_claude/contornos.py)
 const MAGICIAN := [
@@ -83,6 +88,16 @@ func _hero() -> bool:
 func sever(quad: PackedVector2Array, card: int, fallen: bool) -> void:
 	super(quad, card, fallen)
 	if _it["kind"] == "gai": _it["halves"] = _split(quad, LANCE * 100.0)
+
+
+func hit_delay() -> float:
+	return HIT_AT[_it["kind"]] * _ending() if _hero() else super()
+
+
+func _stand() -> Array:
+	var stand: Array = super()
+	if not _it.get("direct", false) or not _hero(): return stand
+	return [Vector2(stand[0]) + DIRECT_SHIFT.get(_it["kind"], Vector2.ZERO) * Vector2(1.0, 1.0 if _it["p"] == 0 else -1.0), float(stand[1]) * DIRECT_SCALE]
 
 
 func _span() -> float:
@@ -189,6 +204,10 @@ func _ready_at() -> Vector2:
 		var perch := _perch()
 		return Vector2(perch[0]) + MAGE_SIDE * float(perch[1]) / 138.0
 	var stand := _stand()
+	if kind == "mag":
+		# En el directo, de frente: bajo el cristal, con la punta del baculo en su vertical.
+		var size: float = float(stand[1]) * SCALE[kind]
+		return Vector2(_it["prey"]) + Vector2(-(STAFF_TIP.x - 0.5) * size, MAGE_BELOW[_it["p"]])
 	var ready: Vector2 = stand[0] + READY[kind] * float(stand[1]) / 167.0
 	if kind == "cha": ready.y = maxf(ready.y, 40.0)
 	return ready
@@ -328,13 +347,10 @@ func _draw_ether() -> void:
 
 # --- piezas ------------------------------------------------------------------------------------
 
-## La esfera de Dark Magician: de la punta del baculo a la carta, en arco.
+## La esfera de Dark Magician: de la punta del baculo a la carta, en linea recta.
 func _orb_at(u: float) -> Vector2:
-	var from := _source(STAFF_TIP)
-	var hit: Vector2 = _it["hit"]
 	var k := ease(smoothstep(0.0, HIT_AT["mag"], u), 1.4)
-	var bend := from.lerp(hit, 0.5) - Vector2(0, minf(90.0, from.distance_to(hit) * 0.3))
-	return from.lerp(bend, k).lerp(bend.lerp(hit, k), k)
+	return _source(STAFF_TIP).lerp(_it["hit"], k)
 
 
 ## Esfera negra: nucleo oscuro (cara) o borde magenta, halo y remolinos (brillo).
