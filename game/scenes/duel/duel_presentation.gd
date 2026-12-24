@@ -53,6 +53,7 @@ var tribute_style := "original"
 var fusion_style := "original"
 var on_tribute := Callable()       # (aviso, jugador, casilla o cuenta)
 var on_fusion := Callable()        # (aviso, jugador, objeto, cuenta)
+var on_special := Callable()       # duel_special_kaiba.gd: (evento) -> tics de una invocacion especial
 ## Magias y trampas modernas (duel_spell_fx.gd; LauncherSettings.SPELL_STYLES): "original" = 438cc0.
 var spell_style := "original"
 var on_spell := Callable()         # (evento, casilla, trampa) -> tics, o 0 si no la dibuja
@@ -1180,6 +1181,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 	if tribute_style == "modern": _modern_tribute(d)
 	if fusion_style == "modern": _modern_fusion(d)
 	if spell_style != "original": _modern_spell(d)
+	if on_special.is_valid(): _modern_special(d)
 	pending.append(d)
 	if active.is_empty(): _begin()
 
@@ -1280,6 +1282,14 @@ func _modern_spell(d: Dictionary) -> void:
 	_by_layer(d, ticks)
 	d["native_silent"] = false
 	d["hide"] = []
+
+
+## Invocacion especial sin animacion propia (Kaiba); su sonido se conserva.
+func _modern_special(d: Dictionary) -> void:
+	if d.get("kind", "") != "special_summon" or d["mode"] != "special" or d.get("by_layer", false): return
+	d["special_tag"] = {}
+	_by_layer(d, on_special.call(d))
+	d["native_silent"] = false
 
 
 ## Un tramo que dibuja su capa: aqui solo cuenta tics.

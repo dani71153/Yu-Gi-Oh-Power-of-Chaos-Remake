@@ -22,6 +22,7 @@ const TINTS := {   # CardDB.Group -> [oscuro, claro, color de la placa]
 
 var _panel := PANEL
 var _large := false
+var _width := 230.0      # ancho de la columna con una piel de Kaiba
 var _id := -1
 var _card := {}
 var _live := []          # [ATK, DEF] en el campo; vacio = los de la carta
@@ -33,7 +34,15 @@ var _text: RichTextLabel
 
 ## `compact`: deja libre a la derecha la columna de fases original.
 func setup(description: RichTextLabel, compact := false) -> void:
-	if compact:
+	if Art.Coat.style != "":
+		# La ficha entera se encoge hasta el hueco de la piel.
+		var well: Rect2 = Art.Coat.WELLS[Art.Coat.style].grow(-1.5)
+		_width = Art.Coat.COLUMN.x * (Art.COMPACT if compact else 1.0)
+		var fit := well.size.x / PANEL.size.x * (Art.COMPACT if compact else 1.0)
+		scale = Vector2(fit, fit)
+		position = Vector2(well.position.x * (Art.COMPACT if compact else 1.0), well.position.y) - PANEL.position * fit
+		_panel.size.y = well.size.y / fit
+	elif compact:
 		scale = Vector2(Art.COMPACT, Art.COMPACT)
 		position = PANEL.position * (1.0 - Art.COMPACT)
 		_panel.size.y = PANEL.size.y / Art.COMPACT
@@ -108,8 +117,13 @@ func _layout() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-position / scale, Vector2(230, 600) / scale), Art.BACK)
-	Art.box(self, _panel, Art.FILL, Art.GOLD, 7)
+	if Art.Coat.style != "":
+		draw_set_transform(-position / scale, 0.0, Vector2.ONE / scale)
+		Art.Coat.column(self, _width)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_rect(Rect2(-position / scale, Vector2(230, 600) / scale), Art.BACK)
+		Art.box(self, _panel, Art.FILL, Art.GOLD, 7)
 	var at := _panel.position
 	if _id < 0:
 		_draw_header("", [Art.CELL, Art.RAISED])

@@ -17,6 +17,10 @@ var improved_card_texts := false
 var centered_phase_bar := true
 ## Esa barra, partida entre M1 y BP para dejar ver el ojo de la mesa.
 var phase_split := true
+## Duelo de Kaiba: barra de fases (duel_phase_kaiba.gd). "auto" va a juego con el panel; "split" y
+## "joined" son las fichas sencillas, como en Yugi.
+const PHASE_LOOKS := ["auto", "capsule", "rail", "track", "split", "joined"]
+var phase_look := "auto"
 ## Con la barra separada, ojo del milenio en el centro de la mesa (duel_millennium_eye.gd).
 const MILLENNIUM_EYES := ["full", "short", "original"]
 var millennium_eye := "full"
@@ -110,6 +114,9 @@ var attribute_glow := true
 ## Duelo de Yugi: panel de la carta y los LP (duel_card_panel.gd), y retratos junto a los LP.
 const CARD_PANELS := ["sheet", "large", "original"]
 var card_panel := "sheet"
+## Duelo de Kaiba: piel de ese panel y de los LP (duel_kaiba_skin.gd); "steel" son los recuadros sencillos.
+const PANEL_STYLES := ["classic", "steel", "hologram", "quantum"]
+var panel_style := "classic"
 var portraits := true
 const DEFAULT_PORTRAIT := "2034"   # Mago Oscuro
 var player_portrait := DEFAULT_PORTRAIT   # id interno de una carta u "own" (imagen del jugador)
@@ -207,6 +214,8 @@ func reload_preferences() -> void:
 	if slam_force not in SLAM_FORCES: slam_force = 100
 	card_hop = bool(config.get_value("launcher", "card_hop", true))
 	phase_split = bool(config.get_value("launcher", "phase_split", true))
+	phase_look = str(config.get_value("launcher", "phase_look", "auto"))
+	if phase_look not in PHASE_LOOKS: phase_look = "auto"
 	millennium_eye = str(config.get_value("launcher", "millennium_eye", "full"))
 	if millennium_eye not in MILLENNIUM_EYES: millennium_eye = "full"
 	spell_style = str(config.get_value("launcher", "spell_style", "auto"))
@@ -233,6 +242,8 @@ func reload_preferences() -> void:
 	if field not in fields(): field = fields()[0]
 	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
 	if card_panel not in CARD_PANELS: card_panel = "sheet"
+	panel_style = str(config.get_value("launcher", "panel_style", "classic"))
+	if panel_style not in PANEL_STYLES: panel_style = "classic"
 	portraits = bool(config.get_value("launcher", "portraits", true))
 	player_portrait = str(config.get_value("launcher", "player_portrait", DEFAULT_PORTRAIT))
 	if player_portrait != "own" and not player_portrait.is_valid_int(): player_portrait = DEFAULT_PORTRAIT
@@ -278,6 +289,16 @@ func tribute_styles() -> Array:
 func fusion_styles() -> Array:
 	return KAIBA_SUMMONS if game == "kaiba" else FUSION_STYLES
 
+## Barra de fases propia de Kaiba, o "" si van las fichas sencillas.
+func phase_style() -> String:
+	if game != "kaiba" or phase_look in ["split", "joined"]: return ""
+	if phase_look != "auto": return phase_look
+	return "capsule" if panel_style == "classic" or card_panel == "original" else "rail"
+
+## Fichas a los lados del centro de la mesa y turno a la izquierda.
+func phases_split() -> bool:
+	return phase_look != "joined" if game == "kaiba" else phase_split
+
 ## Enlaces del equipo con su monstruo del juego cargado.
 func equip_links() -> Array:
 	return KAIBA_LINKS if game == "kaiba" else EQUIP_LINKS
@@ -297,6 +318,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "improved_card_texts", improved_card_texts)
 	config.set_value("launcher", "centered_phase_bar", centered_phase_bar)
 	config.set_value("launcher", "phase_split", phase_split)
+	config.set_value("launcher", "phase_look", phase_look)
 	config.set_value("launcher", "millennium_eye", millennium_eye)
 	config.set_value("launcher", "card_context_menu", card_context_menu)
 	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
@@ -333,6 +355,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "fusion_style", fusion_style)
 	config.set_value("launcher", "field", field)
 	config.set_value("launcher", "card_panel", card_panel)
+	config.set_value("launcher", "panel_style", panel_style)
 	config.set_value("launcher", "portraits", portraits)
 	config.set_value("launcher", "player_portrait", player_portrait)
 	config.set_value("launcher", "prize_cards", prize_cards)

@@ -56,7 +56,7 @@ func watch(duel: Duel, visual: Node2D) -> void:
 			if object.has("moving"):
 				if not is_same(object, cell["object"]): _turn_off(cell)
 				continue
-			if object.is_empty() or not bool(object.get("face", false)) or int(object.get("card", -1)) < 0 or visual._shattered_at(p, z) or visual._taken_at(p, z):
+			if object.is_empty() or not bool(object.get("face", false)) or int(object.get("card", -1)) < 0 or visual._shattered_at(p, z) or visual._taken_at(p, z) or _arriving(visual.active, p, z):
 				_turn_off(cell)
 				continue
 			var kind := _attribute(duel, p, z, int(object["card"]))
@@ -67,6 +67,11 @@ func watch(duel: Duel, visual: Node2D) -> void:
 			cell["burst"] = 0.0 if _started else 1.0
 			cell["material"].set_shader_parameter("kind", kind)
 	_started = true
+
+
+## Una invocacion especial con su propia capa (Kaiba): la carta aun baja por el portal.
+static func _arriving(active: Dictionary, p: int, z: int) -> bool:
+	return active.has("special_tag") and int(active["p"]) & 1 == p and int(active.get("zone", 0)) == z
 
 
 func _turn_off(cell: Dictionary) -> void:

@@ -116,7 +116,7 @@ func _build_board() -> void:
 		_board.add_child(pile)
 	var bar: Node2D = null
 	if LauncherSettings.centered_phase_bar:
-		PhaseBar.split = LauncherSettings.phase_split
+		PhaseBar.configure()
 		bar = PhaseBar.new()
 		bar.set_state(0, 2, 0x80, 0x200, -1, 1)
 		_stage.add_child(bar)

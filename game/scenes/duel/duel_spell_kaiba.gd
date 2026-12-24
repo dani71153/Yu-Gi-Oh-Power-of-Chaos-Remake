@@ -5,7 +5,7 @@ extends "res://scenes/duel/duel_spell_fx.gd"
 ## Las trampas son siempre una alerta roja: aviso, fallo de señal y marco. Sin cadenas. Con
 ## LauncherSettings.trap_look "cell" (Pen, K14) no pasan por el centro: crecen sobre su casilla.
 ##
-## Dark Hole, Trap Hole y Mirror Force se dibujan aqui (Pen, K17); las cinco grandes, en
+## Dark Hole y Trap Hole se dibujan aqui (Pen, K17); Mirror Force, en duel_turrets_kaiba.gd (K18); las cinco grandes, en
 ## duel_spell_stars_kaiba.gd; las nueve sueltas, en duel_spell_tricks_kaiba.gd; Stop Defense y Block
 ## Attack, en duel_spell_families_kaiba.gd. Las demas familias son aun las de siempre.
 
@@ -13,6 +13,7 @@ const Digital := preload("res://scenes/duel/duel_digital.gd")
 const KaibaStars := preload("res://scenes/duel/duel_spell_stars_kaiba.gd")
 const KaibaTricks := preload("res://scenes/duel/duel_spell_tricks_kaiba.gd")
 const KaibaFamilies := preload("res://scenes/duel/duel_spell_families_kaiba.gd")
+const Turrets := preload("res://scenes/duel/duel_turrets_kaiba.gd")
 const VOID := Color(0.55, 0.35, 1.0)
 const LONG := 50                   # tics de la entera y de la corta
 const BRIEF := 18
@@ -22,10 +23,14 @@ const WIDTH := 174.0
 const NEGATE := 960                # Negate Attack: su escudo para el golpe
 const SHIELD := 1.0
 const ANTI := 1022                 # Anti Raigeki
+const DEFENSE := 20                # Mirror Force entera: tics de mas para el radar y las miras
+const ENGINE_WAIT := 15.0          # tics del motor entre la activacion y la primera carta rota
+const ENGINE_GAP := 7.0            # y entre una y otra
 
 var look := "projector"
 var trap_look := "center"
 var _staying := false              # la que se activa es una trampa que se queda en su casilla
+var turrets: Node2D                # Mirror Force
 var _holo: Node2D
 var _swell := 0.0                  # el agujero crece mientras traga
 var _shield := {}                  # {middle, near, age}
@@ -36,6 +41,9 @@ func _init() -> void:
 	_holo = _layer(_draw_holo, false)
 	_holo.material = Digital.light_material()
 	move_child(_holo, _shine.get_index())
+	turrets = Turrets.new()
+	turrets.z_index = 0
+	add_child(turrets)
 
 
 func _star_layer() -> Node2D:
@@ -52,6 +60,7 @@ func _trick_layer() -> Node2D:
 
 func reset() -> void:
 	_shield = {}
+	turrets.reset()
 	_swell = 0.0
 	super()
 
@@ -71,13 +80,16 @@ func _process(delta: float) -> void:
 		_shield["age"] += NativeClock.ticks(delta) / NativeClock.HZ * tempo / SHIELD
 		if _shield["age"] > 1.0: _shield = {}
 	super(delta)
+	turrets.advance(NativeClock.ticks(delta) / NativeClock.HZ * tempo, _wall)
 
 
 func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	_staying = trap and trap_look == "cell"
 	# Anti Raigeki se lleva la tormenta: sus marcas no tapan la carta que se activa.
 	if int(event.get("card", -1)) == ANTI: stars.reset()
-	return super(event, z, trap)
+	var ticks := super(event, z, trap)
+	if ticks > 0 and _effect.get("kind", "") == "mirror" and float(_effect["speed"]) <= 1.0: ticks += _paced(DEFENSE)
+	return ticks
 
 
 func _span_of(full: bool) -> int:
@@ -597,43 +609,35 @@ func _draw_pit_shine(it: Dictionary) -> void:
 	_ring(_shine, at, 24.0 + 46.0 * ease(shut, 0.4), Color(tone, 1.0 - shut), 1.4)
 
 
-# --- Fuerza de Espejo: biombo de cristal ---------------------------------------------------------
+# --- Mirror Force: las torretas las dibuja duel_turrets_kaiba.gd ---------------------------------
 
-func _foot(i: int) -> Vector2:
-	return Vector2(lerpf(340.0, 710.0, float(i) / PANELS), CENTER.y - 2.0 + (6.0 if i % 2 == 1 else -6.0))
+## Suben las torretas. Los que caen son los monstruos en ataque, en el orden de sus casillas.
+func _open_wall() -> void:
+	super()
+	var foe := 1 - int(_wall["p"])
+	var battle: Dictionary = _visual._battle
+	var victims: Array = []
+	for z in 5:
+		var object: Dictionary = _visual.table.field[foe][z]
+		if int(object.get("card", -1)) < 0 or bool(object.get("defense", false)) or _visual._shattered_at(foe, z) or _visual._taken_at(foe, z): continue
+		victims.append([DuelGeometry.zone(foe, z), int(battle["state"]) >= 3 and int(battle["p"]) == foe and int(battle["zone"]) == z])
+	var speed: float = _wall["speed"]
+	var pace := tempo * speed / NativeClock.HZ
+	var wait := 0.0
+	if not _act.is_empty(): wait = (1.0 - maxf(float(_act["u"]), 0.0)) * float(_act["span"]) + (_paced(DEFENSE) if speed <= 1.0 else 0)
+	turrets.raise(_wall, victims, (wait + ENGINE_WAIT) * pace, ENGINE_GAP * pace, speed > 1.0)
 
 
-func _height(i: int) -> float:
-	return 86.0 * ease(clampf(float(_wall["open"]) * 1.8 - absf(i - PANELS / 2.0) / PANELS * 1.6, 0.0, 1.0), 0.35)
+func _take_down(p: int, z: int) -> int:
+	var shots := _beams.size()
+	var taken := super(p, z)
+	if _beams.size() > shots: turrets.fire(DuelGeometry.zone(p, z))
+	return taken
 
 
 func _draw_wall() -> void:
-	var alpha := minf(float(_wall["open"]) * 2.0, 1.0)
-	_rng.seed = 5
-	for i in PANELS:
-		var q := PackedVector2Array([_lift(_foot(i), _height(i)), _lift(_foot(i + 1), _height(i + 1)), _spot(_foot(i + 1)), _spot(_foot(i))])
-		Paint.fill(_face, q, Color(0.6, 0.82, 0.95, (0.16 + 0.1 * (i % 2)) * alpha))
-		var f := fposmod(_rng.randf() + _time * 0.16, 1.3) - 0.2
-		var bright := Color(1, 1, 1, 0.34 * alpha)
-		var a := clampf(f, 0.0, 1.0)
-		var b := clampf(f + 0.2, 0.0, 1.0)
-		if b > a: Paint.fill(_face, PackedVector2Array([Digital.spot(q, a, 0), Digital.spot(q, b, 0), Digital.spot(q, maxf(b - 0.15, 0.0), 1), Digital.spot(q, maxf(a - 0.15, 0.0), 1)]), bright)
-		_face.draw_polyline(Digital.closed(PackedVector2Array([Digital.spot(q, 0.5, 0), Digital.spot(q, 1, 0.5), Digital.spot(q, 0.5, 1), Digital.spot(q, 0, 0.5)])), Color(Digital.CYAN, 0.4 * alpha), 0.8, true)
-		Digital.neon(_face, Digital.closed(q), Color(Digital.ICE, 0.95 * alpha), 1.3)
+	pass
 
 
 func _draw_beams() -> void:
-	var column := clampf(float(_wall.get("column", CENTER.x)), 350.0, 700.0)
-	var hit := _lift(Vector2(column, CENTER.y - 2.0), 40.0)
-	var power := 0.0
-	for it: Dictionary in _beams:
-		var left := _fade(it["age"], 1.0, 0.35)
-		power = maxf(power, left)
-		var from := _lift(Vector2((it["to"] as Vector2).x, CENTER.y - 2.0), 44.0)
-		var end := from.lerp(_spot(it["to"]), minf(float(it["age"]) / 0.12, 1.0))
-		Digital.neon(_shine, PackedVector2Array([from, end]), Color(Digital.ICE, left), 3.0)
-		_shine.draw_line(from, end, Color(1, 1, 1, left), 1.3, true)
-		_blob(_shine, end, Vector2(90, 70), Color(Digital.ICE, 0.6 * left))
-		Digital.rays(_shine, end, 10, 14.0, 50.0, Digital.ICE, int(from.x), left)
-	_blob(_shine, hit, Vector2(90, 90), Color(1, 1, 1, 0.75 * power))
-	Digital.rays(_shine, hit, 12, 10.0, 48.0, Digital.ICE, 3, power)
+	pass

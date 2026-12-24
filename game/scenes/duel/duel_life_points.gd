@@ -106,7 +106,7 @@ func step(lp: Array) -> void:
 		_shake[p] -= int(_shake[p] > 0)
 		_lp[p] = value
 	if modern:
-		var state := [_lp.duplicate(), _shake.duplicate(), _modern_marks()]
+		var state := [_lp.duplicate(), _shake.duplicate(), _modern_marks(), Art.Coat.turn]
 		if state == _drawn: return
 		_drawn = state
 	queue_redraw()
@@ -115,7 +115,7 @@ func step(lp: Array) -> void:
 ## Quien lo avanza dibuja entre ticks con lo que le queda en su reloj.
 func show_between(fraction: float) -> void:
 	_blend.fraction = fraction
-	if _game == "kaiba": queue_redraw()
+	if _game == "kaiba" and not modern: queue_redraw()
 
 
 func _draw() -> void:
@@ -169,7 +169,9 @@ func _draw_modern() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for p in 2:
 		var at: Vector2 = Art.LIFE_AT[p]
-		if compact:
+		if compact and Art.Coat.style != "":
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(Art.COMPACT, 1.0))   # como la columna de la piel
+		elif compact:
 			draw_set_transform(at + Vector2(0, Art.LIFE_SIZE.y * (1.0 - Art.COMPACT) / 2.0), 0.0, Vector2(Art.COMPACT, Art.COMPACT))
 			at = Vector2.ZERO
 		var tint := Color(Color("8be36b") if _trend[p] > 0 else Color("ff5a4a"), _shake[p] / 31.0)

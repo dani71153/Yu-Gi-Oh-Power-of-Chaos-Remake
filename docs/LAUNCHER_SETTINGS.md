@@ -44,7 +44,8 @@ esquina superior; el selector redundante del panel se ha retirado.
   `game/assets/fields`; las casillas no cambian de sitio (`duel_modern_field.gd`).
 - **Campo** (Kaiba): Arena KC, Torre KC, Mundo virtual, Estación orbital, Cubo cuántico, Limpio u
   Original. Cada magia de campo cambia el suelo que se ve bajo las casillas y alrededor de la mesa.
-  Las imágenes son propias, las dibuja `tools/modern_fields_kaiba.py`. Mano, Cámara, Barra de fases,
+  Las imágenes son propias, las dibuja `tools/modern_fields_kaiba.py`. Con la cámara Original un
+  escenario (`tools/field_decks_kaiba.py`) llena la pantalla alrededor de la mesa. Mano, Cámara, Barra de fases,
   Panel de carta, Retratos, Daño, Ambiente y Color de atributo también funcionan con Kaiba.
 - **Color de atributo** (Yugi y Kaiba; no en el tutorial ni la demo): la casilla de cada monstruo boca
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
@@ -64,6 +65,12 @@ esquina superior; el selector redundante del panel se ha retirado.
   recuadros (`DuelLifePoints.modern`). El tutorial y la demo conservan el original porque
   señalan sitios de ese panel. Los iconos son propios, los dibuja `tools/panel_icons.py` y van en
   `game/assets/panel`.
+- **Estilo del panel** (solo Kaiba, pestaña Duelo): Clásico (el de por defecto: carcasa blanca con el
+  medidor de vida del juego original), Acero, Holograma o Cuántico. Cambia la columna izquierda y los
+  LP (`duel_kaiba_skin.gd`); las imágenes son propias, las dibuja `tools/duel_panel_kaiba.py`.
+- **Barra de fases** (solo Kaiba, pestaña Mesa): A juego con el panel, Cápsula, Raíl, Pista de datos,
+  Separada o Junta. Las tres nuevas caben en el pasillo central sin tocar las casillas
+  (`duel_phase_kaiba.gd`). Yugi conserva la suya.
 - **Retratos en los LP** (solo Yugi, con el panel moderno): Yugi sale de los datos del juego; el
   del jugador es la ilustración de una carta o una imagen propia, que se copia como
   `portrait.webp` junto a los ajustes (`portrait_picker.gd`). En LAN el rival lleva su inicial.
@@ -141,7 +148,9 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Sacrificio** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas
   elegidas se levantan sobre un sello, se deshacen en energía del color de su atributo y esa energía
   trae al monstruo; con dos sacrificios la entrada es mayor (`duel_tribute_fx.gd`). En Kaiba se
-  deshacen en cubos de datos que construyen al nuevo, y hay además Corto (`duel_tribute_kaiba.gd`).
+  deshacen en cubos de datos que construyen al nuevo, y hay además Corto (`duel_tribute_kaiba.gd`). En
+  Kaiba este ajuste manda también en las invocaciones especiales, que bajan por un portal, y en los
+  monstruos de ritual, que rompen la simulación (`duel_special_kaiba.gd`).
 - **Fusión** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno los materiales
   giran sobre un remolino, se funden y el monstruo sale de la silueta (`duel_fusion_fx.gd`). En Kaiba
   se conectan a un reactor, y hay además Corto (`duel_fusion_kaiba.gd`).

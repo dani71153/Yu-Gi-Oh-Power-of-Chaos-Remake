@@ -201,15 +201,6 @@ def pile_icons(width=1.4):
     return drawn(go)
 
 
-def kc(x, y, s, w):
-    """Monograma propio: K y C de trazo recto dentro de un hexagono."""
-    def go(dr, k):
-        stroke(dr, k, [(x - s * .62, y - s * .5), (x - s * .62, y + s * .5)], w)
-        stroke(dr, k, [(x - s * .08, y - s * .5), (x - s * .52, y), (x - s * .08, y + s * .5)], w)
-        stroke(dr, k, [(x + s * .66, y - s * .5), (x + s * .3, y - s * .5), (x + s * .1, y - s * .26), (x + s * .1, y + s * .26), (x + s * .3, y + s * .5), (x + s * .66, y + s * .5)], w)
-    return drawn(go)
-
-
 # --- mesas ----------------------------------------------------------------------------------------
 
 def arena():
@@ -283,11 +274,10 @@ def arena():
         for sy in (-1, 1):
             c = np.maximum(abs(X - x) - 11, abs(Y - y - sy * 42) - 3.2).astype(F); s.plate(c, 2.4, 1.1, color=rgb("d5dfeb"), metal=.9, gloss=.9)
     icon = pile_icons(); s.lamp(icon, "6cc6ff", .55)
-    # lentes a los lados y reactor en el centro
+    # lentes a los lados; el centro queda libre para la barra de fases
     for cx in (60, 530):
         r = ring(cx, 300, 0) 
         s.plate(r - 11, 2.5, 1.5, color=rgb("8ea0b5"), metal=1, gloss=.9); lens(s, cx, 300, 7.5, "1f8cff")
-    reactor(s, 295, 300, 31)
     return s.render(1.0, .75)
 
 
@@ -296,19 +286,6 @@ def lens(s, x, y, r, color, power=1.0):
     s.z = s.z * (1 - m) + (2 + 2.6 * np.sqrt(np.clip(1 - (1 - u) ** 2, 0, 1))) * m
     s.paint(m, rgb(color) * .35, 0, 1.0)
     s.lamp(m * (.15 + .85 * u ** 1.6), color, .75 * power); s.lamp(m * smooth(.6, 1, u), "e8f6ff", .55 * power)
-
-
-def reactor(s, x, y, r):
-    q = ring(x, y, 0); a = np.arctan2(Y - y, X - x); s.dim(inside(q - r))
-    s.plate(q - r, 5, 2, base=4, color=rgb("b4c4d6"), metal=.95, gloss=.85)
-    s.groove(line(q - r + 4, 1.0), 1.4, .7)
-    teeth = smooth(-.1, .1, np.sin(a * 24)) * inside(abs(q - r + 7.6) - 2.2); s.z -= teeth * 2; s.paint(teeth, rgb("16202e"), .6)
-    s.bolts([(x + (r - 2) * np.cos(t), y + (r - 2) * np.sin(t)) for t in np.radians(range(15, 375, 30))], 1.0)
-    hole = q - r + 11.5; s.plate(hole, -5, 1.6, color=rgb("0a1a33"), metal=.3, gloss=.9)
-    inner = r - 11.5
-    blades = smooth(-.2, .5, np.sin(a * 9 + q * .28)) * inside(hole); s.z += blades * 1.8; s.paint(blades, rgb("3c5878"), .9)
-    s.lamp(line(q - inner + 1.2, 1.0), "55c2ff", .9); s.lamp(np.exp(-(q / inner * 2.0) ** 2) * inside(hole), "2f9dff", .9)
-    s.lamp(np.exp(-(q / inner * 5) ** 2), "ffffff", .8)
 
 
 def city(seed):
@@ -381,11 +358,6 @@ def torre():
     words = text([("KAIBA CORP. TOWER", 295, 68, 8.4, 180), ("KAIBA CORP. TOWER", 295, 532, 8.4, 0)]); s.paint(words, rgb("f2f6fb"), 0, .3); s.lamp(words, "cfe2ff", .30)
     for x, y in ((40, 74), (550, 74), (40, 529), (550, 529), (106, 68), (484, 68), (106, 532), (484, 532)): 
         s.plate(ring(x, y, 5.6), 1.6, 1, color=rgb("6f8096"), metal=1, gloss=.9); lens(s, x, y, 3.6, "ff3030", 1.0)
-    # helipuerto en el centro
-    q = ring(295, 300, 0); s.dim(inside(q - 33)); s.plate(q - 33, 5, 2, base=8, color=rgb("28323f"), metal=.7, gloss=.6); s.plate(cut(q - 33, q - 30), 1.4, .8, color=rgb("a7b7ca"), metal=1, gloss=.9)
-    s.paint(line(q - 26, 2.4), rgb("f0b429"), 0, .3); s.lamp(line(q - 26, 2.4), "f0a020", .12)
-    s.lamp(sum(np.exp(-((np.hypot(X - 295 - 30 * np.cos(t), Y - 300 - 30 * np.sin(t))) / 1.1) ** 2) for t in np.radians(range(0, 360, 30))), "8fe0ff", 1.1)
-    e = kc(295, 300, 21, 4.2); s.paint(e, rgb("f2f6fb"), 0, .3); s.lamp(e, "cfe2ff", .45)
     return s.render(1.0, .7)
 
 
@@ -464,12 +436,6 @@ def virtual():
     for x in (60, 530): 
         for r, c in ((13, "55d0ff"), (9, "ffcf4a")): s.lamp(line(np.maximum(abs(X - x) + abs(Y - 300) - r, 0 * X - 99) * .7071, 1.1), c, .7)
         s.lamp(np.exp(-((abs(X - x) + abs(Y - 300)) / 5) ** 2), "eaffff", .9)
-    # emblema: dos anillos enlazados sobre un disco de luz
-    q = ring(295, 300, 0); a = np.arctan2(Y - 300, X - 295); s.dim(inside(q - 33)); s.plate(q - 33, 5, 2.6, base=5, color=rgb("1c62d8"), metal=.6, gloss=1); s.plate(q - 28, -3, 1.4, color=rgb("04123a"), metal=0, gloss=1)
-    s.lamp(line(q - 30.5, 1.2), "ffd95e", .9); s.lamp(line(q - 25, 1) * smooth(-.2, 0, np.sin(a * 16)), "59d6ff", .9); s.lamp(np.exp(-(q / 14) ** 2), "2a8cff", .6)
-    left, right = ring(287.5, 300, 11.5), ring(302.5, 300, 11.5); over = Y < 300
-    ra, rb = np.clip((2.1 - abs(left)) * SCALE, 0, 1), np.clip((2.1 - abs(right)) * SCALE, 0, 1); ga, gb = np.clip((3.3 - abs(left)) * SCALE, 0, 1), np.clip((3.3 - abs(right)) * SCALE, 0, 1)
-    s.lamp(ra * np.where(over, 1, 1 - gb), "4fc4ff", .62); s.lamp(rb * np.where(over, 1 - ga, 1), "ffb93a", .62)
     return s.render(1.0, .85)
 
 
@@ -535,13 +501,6 @@ def orbital():
         m = s.plate(i, -2.6, 1, base=10, color=rgb("16212e"), metal=.3, gloss=.9); s.lamp(line(i + 2.3, .8), "7fd4ff", .5); s.groove(line(i + 5, .4), .4, .4)
     s.lamp(pile_icons(1.4), "d5f0ff", .55)
     for x in (60, 530): s.plate(ring(x, 300, 13), 2, 1.4, color=rgb("a7b4c2"), metal=1, gloss=.9); s.bolts([(x + 11 * np.cos(t), 300 + 11 * np.sin(t)) for t in np.radians(range(0, 360, 45))], .9); lens(s, x, 300, 7.5, "2f9dff")
-    # puerto de atraque
-    q = ring(295, 300, 0); a = np.arctan2(Y - 300, X - 295); s.dim(inside(q - 34)); s.plate(q - 34, 5, 3, base=8, color=rgb("eef2f6"), metal=.1, gloss=.9); s.groove(line(q - 28, .8), 1, .6)
-    haz = inside(abs(q - 25.2) - 1.9); s.paint(haz, ramp("151b22", "f4b81e", smooth(-.1, .1, np.sin(a * 18))), 0, .4)
-    s.plate(cut(q - 22.5, q - 18.5), 2, 1.3, color=rgb("a9b6c4"), metal=1, gloss=1); s.bolts([(295 + 31 * np.cos(t), 300 + 31 * np.sin(t)) for t in np.radians(range(0, 360, 30))], 1.2)
-    hole = q - 18.5; s.plate(hole, -4, 1, color=rgb("08111c"), metal=.2, gloss=1); s.lamp(line(q - 16.5, 1), "5cc8ff", .9)
-    petals = np.min([abs(np.sin(a - t + q * .05)) * q for t in np.radians((0, 60, 120))], 0); s.groove(np.clip((.7 - petals) * SCALE, 0, 1) * inside(hole + 3), .8, .5); s.paint(inside(hole + 3), rgb("33475e"), .9)
-    e = kc(295, 300, 11.5, 2.6); s.paint(e, rgb("ffffff"), 0); s.lamp(e, "9fe0ff", .8)
     return s.render(.95, .6)
 
 
@@ -613,7 +572,6 @@ def cubo():
     for x, y in ((56, 71), (534, 529), (534, 71), (56, 529)): cube(x, y, 12)
     p = both(lambda a, b: np.maximum(abs(a - 295) - 70, abs(b - 65.5) - 7.5)).astype(F); s.dim(inside(p - 2)); s.plate(p, 2.5, 1.2, base=13, color=rgb("1a1128"), metal=.4, gloss=.9); s.plate(cut(p - 2, p), 3.4, .9, base=13, color=gold, metal=1, gloss=1)
     words = text([("QUANTUM DIMENSION", 295, 65.5, 8.6, 180), ("QUANTUM DIMENSION", 295, 534.5, 8.6, 0)]); s.paint(words, rgb("ffe9bf"), 0); s.lamp(words, "ffc0e6", .45)
-    s.lamp(np.exp(-(np.hypot(X - 295, Y - 300) / 34) ** 2), "c05cff", .5); cube(295, 300, 33)
     return s.render(1.0, .75, (1.02, 1.0, 1.03))
 
 
@@ -699,12 +657,10 @@ def ground(kind):
 
 
 def steel():
-    """La mesa limpia de Yugi en acero azulado: sin ojo y con el emblema en el centro."""
+    """La mesa limpia de Yugi en acero azulado: sin ojo en el centro."""
     original, modern_fields.pile_mark = modern_fields.pile_mark, lambda *_: None      # sin los signos egipcios de los mazos
     base = clean("normal", False); modern_fields.pile_mark = original; base = mix(base, rgb("bfe3ff"), pile_icons(1.2) * .55); grey = base.mean(-1)[..., None]; base = (base * .45 + grey * .55 * rgb("9cc4ea") * 1.7) * .95
     table = box(*TABLE, 14); s = Surface(base); s.dim(inside(table)); s.window = np.maximum(s.window, inside(table + 5) * .62).astype(F)
-    q = (np.maximum(abs(X - 295) * .866 + abs(Y - 300) * .5, abs(Y - 300)) - 19).astype(F); s.dim(inside(q - 2)); mark = kc(295, 300, 13, 2.4)
-    base = mix(base, rgb("0b1828"), inside(q)); base = light(mix(base, rgb("cfe4f7"), line(q, 1.4)), "57b4ff", soft(line(q, 1.4) + mark, 2.4) * .8); base = np.clip(mix(base, rgb("f2f8ff"), mark), 0, 1)
     bright = base.max(-1); return base, 1 - s.window * (1 - .9 * smooth(.06, .22, bright - soft(bright, 5)))
 
 

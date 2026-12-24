@@ -115,6 +115,7 @@ var _slam: Node                    # duel_slam.gd: la mesa tiembla con los monst
 var _draw_fx: Node2D                # duel_draw_fx.gd
 var _attack_fx: Node2D              # duel_attack_fx.gd
 var _tribute_fx: Node2D             # duel_tribute_fx.gd
+var _special_fx: Node2D            # duel_special_kaiba.gd
 var _fusion_fx: Node2D              # duel_fusion_fx.gd
 var _spell_fx: Node2D               # duel_spell_fx.gd
 var _aids: Node2D                   # duel_aids.gd
@@ -221,6 +222,13 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			if "brief" in _tribute_fx: _tribute_fx.brief = LauncherSettings.tribute_style == "short"
 			if "light" in _tribute_fx: _tribute_fx.light = _attack_fx.light if _attack_fx != null else null
 			_tribute_fx.setup(_visual)
+			if game == "kaiba":
+				if _special_fx == null:
+					_special_fx = preload("res://scenes/duel/duel_special_kaiba.gd").new()
+					_special_fx.slam = _slam
+					add_child(_special_fx)
+				_special_fx.brief = LauncherSettings.tribute_style == "short"
+				_special_fx.setup(_visual)
 		_visual.fusion_style = "original" if LauncherSettings.fusion_style == "original" else "modern"
 		if _visual.fusion_style == "modern":
 			if _fusion_fx == null:
@@ -490,6 +498,7 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
+	_field_visual.ModernField.decked = game == "kaiba" and not DuelCamera.enabled()
 	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
 	if _modern_game() and LauncherSettings.field_ambient and _allows_modern_panel():
 		var ambient := preload("res://scenes/duel/duel_ambient.gd").new()
@@ -1054,6 +1063,7 @@ func _tick_card_stats(delta: float) -> void:
 			_affect.step(_hover_card)
 			if _aids != null and _duel != null: _aids.step(_hover_card)
 		if _life != null and _duel != null:
+			_life.Art.Coat.turn = _ph_p
 			_life.step(_shown_lp())
 		if _eye != null and _duel != null: _eye.show_lp(_shown_lp())
 		if _damage != null and _duel != null: _watch_damage()

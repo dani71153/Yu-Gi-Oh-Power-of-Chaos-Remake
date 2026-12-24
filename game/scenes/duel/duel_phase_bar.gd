@@ -14,6 +14,8 @@ extends Node2D
 ## Separada (LauncherSettings.phase_split): tres fichas a cada lado del ojo tallado en el centro de
 ## la mesa y el turno en la columna izquierda, entre el cementerio del rival y tu magia de campo.
 static var split := false
+## Barras propias de Kaiba (LauncherSettings.phase_look); con su `style` vacio se dibujan las fichas.
+const Kaiba := preload("res://scenes/duel/duel_phase_kaiba.gd")
 const MillenniumEye := preload("res://scenes/duel/duel_millennium_eye.gd")
 const SPLIT_TILE := Vector2(38, 24)
 const SPLIT_GAP := 3.0
@@ -48,11 +50,18 @@ const TURN_FONT_SIZE := 11
 var _state := []
 
 
+## Lee de los ajustes la forma de la barra: llamar antes de crearla.
+static func configure() -> void:
+	split = LauncherSettings.phases_split()
+	Kaiba.style = LauncherSettings.phase_style()
+
+
 static func tile_size() -> Vector2:
 	return SPLIT_TILE if split else TILE
 
 
 static func tile_rect(k: int) -> Rect2:
+	if Kaiba.style != "": return Kaiba.key_rect(k)
 	if split:
 		var side := SPLIT_TILE.x * 3 + SPLIT_GAP * 2
 		var half := KAIBA_HALF if LauncherSettings.game == "kaiba" else SMALL_EYE_HALF if MillenniumEye.available() else EYE_HALF
@@ -64,6 +73,7 @@ static func tile_rect(k: int) -> Rect2:
 
 
 static func turn_rect() -> Rect2:
+	if Kaiba.style != "": return Kaiba.turn_rect()
 	if split: return SPLIT_TURN
 	var first := tile_rect(0)
 	return Rect2(first.position - Vector2(TURN_GAP + TURN_WIDTH, 0), Vector2(TURN_WIDTH, TILE.y))
@@ -88,6 +98,9 @@ func set_state(player: int, phase: int, fade: float, intro: float, glow: int, tu
 
 func _draw() -> void:
 	if _state.is_empty():
+		return
+	if Kaiba.style != "":
+		Kaiba.paint(self, _state, shortcuts)
 		return
 	var player: int = _state[0]
 	var phase: int = _state[1]

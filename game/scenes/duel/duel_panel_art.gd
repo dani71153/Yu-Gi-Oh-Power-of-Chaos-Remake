@@ -4,6 +4,7 @@ extends RefCounted
 ## DuelLifePoints y portrait_picker.gd.
 
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
+const Coat = preload("res://scenes/duel/duel_kaiba_skin.gd")
 const ICON := "res://assets/panel/%s.webp"
 ## Colores de cada juego: morado y oro en Yugi, acero y cian en Kaiba (use_skin).
 const SKINS := {
@@ -11,6 +12,12 @@ const SKINS := {
 		"BACK": "0e0918", "CELL": "1c1230", "RAISED": "2a1c44", "WELL": "0c0717", "TRACK": "2a1e40"},
 	"kaiba": {"GOLD": "8fb4d6", "YELLOW": "7fd6ff", "INK": "eef5fc", "MUTED": "9db4cc", "FILL": "0d1624", "LINE": "35506e",
 		"BACK": "080d16", "CELL": "142238", "RAISED": "1f3654", "WELL": "070c15", "TRACK": "1b2c44"},
+}
+## Lo que cambia con cada piel de Kaiba (duel_kaiba_skin.gd): los recuadros dejan ver su fondo.
+const SKIN_TONES := {
+	"classic": {"CELL": "14305cb0", "LINE": "3f6da0", "WELL": "040b1890"},
+	"hologram": {"GOLD": "39b8ff", "YELLOW": "c9f4ff", "MUTED": "9fdcff", "LINE": "2a78b8", "CELL": "2a9dff24", "WELL": "2a9dff16", "TRACK": "12385a"},
+	"quantum": {"GOLD": "d9a552", "YELLOW": "ffcf7a", "MUTED": "d9c4ff", "LINE": "7a58b4", "CELL": "8a5bff2a", "WELL": "8a5bff1c", "TRACK": "2a1c48"},
 }
 static var GOLD := Color(SKINS["yugi"]["GOLD"])
 static var YELLOW := Color(SKINS["yugi"]["YELLOW"])
@@ -57,7 +64,8 @@ static var _serif: Font
 
 static func use_skin(game: String) -> void:
 	skin = game if SKINS.has(game) else "yugi"
-	var tones: Dictionary = SKINS[skin]
+	Coat.use(LauncherSettings.panel_style if skin == "kaiba" else "")
+	var tones: Dictionary = SKINS[skin].merged(SKIN_TONES.get(Coat.style, {}), true)
 	GOLD = Color(tones["GOLD"])
 	YELLOW = Color(tones["YELLOW"])
 	INK = Color(tones["INK"])
@@ -158,6 +166,7 @@ static func release() -> void:
 	_icons.clear()
 	_portraits.clear()
 	use_skin("yugi")
+	Coat.release()
 
 
 # --- dibujo ------------------------------------------------------------------------------------
@@ -239,6 +248,9 @@ static func duelist_name(p: int) -> String:
 ## Recuadro de LP. `tint` tiñe la cifra mientras cambia y `marks` son los 3 duelos del match:
 ## 0 sin jugar, 1 ganado, 2 perdido, 3 empate y 4 el que se esta jugando.
 static func life_box(canvas: CanvasItem, at: Vector2, p: int, lp: int, with_portrait: bool, tint := Color.TRANSPARENT, marks := []) -> void:
+	if Coat.style != "":
+		Coat.life(canvas, load("res://scenes/duel/duel_panel_art.gd"), at, p, lp, with_portrait, tint, marks)
+		return
 	box(canvas, Rect2(at, LIFE_SIZE), FILL, LINE)
 	var name := duelist_name(p)
 	var left := 10.7

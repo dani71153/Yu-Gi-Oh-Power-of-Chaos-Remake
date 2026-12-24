@@ -101,7 +101,7 @@ func _allows_modern_panel() -> bool:
 
 
 func _split_phases() -> bool:
-	return LauncherSettings.centered_phase_bar and LauncherSettings.phase_split
+	return LauncherSettings.centered_phase_bar and LauncherSettings.phases_split()
 
 
 func _phase_column() -> bool:
@@ -125,7 +125,7 @@ func _ready() -> void:
 	add_child(_board)
 	if _modern_game() and LauncherSettings.centered_phase_bar:
 		# Sobre las cartas (esta entre las filas de monstruos) y bajo animaciones y cursor.
-		PhaseBar.split = LauncherSettings.phase_split
+		PhaseBar.configure()
 		_phase_bar = PhaseBar.new()
 		add_child(_phase_bar)
 		if not is_instance_valid(Game._mobile_pointer):
