@@ -180,14 +180,18 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.add_child(_attack_fx.shake)
 				_attack_fx.direct = preload("res://scenes/duel/duel_direct_fx.gd").new()
 				_attack_fx.add_child(_attack_fx.direct)
-				_attack_fx.star = preload("res://scenes/duel/duel_attack_elements.gd").new()
+				_attack_fx.star = preload("res://scenes/duel/duel_attack_heroes.gd").new()
 				_attack_fx.star.attack = _attack_fx
 				_attack_fx.add_child(_attack_fx.star)
 				_attack_fx.move_child(_attack_fx.star, 0)   # la sombra, tras la carta
+				_attack_fx.light = preload("res://scenes/duel/duel_grave_light.gd").new()
+				_attack_fx.add_child(_attack_fx.light)
 				add_child(_attack_fx)
 			_attack_fx.arrow.style = LauncherSettings.attack_arrow
 			_attack_fx.star.style = LauncherSettings.monster_attacks
 			_attack_fx.star.attach(_visual)
+			_attack_fx.light.style = LauncherSettings.monster_attacks
+			_attack_fx.light.attach(_visual)
 			_attack_fx.setup(_visual, _card_stats)
 			_attack_fx.direct.setup(_visual, _life)
 			_attack_fx.shake.stop()
@@ -1242,6 +1246,9 @@ func _redraw() -> void:
 				counter_layer = _visual.z_index + 1
 			_count(DuelGeometry.DECK[p], int(deck["count"]), false, counter_layer)
 		var grave: Dictionary = table.piles[p][DuelMem.LOC_GRAVE]
+		# Mientras la luz de una carta rota viaja, el cementerio se ve como estaba (duel_grave_light.gd).
+		if _attack_fx != null and _attack_fx.light != null and not _attack_fx.light.veil[p].is_empty():
+			grave = grave.merged(_attack_fx.light.veil[p], true)
 		if int(grave["count"]) > 0:
 			var grave_top := _pile_position(p, DuelMem.LOC_GRAVE, int(grave["count"]))
 			_pile_top_card(p, DuelMem.LOC_GRAVE, grave, grave_top)

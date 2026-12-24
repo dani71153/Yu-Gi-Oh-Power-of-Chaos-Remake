@@ -48,6 +48,7 @@ var hovered := Callable()
 var shake: Node                    # duel_shake.gd
 var direct: Node2D                 # duel_direct_fx.gd
 var star: Node2D                   # duel_attack_star.gd: figuras y golpes propios
+var light: Node2D                  # duel_grave_light.gd: la carta rota vuela al cementerio
 
 var _mode := ""                    # "", "aim", "hold", "strike", "hit" u "home"
 var _p := 0
@@ -98,6 +99,7 @@ func reset() -> void:
 	_release()
 	if direct != null: direct.reset()
 	if star != null: star.reset()
+	if light != null: light.reset()
 	if _visual != null: _visual.shattered.clear()
 	_burst = {}
 	_grit = {}
@@ -279,7 +281,7 @@ func _impact(event: Dictionary) -> void:
 		_burst = {}
 		if not star.gritty(card): _grit = {}
 		star.sever(lying, int(foe["card"]), fallen)
-		_gone(_defender, _target, foe)
+		_gone(_defender, _target, foe, lying, star._span() * 0.6)
 	elif broken: _shatter(lying, foe, push, _defender, _target)
 	if fallen:
 		_shatter(_quad(_pose), _object, -push, _p, _zone)
@@ -308,13 +310,15 @@ func _gap(event: Dictionary) -> int:
 
 func _shatter(quad: PackedVector2Array, object: Dictionary, push: Vector2, p: int, z: int) -> void:
 	_breaks.append({"quad": quad, "texture": CardDB.card_texture(int(object["card"])), "dir": push, "age": 0.0, "seed": randi()})
-	_gone(p, z, object)
+	_gone(p, z, object, quad, BREAK * 0.5)
 
 
-## Ya se ha roto aqui: la mesa no la dibuja aunque el motor tarde en retirarla.
-func _gone(p: int, z: int, object: Dictionary) -> void:
+## Ya se ha roto aqui: la mesa no la dibuja aunque el motor tarde en retirarla. Sus trozos
+## vuelan como luz al cementerio de su dueño tras `wait` segundos.
+func _gone(p: int, z: int, object: Dictionary, quad: PackedVector2Array, wait: float) -> void:
 	_visual.shattered.append([p, z, object])
 	_visual.table.revision += 1
+	if light != null: light.send(int(object.get("owner", p)), int(object["card"]), quad, wait)
 
 
 ## Otra capa (duel_spell_fx.gd) rompe un monstruo de la mesa, o el que espera en el aire.
