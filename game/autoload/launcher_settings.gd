@@ -28,6 +28,9 @@ var millennium_eye := "full"
 var card_context_menu := true
 ## Duelo de Yugi en PC: vista con filtros y contadores para mirar el cementerio y el mazo de fusion.
 var modern_card_viewer := true
+## Duelo de Kaiba en PC: menu de fusion (duel_fusion_menu.gd). La ventana de elegir cartas va con modern_card_viewer.
+const FUSION_MENUS := ["console", "reactor", "original"]
+var fusion_menu := "console"
 ## Duelo de Yugi en PC: colocacion de la mano (DuelGeometry.HAND_STYLES).
 const HAND_STYLES := ["master", "links", "custom", "original"]
 var hand_style := "master"
@@ -184,6 +187,8 @@ func reload_preferences() -> void:
 	centered_phase_bar = bool(config.get_value("launcher", "centered_phase_bar", true))
 	card_context_menu = bool(config.get_value("launcher", "card_context_menu", true))
 	modern_card_viewer = bool(config.get_value("launcher", "modern_card_viewer", true))
+	fusion_menu = str(config.get_value("launcher", "fusion_menu", "console"))
+	if fusion_menu not in FUSION_MENUS: fusion_menu = "console"
 	hand_style = str(config.get_value("launcher", "hand_style", "master"))
 	if hand_style not in HAND_STYLES: hand_style = "master"
 	var preset: Dictionary = DuelGeometry.CUSTOM_PRESETS["master"]
@@ -322,6 +327,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "millennium_eye", millennium_eye)
 	config.set_value("launcher", "card_context_menu", card_context_menu)
 	config.set_value("launcher", "modern_card_viewer", modern_card_viewer)
+	config.set_value("launcher", "fusion_menu", fusion_menu)
 	config.set_value("launcher", "hand_style", hand_style)
 	config.set_value("launcher", "hand_size", hand_size)
 	config.set_value("launcher", "hand_tilt", hand_tilt)

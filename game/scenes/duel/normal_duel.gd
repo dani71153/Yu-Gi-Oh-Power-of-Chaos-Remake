@@ -52,6 +52,12 @@ var _drop_steps := -1   # pasos del motor desde que se solto; -1 = nada pendient
 var _zone_picker: Node2D = null
 ## Vista de cementerio, excluidas y mazo de fusion (duel_card_viewer.gd).
 const CardViewer := preload("res://scenes/duel/duel_card_viewer.gd")
+## Kaiba en PC: ventana de elegir cartas y menu de fusion (con su visor de materiales).
+const PickMenu := preload("res://scenes/duel/duel_pick_menu.gd")
+const FusionMenu := preload("res://scenes/duel/duel_fusion_menu.gd")
+const FUSION_NOTICES := [0x5b, 0x5c, 0x5d]   # avisos de 0x564250: elige la fusion, 2 o 3 materiales
+var _fusion_visor: Node2D = null
+var _list_notice := -1                       # aviso aceptado solo antes de una lista (PickMenu.NOTICES)
 ## Clic derecho pendiente de abrir el menu: {"card": carta, "seen": pasos del motor}.
 var _menu_request: Dictionary = {}
 ## Carta que el motor ve bajo el cursor mientras el menu esta abierto o ejecuta su accion.
@@ -206,6 +212,13 @@ func _ready() -> void:
 		_usable.drawing = _effect_showing
 		_usable.hand = _hand_sprite
 		add_child(_usable)
+	if game == "kaiba" and LauncherSettings.fusion_menu != "original" and not is_instance_valid(Game._mobile_pointer):
+		_fusion_visor = preload("res://scenes/duel/duel_fusion_visor.gd").new()
+		_fusion_visor.duel = _duel
+		_fusion_visor.hand = _hand_sprite
+		_fusion_visor.hovered = func() -> Dictionary: return _hover_card
+		add_child(_fusion_visor)
+		if _fusion_fx != null: _fusion_fx.counted = true
 	if not checkpoint_to_resume.is_empty():
 		if not checkpoint_to_resume.initial:
 			Checkpoint.restore_board(self, checkpoint_to_resume)
@@ -577,7 +590,7 @@ func _waiting_for_player() -> bool:
 ## El jugador puede elegir una carta suya: nada en marcha, ni cuadros, ni objetivos pendientes.
 func _choosing_card() -> bool:
 	return not _finished and (_duel.m.u8(0xa13408) & 2) == 0 and _duel.dialog_open.is_empty() and _duel.list_open.is_empty() \
-			and _waiting_for_player() and not _visual.busy()
+			and _waiting_for_player() and not _visual.busy() and (_fusion_visor == null or not _fusion_visor.busy())
 
 
 ## Alguna capa de animacion moderna sigue dibujando.
@@ -693,15 +706,29 @@ func _show_list() -> void:
 			and not is_instance_valid(Game._mobile_pointer):
 		_list_window = CardViewer.new()
 		_list_window.setup(self, _duel, _replay_decks)
+	elif _fusion_visor != null and _duel._dialog_msg == FUSION_NOTICES[0]:
+		_list_window = FusionMenu.new()
+		_list_window.style = LauncherSettings.fusion_menu
+		_list_window.setup(self, _duel)
+	elif _picks_cards() and PickMenu.handles(_duel.list_open) and _duel._dialog_msg != FUSION_NOTICES[0]:
+		_list_window = PickMenu.new()
+		_list_window.notice = _list_notice
+		_list_window.setup(self, _duel)
 	else:
 		_list_window = preload("res://scenes/duel/duel_list_window.gd").new()
 		_list_window.setup(self, _duel, game)
+	_list_notice = -1
 	add_child(_list_window)
+
+
+## Las listas para elegir cartas salen en duel_pick_menu.gd.
+func _picks_cards() -> bool:
+	return game == "kaiba" and LauncherSettings.modern_card_viewer and not is_instance_valid(Game._mobile_pointer)
 
 
 ## Con la vista de cartas abierta, el detalle lo decide ella y no el tablero que tapa.
 func _tick_preview_hover() -> void:
-	if (is_instance_valid(_list_window) and _list_window is CardViewer) or (_drag != null and _drag.active()):
+	if (is_instance_valid(_list_window) and (_list_window is CardViewer or _list_window is PickMenu)) or (_drag != null and _drag.active()):
 		_detail_this_tick = false
 		return
 	super._tick_preview_hover()
@@ -743,6 +770,17 @@ func _input(event: InputEvent) -> void:
 ## 432240, 432400, 432570, 4326a0). El texto lo compone _dialog_text.
 func _show_dialog() -> void:
 	if _dialog_box != null:
+		return
+	# El menu de fusion y el visor de materiales ya lo dicen: esos avisos se aceptan solos.
+	var notice := int(_duel.dialog_open.get("msg", -1))
+	if _fusion_visor != null and notice in FUSION_NOTICES:
+		if notice != FUSION_NOTICES[0]: _fusion_visor.start()
+		_duel.answer_dialog(0)
+		return
+	if int(_duel.dialog_open.get("type", -1)) == 0 and PickMenu.NOTICES.has(notice) and _picks_cards() \
+			and (notice != 0x2c or not _duel._l_field_material()):   # 0x2c, «quedan %d»: tambien al elegir en el campo
+		_list_notice = notice
+		_duel.answer_dialog(0)
 		return
 	var window: Node2D = preload("res://scenes/duel/duel_dialog_window.gd").new()
 	window.setup(self, _duel, game, _dialog_text(_duel.dialog_open))

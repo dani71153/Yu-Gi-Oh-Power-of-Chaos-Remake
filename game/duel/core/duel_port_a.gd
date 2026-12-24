@@ -894,6 +894,7 @@ func f407580(p: int, loc: int, a3: int, a4: int) -> int:
 	if auto_answer == -1:
 		list_open = {"p": p, "loc": loc, "mode": mode}
 		present("list_open", list_open.duplicate())
+		if loc == -1: list_open["card"] = a3   # carta que la abre: titulo de duel_pick_menu.gd
 	return 0
 
 

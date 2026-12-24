@@ -2,7 +2,7 @@ extends Node2D
 ## Vista moderna para mirar el cementerio, las excluidas y el mazo de fusion (no existe en el
 ## original). Sustituye a duel_list_window.gd solo en el modo 0 (ver) de los duelos de Yugi y Kaiba en PC,
 ## cuando LauncherSettings.modern_card_viewer esta activo; las listas para elegir cartas siguen
-## en la ventana original. Lee las mismas entradas del motor (f4073e0 / f4073f0) y cierra con el
+## en la ventana original (en Kaiba, duel_pick_menu.gd). Lee las mismas entradas del motor (f4073e0 / f4073f0) y cierra con el
 ## mismo protocolo: list_close(0) al empezar a cerrarse y list_gone() al desaparecer.
 ## Coordenadas del tablero (800x600); el panel de detalle (x < 230) queda siempre a la vista.
 

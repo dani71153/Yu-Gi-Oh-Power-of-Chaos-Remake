@@ -130,6 +130,22 @@ const COPY := {
 		"Duelli di Yugi e Kaiba: mostra Cimitero e Deck Fusione a griglia o elenco, con filtri e contatori.",
 		"遊戯と海馬のデュエル：墓地と融合デッキを、絞り込みと枚数表示付きの一覧で表示します。",
 	],
+	"card_viewer_kaiba": [
+		"Duelos de Kaiba: ventanas nuevas para ver el cementerio y el mazo de fusión, y para elegir cartas (Monster Reborn, búsquedas en el mazo) con todas a la vista, sin deslizar.",
+		"Kaiba duels: new windows to view the Graveyard and Fusion Deck, and to choose cards (Monster Reborn, Deck searches) with all of them in view, no scrolling.",
+		"Kaiba-Duelle: neue Fenster für Friedhof und Fusionsdeck sowie zum Auswählen von Karten (Monsterreanimation, Decksuche), alle auf einen Blick, ohne Scrollen.",
+		"Duels de Kaiba : nouvelles fenêtres pour voir le Cimetière et le Deck Fusion, et pour choisir des cartes (Monster Reborn, recherches) toutes visibles, sans défilement.",
+		"Duelli di Kaiba: nuove finestre per vedere Cimitero e Deck Fusione e per scegliere le carte (Resuscita Mostro, ricerche nel Deck), tutte visibili, senza scorrere.",
+		"海馬のデュエル：墓地と融合デッキの表示、カードの選択（死者蘇生やデッキサーチ）が新しいウィンドウになり、スクロールなしで全カードを表示します。",
+	],
+	"fusion_menu": [
+		"Duelos de Kaiba: menú para elegir el monstruo de Fusión. Consola (con sus materiales conectados), Reactor (las fusiones giran como hologramas) u original. Con los nuevos, un visor muestra qué materiales puedes usar.",
+		"Kaiba duels: menu to choose the Fusion Monster. Console (with its materials wired in), Reactor (fusions spin as holograms) or original. With the new ones, a visor shows which materials you can use.",
+		"Kaiba-Duelle: Menü zur Wahl des Fusionsmonsters. Konsole (mit angeschlossenen Materialien), Reaktor (Fusionen kreisen als Hologramme) oder Original. Bei den neuen zeigt ein Visier die nutzbaren Materialien.",
+		"Duels de Kaiba : menu pour choisir le Monstre de Fusion. Console (matériaux connectés), Réacteur (les fusions tournent en hologrammes) ou original. Avec les nouveaux, un viseur montre les matériaux utilisables.",
+		"Duelli di Kaiba: menu per scegliere il Mostro Fusione. Console (con i materiali collegati), Reattore (le fusioni ruotano come ologrammi) o originale. Con i nuovi, un visore mostra i materiali utilizzabili.",
+		"海馬のデュエル：融合モンスターを選ぶメニュー。コンソール（素材を接続表示）、リアクター（融合がホログラムで回転）、オリジナル。新しいメニューでは使える素材がバイザーに表示されます。",
+	],
 	"hand_style": [
 		"Duelos de Yugi y Kaiba: colocación de las cartas de la mano. Master Duel (pequeñas, casi enteras), Duel Links (abanico), personalizada u original.",
 		"Yugi and Kaiba duels: how your hand is laid out. Master Duel (small, almost whole cards), Duel Links (fan), custom or original.",

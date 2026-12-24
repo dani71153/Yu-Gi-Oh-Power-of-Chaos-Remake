@@ -12,6 +12,7 @@ const SMALL := 76.0                # ancho de los materiales y de la carta final
 const LARGE := 172.0
 const BIRTH := Vector2(525, 296)
 
+var counted := false                # el visor de materiales (duel_fusion_visor.gd) ya lleva la cuenta
 var brief := false
 var _holo: Node2D
 
@@ -157,7 +158,7 @@ func _draw_face() -> void:
 		Paint.card(_face, quad, _born["texture"])
 		Paint.glow(_face, quad, Digital.CYAN, power)
 	var mine := _marks.filter(func(mark: Dictionary) -> bool: return mark["p"] == 0 and not mark["leaving"])
-	if _total > 1 and not mine.is_empty():
+	if _total > 1 and not mine.is_empty() and not counted:
 		_draw_count(TEXT.get(Assets.lang, TEXT["e"]), mini(mine.size(), _total), _total, _above(Vector2(525, 300), 180.0), Digital.CYAN, mine[0]["rise"])
 
 

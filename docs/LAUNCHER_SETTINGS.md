@@ -71,6 +71,16 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Barra de fases** (solo Kaiba, pestaña Mesa): A juego con el panel, Cápsula, Raíl, Pista de datos,
   Separada o Junta. Las tres nuevas caben en el pasillo central sin tocar las casillas
   (`duel_phase_kaiba.gd`). Yugi conserva la suya.
+- **Menú de fusión** (solo Kaiba, pestaña Mesa; en PC): Consola (el de por defecto: el monstruo en
+  grande con sus materiales conectados y las demás fusiones debajo), Reactor (las fusiones giran como
+  hologramas sobre la mesa) u Original. Con los dos nuevos, un visor arriba enseña los materiales que
+  llevas y solo quedan encendidas las cartas que sirven (`duel_fusion_menu.gd`,
+  `duel_fusion_visor.gd`). Las imágenes las dibuja `tools/duel_menu_kaiba.py`.
+- **Listas de cartas** (Kaiba, pestaña Duelo; en Yugi se llama Cementerio): Vista nueva u
+  Original. En Kaiba cambia también las ventanas para elegir u ordenar cartas (Monster Reborn,
+  búsquedas en el mazo): todas a la vista, sin deslizar y sin
+  el aviso previo («Selecciona en la lista…»). Mantener el clic derecho deja ver la mesa
+  (`duel_pick_menu.gd`).
 - **Retratos en los LP** (solo Yugi, con el panel moderno): Yugi sale de los datos del juego; el
   del jugador es la ilustración de una carta o una imagen propia, que se copia como
   `portrait.webp` junto a los ajustes (`portrait_picker.gd`). En LAN el rival lleva su inicial.
