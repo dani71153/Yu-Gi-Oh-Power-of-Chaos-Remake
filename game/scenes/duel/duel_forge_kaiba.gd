@@ -215,6 +215,8 @@ var camera: Camera3D
 var charge := 0.0                  # luces de la capsula de LP en verde
 var cap := Rect2()
 var dim := 0.55                    # luz que le queda a la mesa
+var guest: Node3D                  # piezas de un golpe en la mesa: ver join()
+var alone := false                 # el invitado se ha quedado solo
 var _view := SubViewport.new()
 var _floor := SubViewport.new()
 var _eye: Camera3D                 # la camara de _floor
@@ -356,10 +358,13 @@ func active() -> bool:
 
 ## Empieza un efecto: escenario vacio con la camara de ahora.
 func open(dark := 0.55) -> void:
-	close()
+	var staying := _staying()
+	if staying: root.remove_child(guest)
+	_shut()
 	if DisplayServer.get_name() == "headless": return
 	root = Node3D.new()
 	_view.add_child(root)
+	if staying: root.add_child(guest)
 	dim = dark
 	_on = true
 	_aim()
@@ -368,6 +373,40 @@ func open(dark := 0.55) -> void:
 
 
 func close() -> void:
+	if not _staying(): return _shut()
+	for piece: Node in root.get_children():
+		if piece != guest: piece.queue_free()
+	_holes.clear()
+	_cut()
+	charge = 0.0
+	alone = true
+
+
+## Sitio para un golpe en la mesa (duel_field_damage_kaiba.gd): se cuela en el escenario de la maquina que
+## este trabajando y, si ella acaba antes, se queda con el. null si aqui no se dibuja.
+func join(dark := 0.55) -> Node3D:
+	if _staying(): return guest
+	if root == null:
+		open(dark)
+		if root == null: return null
+		alone = true
+	guest = hub()
+	return guest
+
+
+func dismiss() -> void:
+	if not _staying(): return
+	guest.queue_free()
+	guest = null
+	if alone: _shut()
+
+
+func _staying() -> bool:
+	return root != null and is_instance_valid(guest) and guest.get_parent() == root
+
+
+func _shut() -> void:
+	alone = false
 	if root != null:
 		root.queue_free()
 		root = null
@@ -615,9 +654,20 @@ static func _fuse(draft: Node3D) -> Array:
 	var out := []
 	for key: Array in groups:
 		var tool := SurfaceTool.new()
-		for piece: Array in groups[key]: tool.append_from(piece[0], 0, piece[1])
+		for piece: Array in groups[key]: tool.append_from(_indexed(piece[0]), 0, piece[1])
 		out.append([tool.commit(), key[0], key[1]])
 	return out
+
+
+## SurfaceTool pierde las mallas sin indice (prism, frame, well) si se juntan con una que lo tiene (tubo, bola).
+static func _indexed(mesh: Mesh) -> Mesh:
+	if not mesh is ArrayMesh: return mesh
+	var index: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	if index != null and not (index as PackedInt32Array).is_empty(): return mesh
+	var tool := SurfaceTool.new()
+	tool.create_from(mesh, 0)
+	tool.index()
+	return tool.commit()
 
 
 static func _gather(node: Node3D, at: Transform3D, groups: Dictionary) -> void:
@@ -799,7 +849,7 @@ static func hose(points: Array, thick: float, sides := 10) -> Mesh:
 	for i in points.size() - 1:
 		for k in sides:
 			var j := (k + 1) % sides
-			for at: int in [i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j, i * sides + k, (i + 1) * sides + j, i * sides + j]: tool.add_index(at)
+			for at: int in [i * sides + k, (i + 1) * sides + j, (i + 1) * sides + k, i * sides + k, i * sides + j, (i + 1) * sides + j]: tool.add_index(at)
 	return tool.commit()
 
 

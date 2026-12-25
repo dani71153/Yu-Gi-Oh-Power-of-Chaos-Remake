@@ -13,6 +13,7 @@ const PARTING := 0.3               # lo que tarda en deshacerse antes de salir a
 var brief := false
 var light: Node2D                  # duel_grave_kaiba.gd; sin el ataque moderno no hay
 var _holo: Node2D
+var _parting := false              # lo ofrecido va al cementerio, no a una invocacion
 
 
 func _init() -> void:
@@ -38,10 +39,14 @@ func _tick() -> float:
 
 func _notice(what: String, p: int, z: int) -> int:
 	# Para invocar, el motor marca antes la carta. Sin marca es el coste o el efecto de otra (Share
-	# the Pain, los rituales) y ningun monstruo vendra a recoger sus cubos.
-	var cost: bool = what == "offer" and not _visual.table.field[p][z].is_empty() and not _visual._taken_at(p, z) and not _chosen(p, z)
+	# the Pain, los rituales) y ningun monstruo vendra a recoger sus cubos. Tampoco si es del otro
+	# lado de la mesa (Soul Exchange): se apunta en la cuenta de su dueño, no en la de quien invoca.
+	_parting = false
+	if what == "offer":
+		var foreign: bool = _visual._phase_player >= 0 and _visual._phase_player != p
+		_parting = foreign or not (_visual.table.field[p][z].is_empty() or _visual._taken_at(p, z) or _chosen(p, z))
+		if _parting: _visual._tributes[p] = 0       # ni cuentan para la siguiente invocacion
 	var ticks := super(what, p, z)
-	if cost: _to_grave(p, z)
 	return ceili(ticks / _pace(mini(z, 2) - 1)) if what == "land" else ticks
 
 
@@ -49,14 +54,13 @@ func _chosen(p: int, z: int) -> bool:
 	return _marks.any(func(mark: Dictionary) -> bool: return mark["p"] == p and mark["z"] == z and not mark["leaving"])
 
 
-## Los cubos de una carta sacrificada sin invocar vuelan al cementerio de su dueño.
-func _to_grave(p: int, z: int) -> void:
-	_visual._tributes[p] = 0       # tampoco cuentan para la siguiente invocacion
-	if _energy.is_empty(): return
-	_energy.pop_back()
+## Los cubos que nadie va a recoger vuelan al cementerio del dueño de la carta.
+func _to_grave(p: int, objects: Array) -> void:
+	_energy.resize(_energy.size() - objects.size())
 	if light == null: return
-	var object: Dictionary = _visual.table.field[p][z]
-	light.send(int(object.get("owner", p)), int(object.get("card", -1)), _gone[-1]["quad"], PARTING, Vector2(0, -46), 0 if brief else 1)
+	var first := _gone.size() - objects.size()
+	for i in objects.size():
+		light.send(int(objects[i].get("owner", p)), int(objects[i].get("card", -1)), _gone[first + i]["quad"], PARTING, Vector2(0, -46), 0 if brief else 1)
 
 
 ## La carta no vuelve a verse en su casilla mientras sus cubos van de camino.
@@ -71,9 +75,11 @@ func _mark(p: int, z: int) -> void:
 
 func _offer(p: int) -> void:
 	var before := _gone.size()
+	var objects := _marks.filter(func(mark: Dictionary) -> bool: return mark["p"] == p and not mark["leaving"]).map(func(mark: Dictionary) -> Dictionary: return mark["object"])
 	super(p)
 	# Cada nube de cubos conserva los colores de su carta.
 	for i in range(before, _gone.size()): _energy[_energy.size() - _gone.size() + i]["texture"] = _gone[i]["texture"]
+	if _parting: _to_grave(p, objects)
 
 
 func _land(event: Dictionary, kind: int) -> void:

@@ -56,10 +56,17 @@ esquina superior; el selector redundante del panel se ha retirado.
   Modernas, al señalar un campo, un equipo o una carta continua se iluminan los monstruos a los que
   afecta, con lo que esa carta les da o les quita según el motor, y los equipados llevan un sello
   (`duel_aids.gd`). En Originales salen los iconos azules (`duel_affect.gd`).
-- **Daño en el campo** (Yugi y Kaiba; no en el tutorial ni la demo): la mitad de cada jugador se
+- **Daño en el campo** (Yugi; no en el tutorial ni la demo): la mitad de cada jugador se
   agrieta con 6000, 4000, 2000 y 1000 LP o menos, una pérdida de 1000 o más parte la piedra y
   al recuperar LP las grietas se sellan con oro. `tools/field_damage.py` genera los mapas de
   `game/assets/damage` y `duel_field_damage.gdshader` los anima (`duel_field_damage.gd`).
+- **Daño en el campo de Kaiba** (`damage_look`, en la misma fila de la pestaña Mesa): Blindaje roto (el
+  de por defecto: el cristal de la mesa se raja y por los huecos se ve la maquinaria), Fallo del
+  sistema (a la proyección se le caen los hexágonos y debajo queda código) u Original (la mesa no se
+  daña). Mismos cortes de LP que en Yugi. Un golpe de 1000 o más revienta el suelo en 3D; pagar LP por
+  una carta propia no cuenta como golpe. Al recuperar LP una línea de luz lo repara
+  (`duel_field_damage_kaiba.gd`). Los mapas y la maquinaria los dibujan `tools/field_damage_kaiba.py`
+  y `tools/field_damage_kaiba.gd`. Quien tenía apagado el daño empieza en Original.
 - **Panel de carta** (Yugi y Kaiba): Ficha, Carta grande u Original (`duel_card_panel.gd`). Los
   modernos enseñan ATK y DEF en grande, en verde o rojo si en el campo han cambiado, y los LP en
   recuadros (`DuelLifePoints.modern`). El tutorial y la demo conservan el original porque

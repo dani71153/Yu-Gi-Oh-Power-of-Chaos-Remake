@@ -1,0 +1,132 @@
+shader_type canvas_item;
+render_mode blend_premul_alpha;
+// Daño del campo de Kaiba, «Blindaje roto» (duel_field_damage_kaiba.gd): el cristal blindado de la mesa se
+// raja, se caen placas y se ve la maquinaria de debajo. `level` 0-4, y entre medias mientras crece. Con
+// `mend` (0-1) una linea de soldadura baja y deja la mitad en `after`. Los mapas: tools/field_damage_kaiba.py.
+uniform sampler2D broken : filter_linear, repeat_disable;    // distancia/12, nace/5, se cae/5, luz de la pieza
+uniform sampler2D under : filter_linear_mipmap, repeat_enable;
+uniform sampler2D lights : filter_linear_mipmap, repeat_enable;
+uniform vec2 area = vec2(570.0, 300.0);
+uniform float level = 0.0;
+uniform float after = 0.0;
+uniform float mend = -1.0;
+uniform float clock = 0.0;
+uniform float facing = 1.0;          // -1 en la mitad girada del rival
+uniform float power = 1.0;           // rescoldo de las placas recien caidas
+uniform sampler2D table : filter_linear, repeat_disable;   // solo por su contorno
+uniform vec4 cells[4];               // casillas con el circuito apagado: x, y, nivel, semilla
+uniform vec4 blows[12];              // x, y, radio, nivel
+
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec4 over(vec4 base, vec3 color, float a) { a = clamp(a, 0.0, 1.0); return vec4(color * a, a) + base * (1.0 - a); }
+float level_at(vec2 uv) { return mend < 0.0 ? level : mix(level, after, smoothstep(-0.02, 0.02, mend * 1.2 - 0.1 - (facing > 0.0 ? uv.y : 1.0 - uv.y))); }
+float gone(vec2 uv) { float l = level_at(uv); return smoothstep(-0.03, 0.03, l - texture(broken, uv).b * 5.0) * step(0.02, l); }
+
+void fragment() {
+	vec2 at = UV * area;
+	float now = level_at(UV);
+	vec4 map = texture(broken, UV);
+	float red = smoothstep(3.0, 4.0, now);
+	float beat = 0.55 + 0.45 * sin(clock * 5.2);
+	vec4 c = vec4(0.0);
+	if (now > 0.02 || mend >= 0.0) {
+	// Hollin alrededor de cada golpe.
+	float soot = 0.0; float warm = 0.0;
+	for (int i = 0; i < 12; i++) {
+		float on = smoothstep(0.0, 0.8, now - blows[i].w + 0.3);
+		vec2 q = (at - blows[i].xy) / blows[i].z;
+		float d = dot(q, q);
+		soot += on * exp(-d * 1.7);
+		warm += on * exp(-d * 2.6) * smoothstep(1.2, 0.0, now - blows[i].w);
+	}
+	float grain = 0.65 + 0.35 * texture(under, at / 90.0).r;
+	c = over(c, vec3(0.008, 0.010, 0.016), min(soot * 0.42 * grain, 0.62));
+
+	// Circuitos muertos: la casilla se queda a oscuras y parpadea al fallar.
+	for (int i = 0; i < 4; i++) {
+		float on = smoothstep(0.0, 0.25, now - cells[i].z);
+		vec2 q = abs(at - cells[i].xy) - vec2(30.0, 41.0);
+		float in_ = smoothstep(0.8, -0.8, max(max(q.x, q.y), (q.x + q.y) * 0.7071 + 6.4));
+		float blink = step(0.965, h(vec2(floor(clock * 9.0), cells[i].w)));
+		float bar = step(0.80, h(vec2(floor(at.y / 2.6), floor(clock * 14.0) + cells[i].w))) * blink;
+		c = over(c, vec3(0.010, 0.016, 0.028), on * in_ * (0.74 - 0.45 * blink));
+		c.rgb += vec3(0.25, 0.75, 1.0) * bar * on * in_ * 0.5;
+	}
+
+	// Cada trozo de cristal queda un poco ladeado: unos cogen luz y otros sombra.
+	float w = now - map.g * 5.0;
+	float shard = smoothstep(0.1, 0.6, w) * step(map.b, 0.99);
+	float tilt = (map.a - 0.5) * 2.0;
+	c = over(c, vec3(0.0), shard * max(-tilt, 0.0) * 0.40);
+	c = over(c, vec3(0.62, 0.82, 1.0), shard * max(tilt, 0.0) * 0.17);
+	float sheen = smoothstep(0.10, 0.0, abs(fract((at.x + at.y * 0.6) / 46.0 + map.a * 3.0) - 0.5) - 0.02);
+	c.rgb += vec3(0.55, 0.80, 1.0) * sheen * shard * 0.10;
+
+	// Grietas: hilo oscuro con canto de cristal encendido.
+	float d = map.r * 12.0;
+	float wide = clamp(w * 0.42, 0.0, 0.72);
+	float on = smoothstep(0.0, 0.12, w);
+	float side = texture(broken, UV + vec2(0.0, -0.9 * facing) / area).r * 12.0;
+	vec3 ice = mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.36, 0.22), red * 0.85);
+	c = over(c, ice, exp(-d * d / 6.0) * on * (0.26 + 0.16 * red * beat));
+	c = over(c, vec3(0.88, 0.97, 1.0), smoothstep(0.55, 0.0, abs(d - wide * 0.5 - 0.35)) * on * clamp(0.35 + (d - side) * 0.5, 0.15, 0.9));
+	c = over(c, vec3(0.004, 0.008, 0.016), smoothstep(0.25, -0.15, d - wide * 0.45) * on * 0.92);
+
+	// Huecos: se mira en diagonal, asi que se ve la pared del fondo y despues la maquinaria.
+	float hole = gone(UV);
+	if (hole > 0.01) {
+		float wall = 0.0;
+		for (int i = 1; i <= 9; i++) wall = max(wall, (1.0 - gone(UV - vec2(0.0, float(i) * 1.15 * facing) / area)) * (1.0 - float(i - 1) / 9.0));
+		float shade = 0.0;
+		for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; shade += 1.0 - gone(UV + vec2(cos(a), sin(a)) * 5.0 / area); }
+		vec2 deep = UV + vec2(0.0, 6.0 * facing) / area;
+		if (facing < 0.0) deep = 1.0 - deep;
+		vec3 low = texture(under, deep).rgb;
+		low = pow(low, vec3(1.15)) * (0.95 - 0.062 * shade);
+		vec3 lamp = texture(lights, deep).rgb;
+		vec3 glow = textureLod(lights, deep, 3.6).rgb * 1.6 + textureLod(lights, deep, 5.0).rgb * 1.2;
+		float alive = 1.0 - 0.7 * step(0.90, h(vec2(floor(clock * 11.0), floor(deep.x * 12.0))));
+		vec3 inside = low * mix(vec3(0.80, 0.95, 1.10), vec3(0.62, 0.40, 0.44), red) + (lamp * 1.5 + glow * 1.3) * mix(vec3(1.0), vec3(1.0, 0.35, 0.25), red * 0.7) * alive;
+		// Emergencia: un foco rojo gira debajo y barre los huecos.
+		float turn = atan(at.y - 150.0, at.x - 285.0) + clock * 2.6;
+		float sweep = pow(0.5 + 0.5 * cos(turn), 3.0);
+		inside += low * vec3(2.6, 0.30, 0.15) * red * (0.22 + 1.0 * sweep) + vec3(1.0, 0.06, 0.03) * red * (0.05 + 0.12 * sweep);
+		inside += vec3(1.0, 0.42, 0.10) * warm * power * 0.10;
+		// Pared: blindaje a capas (chapa, aislante, chapa).
+		float band = smoothstep(0.62, 0.70, wall) - smoothstep(0.80, 0.86, wall);
+		vec3 side_ = mix(vec3(0.17, 0.20, 0.26), vec3(0.42, 0.48, 0.58), smoothstep(0.86, 0.98, wall)) + vec3(0.42, 0.24, 0.07) * band;
+		side_ *= 0.55 + 0.6 * wall;
+		inside = mix(inside, side_, step(0.06, wall));
+		c = over(c, inside, hole);
+	}
+	// Canto cortado del cristal, mas vivo en el lado que mira a la luz.
+	float edge = 0.0; float lip = 0.0;
+	for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; vec2 way = vec2(cos(a), sin(a)); float g = gone(UV + way * 1.25 / area); edge = max(edge, g); lip = max(lip, g * max(way.y * -facing, 0.0)); }
+	edge *= 1.0 - hole;
+	c = over(c, mix(vec3(0.50, 0.80, 0.95), vec3(1.0, 0.45, 0.32), red * beat * 0.8), edge * (0.42 + 0.5 * lip));
+	c.rgb += mix(vec3(0.0), vec3(1.0, 0.36, 0.08), edge * warm * power * 0.55);
+	}
+
+	// Reparacion: la linea suelda; las placas vuelven primero como holograma.
+	if (mend >= 0.0) {
+		float y = facing > 0.0 ? UV.y : 1.0 - UV.y;
+		float ahead = (mend * 1.2 - 0.1 - y) * 300.0;
+		float was = smoothstep(-0.03, 0.03, level - map.b * 5.0);
+		float is = smoothstep(-0.03, 0.03, after - map.b * 5.0);
+		float mended = clamp(was - is, 0.0, 1.0);
+		vec2 grid = abs(fract(at / 5.0) - 0.5);
+		float net = smoothstep(0.38, 0.47, max(grid.x, grid.y));
+		vec3 mint = vec3(0.20, 1.0, 0.74);
+		float fresh = smoothstep(62.0, 0.0, ahead) * step(0.0, ahead);
+		c = over(c, mint * 0.55, mended * fresh * (0.30 + 0.55 * net));
+		c.rgb += mint * mended * fresh * net * 0.8;
+		float seam = smoothstep(1.3, 0.2, map.r * 12.0) * smoothstep(0.0, 0.3, level - map.g * 5.0) * smoothstep(95.0, 0.0, ahead) * step(0.0, ahead);
+		c.rgb += mix(mint, vec3(1.0), fresh) * seam * 1.1;
+		c.rgb += (mint * exp(-abs(ahead) * 0.10) * 0.45 + vec3(0.9, 1.0, 0.98) * smoothstep(1.3, 0.3, abs(ahead)) * 1.2) * step(0.0, y) * smoothstep(0.0, 0.05, mend) * smoothstep(1.0, 0.95, mend);
+	}
+	vec2 whole = facing > 0.0 ? vec2(UV.x, 0.5 + UV.y * 0.5) : vec2(588.0 / 570.0 - UV.x, (303.0 - UV.y * 300.0) / 600.0);
+	// Nada fuera de la mesa: contorno con las esquinas cortadas.
+	vec2 far = abs(whole * vec2(570.0, 600.0) - vec2(294.5, 301.5)) - vec2(271.0, 247.5);
+	float within = smoothstep(0.6, -0.6, max(max(far.x, far.y), (far.x + far.y + 22.0) * 0.7071));
+	COLOR = c * smoothstep(0.5, 0.9, texture(table, whole).a) * within;
+}

@@ -1255,7 +1255,7 @@ func _modern_fusion(d: Dictionary) -> void:
 
 ## Activacion de una carta de la fila de magias y trampas; magic_active.wav conserva su tic.
 func _modern_spell(d: Dictionary) -> void:
-	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position", "flip"]:
+	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position", "flip"] or (game == "kaiba" and d["mode"] in ["chain_disable", "destiny_letter", "destiny_board"]):
 		var flight := int(on_spell_flight.call(d)) if on_spell_flight.is_valid() else 0
 		if flight > 0:
 			_by_layer(d, flight)
@@ -2796,7 +2796,7 @@ func _chains_busy() -> bool:
 	return false
 
 func _draw_chain(entry: Dictionary, counter: int) -> void:
-	if counter == 0: return # 415280 no dibuja en contador0.
+	if counter == 0 or entry.get("covered", false): return # 415280 no dibuja en contador0. covered: una capa trabaja encima.
 	# 415220 -> 442740 (Kaiba): la posición de la mano o pila se consulta al dibujar.
 	var p: int = entry["p"]
 	var loc: int = entry["location"]

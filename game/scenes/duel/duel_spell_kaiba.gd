@@ -7,12 +7,14 @@ extends "res://scenes/duel/duel_spell_fx.gd"
 ##
 ## Dark Hole y Trap Hole se dibujan aqui (Pen, K17); Mirror Force, en duel_turrets_kaiba.gd (K18); las cinco grandes, en
 ## duel_spell_stars_kaiba.gd; las nueve sueltas, en duel_spell_tricks_kaiba.gd; Stop Defense y Block
-## Attack, en duel_spell_families_kaiba.gd. Las demas familias son aun las de siempre.
+## Attack, en duel_spell_families_kaiba.gd, con las demas familias. El resto de cartas (barridos,
+## negaciones, control, mano, continuas...), en duel_spell_exclusive_kaiba.gd (K16).
 
 const Digital := preload("res://scenes/duel/duel_digital.gd")
 const KaibaStars := preload("res://scenes/duel/duel_spell_stars_kaiba.gd")
 const KaibaTricks := preload("res://scenes/duel/duel_spell_tricks_kaiba.gd")
 const KaibaFamilies := preload("res://scenes/duel/duel_spell_families_kaiba.gd")
+const KaibaExclusive := preload("res://scenes/duel/duel_spell_exclusive_kaiba.gd")
 const Turrets := preload("res://scenes/duel/duel_turrets_kaiba.gd")
 const VOID := Color(0.55, 0.35, 1.0)
 const LONG := 50                   # tics de la entera y de la corta
@@ -31,6 +33,7 @@ var look := "projector"
 var trap_look := "center"
 var _staying := false              # la que se activa es una trampa que se queda en su casilla
 var turrets: Node2D                # Mirror Force
+var exclusive: Node2D              # las maquinas de K16
 var _holo: Node2D
 var _swell := 0.0                  # el agujero crece mientras traga
 var _shield := {}                  # {middle, near, age}
@@ -44,6 +47,8 @@ func _init() -> void:
 	turrets = Turrets.new()
 	turrets.z_index = 0
 	add_child(turrets)
+	exclusive = KaibaExclusive.new()
+	add_child(exclusive)
 
 
 func _star_layer() -> Node2D:
@@ -58,15 +63,46 @@ func _trick_layer() -> Node2D:
 	return KaibaTricks.new()
 
 
+func setup(visual: Node2D) -> void:
+	exclusive._visual = visual
+	exclusive.families = families
+	exclusive.attack = attack
+	exclusive.tempo = tempo
+	exclusive.style = style
+	super(visual)
+
+
 func reset() -> void:
 	_shield = {}
 	turrets.reset()
+	exclusive.reset()
 	_swell = 0.0
 	super()
 
 
 func busy() -> bool:
-	return super() or not _shield.is_empty()
+	return super() or not _shield.is_empty() or exclusive.busy()
+
+
+func skip() -> bool:
+	if not super(): return false
+	exclusive.hurry()
+	return true
+
+
+func _notice(event: Dictionary) -> int:
+	if event["mode"] == "chain_disable": _silence(int(event.get("p", 0)) & 1, clampi(int(event.get("zone", 0)), 0, 10))
+	var ticks: int = exclusive.notice(event)
+	return ticks if ticks > 0 else super(event)
+
+
+## Una carta negada deja lo que estuviera haciendo.
+func _silence(p: int, z: int) -> void:
+	var object: Dictionary = _visual.table.field[p][z]
+	for layer: Node2D in [stars, tricks]:
+		if is_same(layer._it.get("object"), object): layer.reset()
+	if is_same(families._it.get("object"), object): families._drop()
+	if is_same(_effect.get("object"), object): _effect = {}
 
 
 func _refresh() -> void:
@@ -87,7 +123,9 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	_staying = trap and trap_look == "cell"
 	# Anti Raigeki se lleva la tormenta: sus marcas no tapan la carta que se activa.
 	if int(event.get("card", -1)) == ANTI: stars.reset()
+	var known := _seen.has(int(event.get("card", -1)))
 	var ticks := super(event, z, trap)
+	if ticks > 0: exclusive.call_up(int(event["card"]), int(event.get("p", 0)) & 1, z, ticks > AGAIN, 1.0 if style == "full" or (style == "auto" and not known) else 2.0)
 	if ticks > 0 and _effect.get("kind", "") == "mirror" and float(_effect["speed"]) <= 1.0: ticks += _paced(DEFENSE)
 	return ticks
 
@@ -629,6 +667,8 @@ func _open_wall() -> void:
 
 
 func _take_down(p: int, z: int) -> int:
+	var gone: int = exclusive.fell(p, z)
+	if gone > 0: return gone
 	var shots := _beams.size()
 	var taken := super(p, z)
 	if _beams.size() > shots: turrets.fire(DuelGeometry.zone(p, z))

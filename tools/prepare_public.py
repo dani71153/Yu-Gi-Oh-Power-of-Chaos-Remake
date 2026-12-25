@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_LICENSE_FILES = {"LICENSES/Apache-2.0.txt", "NOTICE"}
 TOP = PROJECT_LICENSE_FILES | {"docs/ANDROID_UPDATES.md", "docs/PRIVACY.md","RELEASE_NOTES.md", "README.md", "README.es.md", "THIRD_PARTY_NOTICES.md", ".gitattributes", "docs/LAUNCHER_SETTINGS.md", "docs/TRAMPAS_DE_LA_CPU.md", "docs/CARD_TRANSLATIONS.md", "docs/CUSTOM_PACKS.md", "game/translations/spanish-card-catalog.json"}
-TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/modern_fields.py", "tools/modern_fields_kaiba.py", "tools/field_decks_kaiba.py", "tools/duel_panel_kaiba.py", "tools/duel_menu_kaiba.py", "tools/panel_icons.py", "tools/field_damage.py", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
+TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/modern_fields.py", "tools/modern_fields_kaiba.py", "tools/field_decks_kaiba.py", "tools/duel_panel_kaiba.py", "tools/duel_menu_kaiba.py", "tools/panel_icons.py", "tools/field_damage.py", "tools/field_damage_kaiba.py", "tools/field_damage_kaiba.gd", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
             "tools/tests/test_public_import.py", "tools/tests/test_media_import.py",
             "tools/tests/test_compact_import.py", "tools/configure_android_builder.py", "tools/tests/test_android_builder.py", "tools/tests/test_android_toolchain.py", "tools/tests/test_updater.py", "tools/tests/test_card_translations.py", "tools/tests/test_reviewed_card_pack.py",
             "tools/prepare_android_public.py", "tools/public_android/README.md", "tools/public_android/README.es.md",
@@ -45,6 +45,9 @@ OWN_ASSETS |= {f"game/assets/panel/kaiba_menu_{name}.webp{suffix}" for suffix in
 # Drawn by tools/field_damage.py, exported the same way.
 OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ["smoke", "marks_0", "marks_1"] + [f"{m}_{t}" for m in ("cracks", "slabs", "glow", "haze") for t in ("0", "1", "hit")]}
+# Drawn by tools/field_damage_kaiba.py and tools/field_damage_kaiba.gd.
+OWN_ASSETS |= {f"game/assets/damage/kaiba_{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ("broken_0", "broken_1", "under", "lights")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",

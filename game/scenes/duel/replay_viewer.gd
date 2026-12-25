@@ -108,7 +108,8 @@ var _hand_flush_queued := false
 var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
-var _damage: Node2D                 # duel_field_damage.gd
+var _damage: Node2D                 # duel_field_damage.gd o su version de Kaiba
+var _own_forge: Node2D              # solo si las magias van con la animacion original
 var _eye: ColorRect                # duel_millennium_eye.gd
 var _glow: Node2D                   # duel_attribute_glow.gd
 var _slam: Node                    # duel_slam.gd: la mesa tiembla con los monstruos grandes
@@ -278,6 +279,27 @@ func _ritual_seal() -> Node2D:
 	var seal: Node2D = _layer_of("ritual_seal", "ritual_seal_kaiba").new()
 	_field_visual.add_child(seal)
 	return seal
+
+
+## Mesa que se rompe con los LP: piedra en Yugi; en Kaiba, cristal blindado o proyeccion.
+func _setup_damage() -> void:
+	if game == "kaiba":
+		if LauncherSettings.damage_look == "original": return
+		_damage = load("res://scenes/duel/duel_field_damage_kaiba.gd").new(LauncherSettings.damage_look)
+		_damage.table = _field_visual.texture_for(game, 0)
+		_damage.stage = _damage_stage
+	elif LauncherSettings.field_damage: _damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
+	if _damage != null: _field_visual.add_child(_damage)
+
+
+## Escenario 3D del golpe fuerte de Kaiba: el de las magias o, si van con la original, uno propio.
+func _damage_stage() -> Node2D:
+	if _spell_fx != null: return _spell_fx.families.forge
+	if _own_forge == null:
+		_own_forge = load("res://scenes/duel/duel_forge_kaiba.gd").new()
+		_own_forge.z_index = 49   # como las capas de animacion (duel_fx_layer.gd)
+		add_child(_own_forge)
+	return _own_forge
 
 
 func _hovered_rival_monster() -> int:
@@ -507,9 +529,7 @@ func _setup_field() -> void:
 	if _modern_game() and LauncherSettings.attribute_glow and _allows_modern_panel():
 		_glow = preload("res://scenes/duel/duel_attribute_glow.gd").new()
 		_field_visual.add_child(_glow)
-	if _modern_game() and LauncherSettings.field_damage and _allows_modern_panel():
-		_damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
-		_field_visual.add_child(_damage)
+	if _modern_game() and _allows_modern_panel(): _setup_damage()
 	if game == "yugi":   # sobre el brillo de las casillas y las grietas
 		var eye_script := preload("res://scenes/duel/duel_millennium_eye.gd")
 		if _split_phases(): _eye = eye_script.place(_field_visual)
@@ -1077,16 +1097,25 @@ func _tick_card_stats(delta: float) -> void:
 func _watch_damage() -> void:
 	_damage.show_lp(_shown_lp())
 	if _visual == null: return
+	var total: Dictionary = _visual.active
+	match str(total.get("mode", "")):
+		"card_effect": _damage_seen["card"] = [int(total.get("p", -1)), int(total.get("card", -1))]
+		"attack", "strike", "phase_native", "next_turn": _damage_seen.erase("card")
 	for p in 2:
 		# Cifra del combate: sale con el impacto y trae la casilla del monstruo (-1 = ataque directo).
 		var blow: Dictionary = _visual._lp_number.get(p, {})
 		if blow.is_empty() or is_same(blow, _damage_seen.get(p)) or _visual.visual_tick < int(blow.start): continue
 		_damage_seen[p] = blow
-		_field_hit(p, int(blow.zone), -int(blow.amount))
-	var total: Dictionary = _visual.active
+		if not _paying(p): _field_hit(p, int(blow.zone), -int(blow.amount))
 	if total.get("mode", "") != "lp_total" or is_same(total, _damage_seen.get("total")): return
 	_damage_seen["total"] = total
-	if not total.get("settled", false): _field_hit(int(total.p), -1, int(total.from) - int(total.to))
+	if not total.get("settled", false) and not _paying(int(total.p)): _field_hit(int(total.p), -1, int(total.from) - int(total.to))
+
+
+## En Kaiba, lo que un jugador paga por su propia carta no es un golpe.
+func _paying(p: int) -> bool:
+	var paid: Array = _damage_seen.get("card", [-1, -1])
+	return game == "kaiba" and paid[0] == p and paid[1] in _damage.COSTS
 
 
 func _field_hit(p: int, zone: int, amount: int) -> void:

@@ -112,6 +112,9 @@ const KAIBA_FIELDS := ["arena", "torre", "virtual", "orbital", "cubo", "steel", 
 var field := "egyptian"
 ## Duelo de Yugi: la mesa se agrieta segun los LP (duel_field_damage.gd).
 var field_damage := true
+## Lo mismo en los duelos de Kaiba, a elegir (duel_field_damage_kaiba.gd); "original" es la mesa sin daño.
+const DAMAGE_LOOKS := ["armor", "system", "original"]
+var damage_look := "armor"
 ## Duelo de Yugi: la casilla brilla con el atributo de su monstruo (duel_attribute_glow.gd).
 var attribute_glow := true
 ## Duelo de Yugi: panel de la carta y los LP (duel_card_panel.gd), y retratos junto a los LP.
@@ -202,6 +205,8 @@ func reload_preferences() -> void:
 	camera_shadow = bool(config.get_value("launcher", "camera_shadow", true))
 	manual_zones = bool(config.get_value("launcher", "manual_zones", true))
 	field_damage = bool(config.get_value("launcher", "field_damage", true))
+	damage_look = str(config.get_value("launcher", "damage_look", "armor" if field_damage else "original"))
+	if damage_look not in DAMAGE_LOOKS: damage_look = "armor"
 	attribute_glow = bool(config.get_value("launcher", "attribute_glow", true))
 	drag_cards = bool(config.get_value("launcher", "drag_cards", true))
 	manual_draw = bool(config.get_value("launcher", "manual_draw", false))
@@ -338,6 +343,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "camera_shadow", camera_shadow)
 	config.set_value("launcher", "manual_zones", manual_zones)
 	config.set_value("launcher", "field_damage", field_damage)
+	config.set_value("launcher", "damage_look", damage_look)
 	config.set_value("launcher", "attribute_glow", attribute_glow)
 	config.set_value("launcher", "drag_cards", drag_cards)
 	config.set_value("launcher", "manual_draw", manual_draw)
