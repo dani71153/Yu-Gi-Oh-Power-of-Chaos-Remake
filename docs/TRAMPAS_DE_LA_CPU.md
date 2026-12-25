@@ -150,31 +150,33 @@ Kaiba gana algo más: del 77 al 80 % de los duelos contra un bot sencillo.
 ## Kaiba: Estratega
 
 *Juego de Kaiba: Estratega* cambia la forma de decidir. La IA original sigue una lista de reglas
-fijas. La Estratega ensaya: antes de invocar, cambiar posiciones o atacar, copia el duelo, prueba cada
-jugada posible, sigue jugando hasta que Kaiba completa su turno siguiente y se queda con la que mejor
-acaba. Está en `game/duel/mind/`, y si no la eliges nada de esa carpeta se carga.
+fijas. La Estratega ensaya: antes de usar una magia, invocar, cambiar posiciones, atacar o
+responder a tu ataque con una trampa, copia el duelo, prueba cada jugada posible, sigue jugando hasta
+que Kaiba completa su turno siguiente y se queda con la que mejor acaba. En esos ensayos tú también
+juegas: invocas, atacas, colocas trampas, las activas y lanzas magias. Por eso cuenta con que una carta
+tuya boca abajo puede ser una trampa. Está en `game/duel/mind/`, y si no la eliges nada de esa carpeta se carga.
 
 **No hace trampa.** En cada copia baraja lo que Kaiba no puede ver: tu mano, tu mazo y tus cartas tapadas.
 También el orden de su propio mazo. Repite cada jugada con varios repartos distintos, los mismos para
 todas. Sabe qué cartas te quedan entre todas las ocultas, pero no dónde está cada una. Mientras está
 puesta, los otros tres ajustes de trampas quedan en su versión justa.
 
-Medido con sus 19 mazos contra dos robots que solo llevan monstruos, uno con mazo fuerte y otro con mazo
-medio. Los duelos son los mismos para las dos IA, con el mismo reparto; no cuentan los que no acabaron:
+Medido con sus 19 mazos contra dos robots que llevan monstruos, magias y trampas, uno con mazo fuerte y
+otro con mazo medio. Los duelos y los repartos son los mismos para las dos IA:
 
 | Rival | Usa bien sus cartas | Estratega |
 |---|---|---|
-| Robot fuerte (152 duelos) | gana el 63,5 % | gana el 81,3 % |
-| Robot medio (76 duelos) | gana el 74,7 % | gana el 97,3 % |
+| Robot fuerte (114 duelos, pensando el mismo tiempo que en la mesa) | gana el 28,9 % | gana el 51,8 % |
+| Robot medio (74 duelos) | gana el 35,1 % | gana el 44,6 % |
 
-Contra el robot fuerte ningún mazo gana menos que antes: 27 derrotas pasan a victoria y 2 victorias, a
-derrota. Uno de los que más mejora es el de equipos (de 0 a 6 victorias de 8). Un robot no es una
-persona: estas cifras comparan las dos IA, no dicen cuánto te costará a ti.
+Contra el robot fuerte, 27 derrotas pasan a victoria y 1 victoria, a derrota. Contra el medio la mejora
+es menor: 14 y 7. Un robot no es una persona: estas cifras comparan las dos IA, no dicen cuánto te
+costará a ti.
 
 Lo que todavía no hace:
 
-- Sus magias y trampas las decide la IA mejorada de *Usa bien sus cartas*, no los ensayos.
-- En los ensayos tú solo invocas y atacas. No cuenta con que le respondas con una trampa o una magia.
+- Decide qué magia usa y cuándo, pero a quién se la pone lo elige la IA mejorada de *Usa bien sus cartas*.
+- El rival de los ensayos conoce las trampas y magias más comunes, no todas.
 - No aprende de un duelo a otro, y su fuerza depende del mazo que le toque.
 
 ## Cómo aprovecharlo

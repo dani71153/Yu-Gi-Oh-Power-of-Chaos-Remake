@@ -1,5 +1,5 @@
 extends "res://duel/mind/mind_base.gd"
-## Kaiba «Estratega»: antes de invocar, cambiar posiciones o atacar, prueba las jugadas posibles
+## Kaiba «Estratega»: antes de usar una magia, invocar, cambiar posiciones o atacar, prueba las jugadas posibles
 ## en copias del duelo (mind_job.gd) y hace la mejor. Mientras piensa la mesa sigue viva.
 ## Solo se crea si se elige en el lanzador; el resto de duelos usa Duel.
 
@@ -8,8 +8,12 @@ const Sim := preload("res://duel/mind/mind_sim.gd")
 
 var threads := 2                # 0 = pensar de golpe (pruebas)
 var rounds := [[0, 2], [5, 2], [3, 4], [2, 4]]   # mind_job.gd
-var limit_ms := {SUMMON: 1500, POSITIONS: 800, ATTACK: 800}
+var limit_ms := {SPELL: 1200, SUMMON: 1500, POSITIONS: 800, ATTACK: 800, RESPONSE: 800}
+var turn_ms := 3000             # lo que puede pensar en un turno entero; después, lo justo
+var least_ms := 150
 var thoughts := 0
+var _spent := 0
+var _spent_turn := -1
 var _job: Job
 var _names := PackedStringArray()
 
@@ -27,33 +31,46 @@ static func create(data_dir: String, game_id: String = "kaiba") -> Duel:
 
 func f583cf0() -> int:
 	var kind := decision()
-	if kind == 0:
-		return super()
+	return super() if kind == 0 or _decided(kind) else 0
+
+
+## En el turno del jugador: ¿activa una trampa ahora o la guarda?
+func f569c30() -> int:
+	return super() if _answers().is_empty() or _decided(RESPONSE) else 0
+
+
+## Verdadero cuando ya hay jugada para esta mesa. Si no, la piensa y hay que volver a preguntar en
+## el siguiente fotograma.
+func _decided(kind: int) -> bool:
 	var key := table_key(kind)
 	if plan_key == key and not plan.is_empty():
-		return super()
+		return true
 	if _job != null and _job.key != key:
 		stop_thinking()
 	if _job == null:
 		_think(kind, key)
 	if not _job.finished():
-		return 0
+		return false
 	plan = _job.best()
 	plan_key = key
 	thoughts += 1
+	_spent += _job.took
 	_job = null
-	return super()
+	return true
 
 
 func _think(kind: int, key: int) -> void:
 	if _names.is_empty():
 		_names = Sim.copied_names(self)
+	if _spent_turn != m.u16(0xa133f0):
+		_spent_turn = m.u16(0xa133f0)
+		_spent = 0
 	_job = Job.new()
 	_job.kind = kind
 	_job.key = key
 	_job.photo = Sim.photo(self, _names)
 	_job.seed_value = key ^ m.u16(0xa133f0)
-	_job.limit_ms = limit_ms[kind]
+	_job.limit_ms = clampi(turn_ms - _spent, least_ms, limit_ms[kind])
 	_job.rounds = rounds
 	_job.start(threads)
 

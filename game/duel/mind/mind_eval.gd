@@ -1,8 +1,10 @@
 extends RefCounted
 ## Cuánto le gusta una mesa a la Estratega: de 0 (perdida) a 1 (ganada).
 
-## Puestos a ojo: ajustarlos con 3.300 turnos de duelos simulados no la hizo jugar mejor.
-const WEIGHTS := {"lp": 0.30, "atk": 0.55, "bodies": 0.25, "hand": 0.30, "set": 0.15, "top": 0.40}
+## Sacados de 760 duelos simulados contra robots con trampas: lo que más predice quién gana son
+## los monstruos en pie y las cartas, colocadas o en la mano; el ATK cuenta sobre todo en el mejor.
+const WEIGHTS := {"lp": 0.18, "atk": 0.08, "bodies": 0.47, "hand": 0.41, "set": 0.50, "top": 0.39}
+const START := 0.51             # con todo igualado: Kaiba acaba de jugar y va por delante
 
 
 ## Lo que se mira, siempre como «lo de Kaiba menos lo tuyo».
@@ -31,7 +33,7 @@ static func features(d: Duel) -> Dictionary:
 
 static func value(d: Duel) -> float:
 	var seen := features(d)
-	var sum := 0.0
+	var sum := START
 	for key: String in WEIGHTS:
 		sum += WEIGHTS[key] * seen[key]
 	return 1.0 / (1.0 + exp(-sum))

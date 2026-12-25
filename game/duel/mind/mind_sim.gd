@@ -1,6 +1,6 @@
-extends "res://duel/mind/mind_base.gd"
+extends "res://duel/mind/mind_robot.gd"
 ## Un duelo de ensayo: copia la mesa, reparte de nuevo lo que Kaiba no puede ver, juega la
-## prueba y sigue hasta acabar su turno siguiente. Al jugador lo lleva un robot sencillo.
+## prueba y sigue hasta acabar su turno siguiente. Al jugador lo lleva un robot (mind_robot.gd).
 ## No tiene ventanas ni animaciones y vive en su propio hilo.
 
 const Memory := preload("res://duel/mind/mind_mem.gd")
@@ -8,6 +8,7 @@ const Mailbox := preload("res://core/duel_animation_mailbox.gd")
 const Eval := preload("res://duel/mind/mind_eval.gd")
 const TURNS := 3                # lo que queda del turno de Kaiba, el del jugador y otro de Kaiba
 const FRAME_LIMIT := 2500
+const TRAPS := 0.7               # lo que alguien coloca tapado suele ser una trampa y no una magia
 const STUCK := 8                # fotogramas quietos: el motor espera un clic del jugador
 ## Lo que no se copia: la escena, la red y los registros.
 const NOT_COPIED := ["m", "rng", "cards", "animation_mailbox", "net", "events", "recorded", "invoke_log",
@@ -16,9 +17,6 @@ const NOT_COPIED := ["m", "rng", "cards", "animation_mailbox", "net", "events", 
 var stopped := Callable()       # true = dejar de jugar ya
 var frames := 0
 var _dice := RandomNumberGenerator.new()
-var _bot_step := 0
-var _bot_from := 0
-var _bot_to := -1
 var mem: Memory
 var _memo := {}                 # lo calculado para la mesa de ahora
 var _memo_stamp := -1
@@ -42,6 +40,7 @@ static func photo(duel: Duel, names: PackedStringArray) -> Dictionary:
 		var v: Variant = duel.get(key)
 		values[key] = v.duplicate(true) if v is Array or v is Dictionary else v
 	return {"bytes": duel.m.bytes.duplicate(), "stack": duel.m._stack_top, "values": values,
+		"quiet": duel.get("_quiet") == true, "casting": duel.get("_casting") == true,
 		"arities": duel._original_arities, "cards": duel.cards}
 
 
@@ -70,10 +69,22 @@ func restore(from: Dictionary) -> void:
 	plan = {}
 	_changes = []
 	_changing = false
+	_quiet = from.quiet
+	_casting = from.casting
+	_cast_key = 0
 	_bot_step = 0
 	# Los dos lados sin persona: el turno de la CPU es el estado 8 de una partida normal y el 2 aquí.
+	# El turno del jugador son los estados 2 a 7, que aquí son los pasos 0 a 5 de ese mismo estado.
 	if (m.u32(0xa114b4) & 0x200) == 0:
-		if m.u8(0xa16180) == 8:
+		var state := m.u8(0xa16180)
+		if state >= 2 and state <= 7:
+			m.set_u8(0xa13438, state - 2)
+			if state == 5:
+				var battle := m.u8(0xa133fc) == 0x15
+				m.set_u8(0xa13439, 4 if battle else (3 if (m.u16(0xa133f2) >> 1) & 7 < 4 else 6))
+				m.set_u8(0xa1343d, int(battle))
+				m.set_u16(0xa133fc, 0)
+		if state >= 2 and state <= 8:
 			m.set_u8(0xa16180, 2)
 		f53db10(1)
 
@@ -99,8 +110,9 @@ func deal(seed_value: int) -> void:
 	_shuffle(pool)
 	for zone in hidden:
 		var shape := _shape(m.u32(zone) & 0xfff)
+		var trap := shape == 0 and _dice.randf() < TRAPS and pool.any(func(index: int) -> bool: return ctype(index) == 0x15)
 		for i in pool.size():
-			if _shape(pool[i]) == shape:
+			if _shape(pool[i]) == shape and (not trap or ctype(pool[i]) == 0x15):
 				_put(zone, pool[i])
 				pool.remove_at(i)
 				break
@@ -141,7 +153,7 @@ func rehearse(from: Dictionary, play: Dictionary, seed_value: int) -> float:
 	deal(seed_value)
 	plan = play
 	plan_key = table_key(int(play.kind))
-	var last := m.u16(0xa133f0) + TURNS
+	var last := m.u16(0xa133f0) + (TURNS if (m.u8(0xa133f2) & 1) != 0 else TURNS - 1)
 	var done := -1
 	var still := 0
 	frames = 0
@@ -290,212 +302,6 @@ func f5798a0() -> int:
 	return 0
 
 
-# --- El robot que hace de jugador -----------------------------------------------------------
-
-func f583cf0() -> int:
-	if (m.u8(0xa133f2) & 1) != 0:
-		return super()
-	match m.u8(0xa13439):
-		0:
-			f581e00()
-			m.set_u8(0xa13439, 1)
-		1:
-			m.set_u8(0xa13439, 3)
-			_bot_step = 0
-			_bot_summon()
-		3:
-			if not _bot_position():
-				m.set_u8(0xa13439, 4)
-				m.set_u8(0xa1343d, 0)
-		4:
-			if m.u8(0xa1343d) == 0:
-				if f571d30(0) == 0 or not _bot_attack():
-					return 1
-				m.set_u8(0xa1343d, 1)
-				m.set_u16(0xa133f2, m.u16(0xa133f2) & 0x807f)
-				m.set_u8(0xa133f4, 0)
-			if f575e50(0) != 0:
-				m.set_u8(0xa13439, 6)
-		_:
-			return 1
-	return 0
-
-
-## «¿Activas una carta en respuesta?»: el robot dice siempre que no, sin abrir la ventana. Con un
-## sí tendría que elegir la carta con el ratón, y el motor volvería a preguntar sin fin.
-func f53bd50(effect: int, p: int) -> int:
-	var done := super(effect, p)
-	return 1 if p == 0 and _refused(0xa16090) else done
-
-
-func f569c30() -> int:
-	var done := super()
-	if _refused(0xa16091):
-		m.set_u8(0xa16091, 0xf0)
-	return done
-
-
-func _refused(step_address: int) -> bool:
-	if m.u8(step_address) != 2 or m.u8(0xa0fb08) == 0:
-		return false
-	m.set_u8(0xa0fb08, 0)
-	return true
-
-
-func _monster(p: int, z: int) -> bool:
-	return (m.u32(DuelMem.zone(p, z)) & 0xfff) != 0
-
-
-func _marks(p: int, z: int) -> int:
-	return m.u8(DuelMem.zone(p, z) + 6) & 3
-
-
-func _best_rival() -> int:
-	var best := 0
-	for z in 5:
-		if _monster(1, z) and _marks(1, z) == 2:
-			best = maxi(best, f547c60(1, z))
-	return best
-
-
-func _bot_weakest(skip := -1) -> int:
-	var best := -1
-	for z in 5:
-		if z != skip and _monster(0, z) and f544210(0, z) != 0 and (best < 0 or f547c60(0, z) < f547c60(0, best)):
-			best = z
-	return best
-
-
-func _bot_summon() -> void:
-	if f57ce60(0) == 0 or (m.u8(DuelMem.pl(0) + 8) & 0x10) != 0:
-		return
-	var best := -1
-	var score := -1
-	var packed := 0
-	var slot := 0
-	for i in m.u8(DuelMem.pl(0) + DuelMem.P_HAND_N):
-		var index := m.u16(DuelMem.pl(0) + DuelMem.P_HAND + i * 4) & 0xfff
-		if f57a490(0, index) == 0 or f5421c0(index) != 0:
-			continue
-		var level := f4457d0(index)
-		var atk := f445810(index)
-		var cost := 0
-		var at := f543360(0)
-		if level > 4:
-			var first := _bot_weakest()
-			if first < 0 or f547c60(0, first) >= atk - 400:
-				continue
-			at = first
-			cost = first | 0x90
-			if level > 6:
-				var second := _bot_weakest(first)
-				if second < 0 or f547c60(0, second) >= atk:
-					continue
-				cost = (second << 8) | first | 0x9090
-		elif at < 0:
-			continue
-		var worth := maxi(atk, f445850(index) - 300)
-		if worth > score:
-			best = i
-			score = worth
-			packed = cost
-			slot = at
-	if best < 0:
-		return
-	var strength := f445810(m.u16(DuelMem.pl(0) + DuelMem.P_HAND + best * 4) & 0xfff)
-	f57c800(0, best, slot, packed, int(strength >= 1000 and (strength >= _best_rival() or f5431b0(1) == 0)))
-
-
-func _bot_position() -> bool:
-	while _bot_step < 5:
-		var z := _bot_step
-		_bot_step += 1
-		if f544100(0, z) == 0:
-			continue
-		var marks := _marks(0, z)
-		var strong: bool = f547c60(0, z) >= _best_rival() or f5431b0(1) == 0
-		if (marks & 2) == 0:
-			if f56e600(0) != 0 and (strong or (f5431b0(1) > 0 and f541d10(f401a70(m.u16(DuelMem.zone(0, z)) & 0xfff), 0) != 0)):
-				f57cad0(0, z)
-				return true
-		elif strong == ((marks & 1) != 0):
-			f54d420(0, z, 0, 0, 1)
-			return true
-	return false
-
-
-## Empieza por el atacante más flojo que gane algo, y contra lo más fuerte que pueda vencer.
-func _bot_attack() -> bool:
-	var own := []
-	for z in 5:
-		if f571810(0, z, 1) != 0:
-			own.append([f547c60(0, z), z])
-	own.sort()
-	for pair in own:
-		var atk: int = pair[0]
-		_bot_from = pair[1]
-		_bot_to = -1
-		if f5431b0(1) == 0:
-			return true
-		var best := -1
-		for z in 5:
-			if not _monster(1, z):
-				continue
-			var worth := 0
-			match _marks(1, z):
-				0, 2:
-					var other := f547c60(1, z)
-					if atk < other or (atk == other and atk < 1500):
-						continue
-					worth = other + 1000
-				3:
-					worth = f547c80(1, z)
-					if atk <= worth:
-						continue
-				1:
-					if atk < 1400:   # tapado: no sabe qué hay
-						continue
-					worth = 600
-			if worth > best:
-				best = worth
-				_bot_to = z
-		if best >= 0:
-			return true
-	return false
-
-
-func f572100(p: int) -> int:
-	if p != 0 or m.u8(0xa133f4) != 1:
-		return super(p)
-	m.set_u16(0xa114c0, m.u16(0xa114c0) & 0xfffe)
-	if _bot_attack():
-		m.set_u16(0xa114c0, ((_bot_from & 7) << 8) | (m.u16(0xa114c0) & 0xf8cf))
-		return 1
-	m.set_u8(0xa133f4, 0)
-	m.set_u16(0xa133f2, (m.u16(0xa133f2) & 0x867f) | 0x600)
-	return 0
-
-
-func f572340(p: int) -> int:
-	if p != 0:
-		return super(p)
-	var flags := (m.u32(0xa114c0) & ~2) | 2
-	var from := (flags >> 8) & 7
-	m.set_u32(0xa114c0, flags)
-	if f5431b0(1) == 0:
-		m.set_u32(0xa114c0, flags | 4)
-		return _m_battle_direct(0, from)
-	if not _bot_attack() or _bot_from != from or _bot_to < 0:
-		issue(0x35, from, 1, 0)
-		m.set_u8(0xa133f4, 0)
-		m.set_u16(0xa133f2, (m.u16(0xa133f2) & 0x80ff) | 0x80)
-		m.set_u16(0xa1195a, m.u16(0xa1195a) | (1 << from))
-		return 0
-	m.set_u32(0xa114c0, (flags & ~0x3800) | (_bot_to << 11))
-	issue(0x33, from, _bot_to, 2)
-	return 1
-
-
 # --- Jugadas que merece la pena probar ------------------------------------------------------
 
 ## La primera es siempre la de la IA de siempre: solo se cambia por algo mejor.
@@ -506,6 +312,8 @@ func choices(from: Dictionary, kind: int) -> Array[Dictionary]:
 		SUMMON: _summon_choices(out)
 		POSITIONS: _position_choices(out)
 		ATTACK: _attack_choices(out)
+		SPELL: _spell_choices(from, out)
+		RESPONSE: _response_choices(out)
 	return out
 
 
@@ -588,4 +396,40 @@ func _attack_choices(out: Array[Dictionary]) -> void:
 			found.append({"kind": ATTACK, "from": a, "to": t})
 	if not found.is_empty():
 		out.append({"kind": ATTACK, "from": -1, "to": -1})
+		out.append_array(found)
+
+
+func _response_choices(out: Array[Dictionary]) -> void:
+	var seen := {}
+	var found: Array[Dictionary] = []
+	for z in _answers():
+		var index := m.u16(DuelMem.zone(1, z)) & 0xfff
+		if not seen.has(index):
+			seen[index] = true
+			found.append({"kind": RESPONSE, "zone": z})
+	if not found.is_empty():
+		out.append({"kind": RESPONSE, "zone": -1})
+		out.append_array(found)
+
+
+## Cada magia que el motor deja usar ahora, y guardarlas todas.
+func _spell_choices(from: Dictionary, out: Array[Dictionary]) -> void:
+	var ids: Array[int] = []
+	for i in m.u8(CPU + DuelMem.P_HAND_N):
+		ids.append(m.u16(CPU + DuelMem.P_HAND + i * 4) & 0xfff)
+	for z in range(5, 10):
+		if (m.u8(DuelMem.zone(1, z) + 6) & 2) == 0:
+			ids.append(m.u16(DuelMem.zone(1, z)) & 0xfff)
+	var seen := {}
+	var found: Array[Dictionary] = []
+	for index in ids:
+		if ctype(index) != 0x16 or seen.has(index):
+			continue
+		seen[index] = true
+		var id := f401a70(index) & 0xffff
+		if _cast(id):
+			found.append({"kind": SPELL, "cast": id})
+		restore(from)
+	if not found.is_empty():
+		out.append({"kind": SPELL, "cast": -1})
 		out.append_array(found)

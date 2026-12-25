@@ -191,9 +191,9 @@ esquina superior; el selector redundante del panel se ha retirado.
   las cartas que el original lleva y casi nunca usa (`duel_ai.gd`, detalles en
   [las trampas de la CPU](TRAMPAS_DE_LA_CPU.md#cartas-que-no-sabe-usar)). Se guarda con el
   duelo igual que los tres anteriores.
-  En Kaiba hay una tercera opción, *Estratega*: antes de invocar, cambiar posiciones o atacar,
-  ensaya las jugadas posibles en copias del duelo y hace la que mejor acaba. Su turno dura uno o
-  dos segundos más, con la mesa en marcha. Juega siempre limpio: los tres ajustes
+  En Kaiba hay una tercera opción, *Estratega*: antes de usar una magia, invocar, cambiar
+  posiciones, atacar o responderte con una trampa, ensaya las jugadas posibles en copias del duelo
+  y hace la que mejor acaba. Su turno dura de uno a tres segundos más, con la mesa en marcha. Juega siempre limpio: los tres ajustes
   anteriores quedan en su versión justa mientras está puesta
   ([cómo funciona](TRAMPAS_DE_LA_CPU.md#kaiba-estratega)).
 - **Sus decks** (solo Yugi): abre la lista de decks del Rival (`rival_decks_screen.gd`).
