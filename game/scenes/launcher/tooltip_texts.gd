@@ -603,12 +603,12 @@ const COPY := {
 		"遊戯：オリジナルのAIは、装備魔法や「『守備』封じ」、「城壁」などをほとんど使いません。この設定では、役立つときに使います。",
 	],
 	"smart_cards_kaiba": [
-		"Kaiba: en el original, la IA lleva cartas que casi nunca juega: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Con esto las usa cuando le convienen.",
-		"Kaiba: in the original, the AI carries cards it hardly ever plays: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… With this it uses them when they help.",
-		"Kaiba: Im Original spielt die KI manche Karten fast nie: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Damit nutzt sie sie, wenn sie helfen.",
-		"Kaiba : dans l’original, l’IA ne joue presque jamais certaines cartes : Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Ainsi, elle les utilise à bon escient.",
-		"Kaiba: nell'originale, l'IA non gioca quasi mai alcune carte: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Così le usa quando servono.",
-		"海馬：オリジナルのAIは、「巨大化」、「強奪」、「『攻撃』封じ」、「催眠術」などをほとんど使いません。この設定では、役立つときに使います。",
+		"Kaiba: el original casi nunca juega Megamorph, Snatch Steal o Block Attack. «Usa bien sus cartas» las usa cuando le convienen. «Estratega», además, ensaya cada jugada antes de hacerla, siempre sin ver tus cartas.",
+		"Kaiba: the original hardly ever plays Megamorph, Snatch Steal or Block Attack. “Plays its cards well” uses them when they help. “Strategist” also rehearses every move before making it, never seeing your cards.",
+		"Kaiba: Im Original spielt die KI Megamorph, Snatch Steal oder Block Attack fast nie. „Plays its cards well“ nutzt sie, wenn sie helfen. „Strategist“ probt zudem jeden Zug vorher, ohne deine Karten zu sehen.",
+		"Kaiba : l’original ne joue presque jamais Megamorph, Snatch Steal ou Block Attack. « Plays its cards well » les utilise à bon escient. « Strategist » répète aussi chaque coup avant de le jouer, sans voir vos cartes.",
+		"Kaiba: l'originale non gioca quasi mai Megamorph, Snatch Steal o Block Attack. «Plays its cards well» le usa quando servono. «Strategist» prova anche ogni mossa prima di farla, senza vedere le tue carte.",
+		"海馬：オリジナルのAIは「巨大化」、「強奪」、「『攻撃』封じ」をほとんど使いません。「Plays its cards well」では役立つときに使い、「Strategist」ではさらに、あなたの手札などを見ずに、行動を事前に試してから決めます。",
 	],
 	"rival_list": [
 		"Yugi: ver todos sus decks, elegir cuáles usa, retar a uno concreto y crear los tuyos para jugar contra ellos.",

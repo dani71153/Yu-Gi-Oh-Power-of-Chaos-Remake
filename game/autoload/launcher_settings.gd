@@ -145,6 +145,8 @@ var fair_blind := false     # no conoce los monstruos boca abajo del jugador
 var fair_discard := false   # usa Card Destruction segun su propia mano
 ## Yugi: la CPU sabe jugar las cartas que el original desaprovecha (duel_ai.gd).
 var smart_cards := false
+## Kaiba: «Juego de Kaiba» en Estratega (game/duel/mind). Manda sobre los cuatro ajustes de arriba.
+var strategist := false
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -270,6 +272,7 @@ func reload_preferences() -> void:
 	fair_blind = bool(config.get_value("launcher", "fair_blind", false))
 	fair_discard = bool(config.get_value("launcher", "fair_discard", false))
 	smart_cards = bool(config.get_value("launcher", "smart_cards", false))
+	strategist = bool(config.get_value("launcher", "strategist", false))
 	rival_hidden = bool(config.get_value("launcher", "rival_hidden", false))
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
@@ -317,7 +320,10 @@ func equip_links() -> Array:
 
 ## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*). Kaiba no lleva
 ## las piezas de Exodia; a cambio, mira la mano del jugador para colocar sus contratrampas.
+## La Estratega de Kaiba juega siempre limpio: lleva todos.
 func fair_options() -> int:
+	if game == "kaiba" and strategist:
+		return DuelBase.FAIR_HAND | DuelBase.FAIR_BLIND | DuelBase.FAIR_DISCARD | DuelBase.FAIR_SMART | DuelBase.FAIR_MIND
 	var own := (DuelBase.FAIR_HAND if fair_hand else 0) if game == "kaiba" else (DuelBase.FAIR_SHUFFLE if fair_shuffle else 0)
 	return own | (DuelBase.FAIR_BLIND if fair_blind else 0) \
 			| (DuelBase.FAIR_DISCARD if fair_discard else 0) | (DuelBase.FAIR_SMART if smart_cards else 0)
@@ -383,6 +389,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "fair_blind", fair_blind)
 	config.set_value("launcher", "fair_discard", fair_discard)
 	config.set_value("launcher", "smart_cards", smart_cards)
+	config.set_value("launcher", "strategist", strategist)
 	config.set_value("launcher", "rival_hidden", rival_hidden)
 	if game != "yugi":
 		# Los de este juego van a su seccion; los de Yugi se quedan como estaban en disco.

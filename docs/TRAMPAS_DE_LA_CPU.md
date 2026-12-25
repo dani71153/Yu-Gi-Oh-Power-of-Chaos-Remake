@@ -75,7 +75,7 @@ Medido con duelos simulados de la IA contra un bot sencillo:
 | Cartas boca abajo: *No las ve* | Supone 1200 de ATK y de DEF | Contra un bot que juega tapado cambian entre el 60 y el 85 % de los duelos, con un porcentaje de victorias parecido |
 | Card Destruction: *Con criterio* | La usa solo si no tiene nada útil en la mano | En `cpuk`, de usar 29 de 34 copias robadas pasa a 10 de 34 |
 
-Los ajustes van en los bits 16 a 20 de las opciones del duelo, que el original no usa. Una
+Los ajustes van en los bits 16 a 21 de las opciones del duelo, que el original no usa. Una
 repetición grabada con la baraja justa se ve bien en este remake, pero no en el juego original.
 
 ## Cartas que no sabe usar
@@ -146,6 +146,36 @@ Control se guarda para cuando quedan monstruos débiles que no puede atacar en e
 quieto a uno peligroso que está en defensa.
 
 Kaiba gana algo más: del 77 al 80 % de los duelos contra un bot sencillo.
+
+## Kaiba: Estratega
+
+*Juego de Kaiba: Estratega* cambia la forma de decidir. La IA original sigue una lista de reglas
+fijas. La Estratega ensaya: antes de invocar, cambiar posiciones o atacar, copia el duelo, prueba cada
+jugada posible, sigue jugando hasta que Kaiba completa su turno siguiente y se queda con la que mejor
+acaba. Está en `game/duel/mind/`, y si no la eliges nada de esa carpeta se carga.
+
+**No hace trampa.** En cada copia baraja lo que Kaiba no puede ver: tu mano, tu mazo y tus cartas tapadas.
+También el orden de su propio mazo. Repite cada jugada con varios repartos distintos, los mismos para
+todas. Sabe qué cartas te quedan entre todas las ocultas, pero no dónde está cada una. Mientras está
+puesta, los otros tres ajustes de trampas quedan en su versión justa.
+
+Medido con sus 19 mazos contra dos robots que solo llevan monstruos, uno con mazo fuerte y otro con mazo
+medio. Los duelos son los mismos para las dos IA, con el mismo reparto; no cuentan los que no acabaron:
+
+| Rival | Usa bien sus cartas | Estratega |
+|---|---|---|
+| Robot fuerte (152 duelos) | gana el 63,5 % | gana el 81,3 % |
+| Robot medio (76 duelos) | gana el 74,7 % | gana el 97,3 % |
+
+Contra el robot fuerte ningún mazo gana menos que antes: 27 derrotas pasan a victoria y 2 victorias, a
+derrota. Uno de los que más mejora es el de equipos (de 0 a 6 victorias de 8). Un robot no es una
+persona: estas cifras comparan las dos IA, no dicen cuánto te costará a ti.
+
+Lo que todavía no hace:
+
+- Sus magias y trampas las decide la IA mejorada de *Usa bien sus cartas*, no los ensayos.
+- En los ensayos tú solo invocas y atacas. No cuenta con que le respondas con una trampa o una magia.
+- No aprende de un duelo a otro, y su fuerza depende del mazo que le toque.
 
 ## Cómo aprovecharlo
 

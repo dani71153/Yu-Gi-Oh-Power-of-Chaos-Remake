@@ -658,13 +658,22 @@ func _cycle_option(key: String, step: int) -> void:
 		"fair_shuffle":
 			LauncherSettings.fair_shuffle = not LauncherSettings.fair_shuffle
 		"fair_hand":
+			if _always_fair(): return
 			LauncherSettings.fair_hand = not LauncherSettings.fair_hand
 		"fair_blind":
+			if _always_fair(): return
 			LauncherSettings.fair_blind = not LauncherSettings.fair_blind
 		"fair_discard":
+			if _always_fair(): return
 			LauncherSettings.fair_discard = not LauncherSettings.fair_discard
 		"smart_cards":
-			LauncherSettings.smart_cards = not LauncherSettings.smart_cards
+			if panel_game == "kaiba":
+				var plays := ["original", "smart", "strategist"]
+				var play: String = plays[wrapi(plays.find(_kaiba_play()) + step, 0, plays.size())]
+				LauncherSettings.smart_cards = play != "original"
+				LauncherSettings.strategist = play == "strategist"
+			else:
+				LauncherSettings.smart_cards = not LauncherSettings.smart_cards
 		"textures":
 			if _textures == "missing": return
 			AssetPacks.set_enabled(AssetPacks.HD_MENUS_ID, _textures == "off")
@@ -682,6 +691,15 @@ func _cycle_option(key: String, step: int) -> void:
 	if key == "translations" and LauncherSettings.improved_card_texts:
 		CardTranslations.ensure_spanish_pack()
 	queue_redraw()
+
+
+## La Estratega de Kaiba nunca mira cartas ocultas: sus otros ajustes se quedan en limpio.
+func _always_fair() -> bool:
+	return panel_game == "kaiba" and LauncherSettings.strategist
+
+
+func _kaiba_play() -> String:
+	return "strategist" if LauncherSettings.strategist else ("smart" if LauncherSettings.smart_cards else "original")
 
 
 ## `game`: "" abre el General; si no, los ajustes de ese juego.
@@ -940,10 +958,10 @@ func _draw_panel() -> void:
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
 			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
 		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",
-		"fair_hand": ("No la mira" if spanish else "Can't see it") if LauncherSettings.fair_hand else ("La mira (original)" if spanish else "Peeks at it (original)"),
-		"fair_blind": ("No las ve" if spanish else "Can't see them") if LauncherSettings.fair_blind else ("Las ve (original)" if spanish else "Sees them (original)"),
-		"fair_discard": ("Con criterio" if spanish else "Sensible") if LauncherSettings.fair_discard else "Original",
-		"smart_cards": ("Usa bien sus cartas" if spanish else "Plays its cards well") if LauncherSettings.smart_cards else "Original",
+		"fair_hand": ("No la mira" if spanish else "Can't see it") if LauncherSettings.fair_hand or _always_fair() else ("La mira (original)" if spanish else "Peeks at it (original)"),
+		"fair_blind": ("No las ve" if spanish else "Can't see them") if LauncherSettings.fair_blind or _always_fair() else ("Las ve (original)" if spanish else "Sees them (original)"),
+		"fair_discard": ("Con criterio" if spanish else "Sensible") if LauncherSettings.fair_discard or _always_fair() else "Original",
+		"smart_cards": ("Estratega" if spanish else "Strategist") if panel_game == "kaiba" and LauncherSettings.strategist else ("Usa bien sus cartas" if spanish else "Plays its cards well") if LauncherSettings.smart_cards else "Original",
 		"prizes": "Original" if LauncherSettings.prize_cards == 0 else str(LauncherSettings.prize_cards),
 		"loss_cards": ("Ninguna" if spanish else "None") if LauncherSettings.loss_cards == 0 else str(LauncherSettings.loss_cards),
 		"new_first": ("Nuevas primero" if spanish else "New cards first") if LauncherSettings.prize_new_first else ("Al azar" if spanish else "Random"),

@@ -97,7 +97,17 @@ func _init(game_id: String, start_options := -1) -> void:
 
 
 func _create_duel() -> Duel:
+	if _strategist():
+		return load("res://duel/mind/mind_duel.gd").create(Paths.data_dir, game)
 	return Duel.create(Paths.data_dir, game)
+
+
+## Kaiba «Estratega». Un duelo retomado sigue con la IA con la que se empezó.
+func _strategist() -> bool:
+	if game != "kaiba" or Game.duel_mode == 3:
+		return false
+	var options: int = LauncherSettings.fair_options() if checkpoint_to_resume.is_empty() else int(checkpoint_to_resume.get("options", 0))
+	return (options & DuelBase.FAIR_MIND) != 0
 
 
 func _prepare_duel_decks(decks: Array[Dictionary]) -> Array[Dictionary]:
@@ -327,6 +337,8 @@ func _start_duel() -> bool:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE and _duel != null and _duel.has_method("stop_thinking"):
+		_duel.stop_thinking()
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _drag != null:
 		_drag_cancel()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
