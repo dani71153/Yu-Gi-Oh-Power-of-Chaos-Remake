@@ -39,6 +39,8 @@ const DIRECT_WAIT := 14
 const DIRECT_RUSH := 8
 const DIRECT_HIT := 34
 const DIRECT_FINAL := 80
+## Tics de la embestida, del golpe y del golpe final; si cae en la mesa los cambia duel_attack_kaiba.gd.
+var direct_times := {"rush": DIRECT_WAIT + DIRECT_RUSH, "hit": DIRECT_HIT, "final": DIRECT_FINAL}
 ## Objetos de la mesa que esa capa lleva en el aire (siguen en su casilla, sin dibujarse), y
 ## [jugador, casilla, objeto] de los que ya ha roto y esperan a que el motor los retire.
 var airborne: Array = []
@@ -1211,8 +1213,8 @@ func _modern_attack(d: Dictionary) -> void:
 		if int(d["target_zone"]) < 0:
 			var other := int(d["defender"])
 			d["final_blow"] = _duel_ref != null and int(d.get("damage", [0, 0])[other]) >= _duel_ref.m.u16(DuelMem.pl(other))
-			d["frames"] = DIRECT_FINAL if d["final_blow"] else DIRECT_HIT
-			strike["frames"] = DIRECT_WAIT + DIRECT_RUSH
+			d["frames"] = direct_times["final" if d["final_blow"] else "hit"]
+			strike["frames"] = direct_times["rush"]
 		var led := int(on_star.call(d)) if on_star.is_valid() else 0
 		if led > 0:
 			strike["star"] = true
@@ -2200,7 +2202,7 @@ func _begin() -> void:
 			active["sounds"] = [[int(active["frames"]) - 3, game + "/voice/internal/attack.wav"]]
 		elif mode == "strike" and int(active["target_zone"]) < 0:
 			sound = "card_move"
-			active["sounds"] = [[DIRECT_WAIT - 2, game + "/voice/internal/attack.wav"]]
+			active["sounds"] = [[int(active["frames"]) - DIRECT_RUSH - 2, game + "/voice/internal/attack.wav"]]
 	elif mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":
 		sound = ""
 		active["sounds"] = [[12, game + "/voice/internal/attack.wav"]]

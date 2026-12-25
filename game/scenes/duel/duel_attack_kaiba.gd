@@ -1,9 +1,25 @@
 extends "res://scenes/duel/duel_attack_fx.gd"
 ## Ataque en el juego de Kaiba (Pen de Kaiba, K13): mira de objetivo fijado, golpe de luz fria que
-## levanta la cuadricula del suelo y cartas que se rompen en cubos de datos. Los tramos, los golpes
-## propios de cada monstruo y el ataque directo son los de duel_attack_fx.gd.
+## levanta la cuadricula del suelo y cartas que se rompen en cubos de datos. Los tramos y los golpes
+## propios de cada monstruo son los de duel_attack_fx.gd.
+##
+## Ataque directo (LauncherSettings.direct_look; K24): con "table" el golpe del monstruo cae en la mitad
+## de quien lo recibe, el suelo revienta y la onda corre hasta sus LP; "lens" agrieta ademas los bordes
+## de la pantalla si te pegan a ti; con "glass" se rompe la pantalla, como en Yugi.
 
 const Digital := preload("res://scenes/duel/duel_digital.gd")
+const FLOOR := [Vector2(525, 388), Vector2(525, 215)]    # donde cae; SPOT de duel_damage_gash_kaiba.gd
+const FLOOR_TIMES := {"rush": 14, "hit": 44, "final": 95}
+const FULL := 2500.0              # daño que da el golpe mas grande
+const LAG := 0.1                  # del golpe del monstruo a que revienta el suelo
+const WAVE := 0.42                # la onda va del golpe al borde
+const LAST := 0.6                 # el golpe final rompe la pantalla despues que la mesa
+
+var look := "table"
+var open_floor := Callable()      # (jugador, sitio, fuerza 0-1): el suelo de la mesa revienta
+var hop: Node2D                   # duel_card_hop.gd, o null
+var _bare := false                # sin golpe propio del monstruo
+var _ripple := {}                 # at, power, age
 
 
 func _init() -> void:
@@ -14,6 +30,96 @@ func _init() -> void:
 	_blaze = Color(0.6, 0.92, 1.0)
 	_ghost = Color(0.6, 0.88, 1.0)
 
+
+# --- ataque directo en la mesa -----------------------------------------------------------------
+
+func setup(visual: Node2D, stats: DuelCardStats) -> void:
+	super(visual, stats)
+	Digital.floor_tiles()   # listas antes del primer golpe
+	if look != "glass": visual.direct_times = FLOOR_TIMES
+
+
+func reset() -> void:
+	_ripple = {}
+	super()
+
+
+func busy() -> bool:
+	return super() or not _ripple.is_empty()
+
+
+func on_floor() -> bool:
+	return _target < 0 and look != "glass"
+
+
+func _declare(event: Dictionary) -> void:
+	super(event)
+	if on_floor(): _goal = FLOOR[_defender]
+
+
+static func _might(damage: int) -> float:
+	return clampf(damage / FULL, 0.0, 1.0)
+
+
+## Sin carta delante, el golpe se agranda con el daño.
+func _size_there(event: Dictionary) -> float:
+	return super(event) * (lerpf(1.1, 1.35, _might(_gap(event))) if on_floor() else 1.0)
+
+
+## La carta sin golpe propio choca ella misma contra el suelo.
+func _stop_point() -> Vector2:
+	if not on_floor() or star != null and star.marks(int(_object["card"])): return super()
+	return _goal.lerp(DuelGeometry.zone(_p, _zone), 0.3)
+
+
+func _impact(event: Dictionary) -> void:
+	if _mode == "" or not on_floor(): return super(event)
+	var damage := _gap(event)
+	var card := int(_object["card"])
+	_bare = star == null or not star.marks(card)
+	if damage > 0 and not _bare: star.blow("cut", _p, _zone, card, _lift(_goal, 8.0), _size_there(event))
+	elif star != null: star.leave()
+	if damage > 0:
+		direct.expect(not _bare)
+		var push := (DuelCamera.project(_goal) - DuelCamera.project(DuelGeometry.zone(_p, _zone))).normalized()
+		_late = {"wait": 0.0 if _bare else star.hit_delay() + LAG, "args": [damage, bool(event.get("final_blow", false)), push, Color(0, 0, 0, 0) if _bare else Color(star._it["tone"])]}
+	else: _burst = {"at": _middle(_card_quad(_pose)), "tone": CYAN, "size": 0.6, "angle": 1.1, "age": 0.0, "seed": randi()}
+	_enter("hit")
+
+
+## El golpe llega: revienta el suelo, saltan las cartas y la onda sale hacia los LP.
+func _impact_direct(damage: int, final: bool, push: Vector2, tint := Color(0, 0, 0, 0)) -> void:
+	if not on_floor(): return super(damage, final, push, tint)
+	var might := _might(damage)
+	var at: Vector2 = FLOOR[_defender]
+	if open_floor.is_valid(): open_floor.call(_defender, at, might)
+	if shake != null:
+		shake.clash(damage, false, push)
+		direct.level = shake.level()
+		if hop != null: hop.wave(at, lerpf(0.35, 1.0, might), shake.level())
+	_ripple = {"at": at, "power": lerpf(0.55, 1.0, might), "age": 0.0}
+	if _bare: _burst = {"at": _lift(at, 8.0), "tone": Digital.CYAN, "size": lerpf(0.7, 1.25, might), "angle": push.angle() + 1.1, "age": 0.0, "seed": randi()}
+	_grit = {"at": at, "touch": _lift(at, 8.0), "push": push * 0.4, "power": lerpf(0.6, 1.0, might), "held": false, "seed": randi(), "age": 0.0}
+	direct.strike_floor(_defender, final, look == "lens", LAST if final else WAVE * 0.7, tint)
+
+
+func _age(delta: float) -> void:
+	super(delta)
+	if _ripple.is_empty(): return
+	_ripple["age"] += delta
+	if _ripple["age"] > WAVE * 1.6: _ripple = {}
+
+
+## Dos aros de casillas encendidas que van del golpe al borde.
+func _draw_ripple() -> void:
+	var u: float = _ripple["age"] / WAVE
+	var power: float = _ripple["power"]
+	for k in 2:
+		var reach := lerpf(20.0, 300.0, 1.0 - pow(1.0 - clampf(u - 0.12 * k, 0.0, 1.0), 1.6))
+		Digital.wave(_light, _ripple["at"], reach, 40.0, 30.0 * power, Digital.CYAN if k == 0 else Color(0.7, 0.95, 1.0), power * (1.0 - smoothstep(0.7, 1.5, u)) * (1.0 - 0.45 * k))
+
+
+# --- aspecto -----------------------------------------------------------------------------------
 
 func _aura() -> Color:
 	return _tone(int(_object["card"])) if arrow.style == "beam" else Digital.CYAN
@@ -60,6 +166,7 @@ func _draw_dust() -> void:
 
 func _draw_light() -> void:
 	super()
+	if not _ripple.is_empty(): _draw_ripple()
 	if _grit.is_empty(): return
 	var t: float = float(_grit["age"]) / GRIT
 	var power: float = _grit["power"]

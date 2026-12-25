@@ -1,15 +1,27 @@
 extends SceneTree
 ## Dibuja la maquinaria que se ve por los huecos de la mesa de Kaiba («Blindaje roto») desde arriba, con las
 ## piezas de duel_forge_kaiba.gd: game/assets/damage/kaiba_under.webp y, solo sus luces, kaiba_lights.webp.
+## Las aspas de los ventiladores van aparte para que giren (duel_damage_fans_kaiba.gd): kaiba_fan.webp es
+## una hélice y kaiba_fans.webp, en blanco, dónde se ve cada una entre tuberías y cables.
 ##
 ##     godot --path game --position 5000,5000 -s ../tools/field_damage_kaiba.gd
 const F := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const OUT := "res://assets/damage/kaiba_%s.webp"
 const S := 0.01
-var f; var view: SubViewport; var hub: Node3D; var rng := RandomNumberGenerator.new(); var lit := []
+var f; var view: SubViewport; var hub: Node3D; var rng := RandomNumberGenerator.new(); var lit := []; var blades := []; var wells := []; var cells := []
 func _init() -> void: _run.call_deferred()
 func put(mesh: Mesh, mat: Material, x: float, y: float, z: float, basis := Basis.IDENTITY) -> MeshInstance3D: return f.add(mesh, mat, Transform3D(basis, Vector3(x, y, z) * S), hub)
 func light(mesh: Mesh, tone: Color, power: float, x: float, y: float, z: float) -> void: lit.append(put(mesh, f.lamp_paint(tone, power), x, y, z))
+func propeller(x: float, z: float, black: Material, pale: Material) -> void:
+	for i in 7:
+		var a := i * TAU / 7
+		blades.append(put(f.box(11.5, 1, 4.6, 1), black, x + cos(a) * 7, -48.5, z + sin(a) * 7, Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, 0.5)))
+	blades.append(put(f.tube(4, 3.4, 6, 18), pale, x, -47, z))
+	wells.append(put(f.tube(13.4, 13.4, 0.6, 40), f.lamp_paint(Color.WHITE, 1.0), x, -48.4, z))
+func frame() -> Image:
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw
+	return view.get_texture().get_image()
 func _run() -> void:
 	await process_frame
 	root.unfocusable = true; root.get_node("Game").current_game = "kaiba"
@@ -38,10 +50,8 @@ func _run() -> void:
 					for i in 4: light(f.box(1.5, 1.2, 1.5, 0.2), [Color(0.1, 0.9, 1.0), Color(1.0, 0.55, 0.1), Color(0.2, 1.0, 0.4)][rng.randi() % 3], 2.2, x + rng.randf_range(-14, 14), -49.6, z + rng.randf_range(-13, 13))
 				2:
 					put(f.frame(F.ngon(16, 24), F.ngon(13.5, 24), -54, -46, 0.8), pale, x, 0, z)
-					for i in 7:
-						var a := i * TAU / 7
-						put(f.box(11.5, 1, 4.6, 1), black, x + cos(a) * 7, -48.5, z + sin(a) * 7, Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, 0.5))
-					put(f.tube(4, 3.4, 6, 18), pale, x, -47, z)
+					cells.append(gx + gy * 15)
+					propeller(x, z, black, pale)
 				3:
 					for i in 9: put(f.box(2.0, 9, 30, 0.3), pale, x - 14 + i * 3.5, -49, z)
 				4:
@@ -66,16 +76,26 @@ func _run() -> void:
 		for k in 44:
 			points.append(a * S); way += rng.randf_range(-0.28, 0.28); a += Vector3(cos(way), 0, sin(way)) * 5.5; a.y = -24 + 7 * sin(k * 0.35 + i)
 		f.add(F.hose(points, rng.randf_range(0.9, 1.7), 8), f.metal(tones[i % 5], 0.42, 0.3, 0.15), Transform3D.IDENTITY, hub)
+	for n in blades + wells: n.visible = false
 	for i in 12: await process_frame
-	await RenderingServer.frame_post_draw
-	_save("under", 0.86)
+	_save("under", 0.86, await frame())
 	for n in hub.find_children("*", "MeshInstance3D", true, false):
 		if not n in lit: n.material_override = f.lamp_paint(Color.BLACK, 0.0)
-	for i in 4: await process_frame
-	await RenderingServer.frame_post_draw
-	_save("lights", 0.92)
+	_save("lights", 0.92, await frame())
+	for n in lit: n.material_override = f.lamp_paint(Color.BLACK, 0.0)
+	for n in wells: n.visible = true; n.material_override = null
+	var seen: Image = await frame()
+	seen.resize(1140, 600, Image.INTERPOLATE_LANCZOS)
+	_save("fans", 0.9, seen)
+	# Una hélice sola, sobre transparente.
+	for n in hub.find_children("*", "MeshInstance3D", true, false): n.visible = false
+	blades.clear(); propeller(285, 150, black, pale)
+	wells.back().visible = false
+	view.size = Vector2i(256, 256); view.transparent_bg = true; env.background_mode = Environment.BG_CLEAR_COLOR; cam.size = 0.28
+	var one: Image = await frame()
+	one.convert(Image.FORMAT_RGBA8); one.fix_alpha_edges(); one.resize(128, 128, Image.INTERPOLATE_LANCZOS); one.save_webp(OUT % "fan", false)
+	print("CELLS (duel_damage_fans_kaiba.gd): ", cells)
 	quit()
-func _save(file: String, quality: float) -> void:
-	var image := view.get_texture().get_image()
+func _save(file: String, quality: float, image: Image) -> void:
 	image.convert(Image.FORMAT_RGB8)
 	image.save_webp(OUT % file, true, quality)

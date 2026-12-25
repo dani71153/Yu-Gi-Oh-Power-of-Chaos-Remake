@@ -180,7 +180,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.hovered = _hovered_rival_monster
 				_attack_fx.shake = preload("res://scenes/duel/duel_shake.gd").new()
 				_attack_fx.add_child(_attack_fx.shake)
-				_attack_fx.direct = preload("res://scenes/duel/duel_direct_fx.gd").new()
+				_attack_fx.direct = _layer_of("direct_fx", "direct_kaiba").new()
 				_attack_fx.add_child(_attack_fx.direct)
 				_attack_fx.star = preload("res://scenes/duel/duel_attack_heroes.gd").new()
 				_attack_fx.star.attack = _attack_fx
@@ -190,6 +190,10 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.add_child(_attack_fx.light)
 				add_child(_attack_fx)
 			_attack_fx.arrow.style = LauncherSettings.attack_arrow
+			if game == "kaiba":
+				_attack_fx.look = LauncherSettings.direct_look
+				_attack_fx.open_floor = func(p: int, at: Vector2, might: float) -> void:
+					if _damage != null: _damage.strike(p, at - Vector2(DuelGeometry.FIELD_X, 0), might)
 			_attack_fx.star.style = LauncherSettings.monster_attacks
 			_attack_fx.star.attach(_visual)
 			_attack_fx.light.style = LauncherSettings.monster_attacks
@@ -209,6 +213,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_slam.hop.board = _board
 				add_child(_slam.hop)
 				move_child(_slam.hop, _board.get_index())   # las sombras, bajo las cartas
+			if game == "kaiba" and _attack_fx != null: _attack_fx.hop = _slam.hop
 		if _attack_fx == null:
 			_slam.shake.stop()
 			_slam.shake.table = _table_nodes()
@@ -1106,6 +1111,8 @@ func _watch_damage() -> void:
 		var blow: Dictionary = _visual._lp_number.get(p, {})
 		if blow.is_empty() or is_same(blow, _damage_seen.get(p)) or _visual.visual_tick < int(blow.start): continue
 		_damage_seen[p] = blow
+		# Un ataque directo en la mesa la revienta el mismo cuando llega el golpe (duel_attack_kaiba.gd).
+		if int(blow.zone) < 0 and _attack_fx != null and _attack_fx.on_floor() and _attack_fx.busy(): continue
 		if not _paying(p): _field_hit(p, int(blow.zone), -int(blow.amount))
 	if total.get("mode", "") != "lp_total" or is_same(total, _damage_seen.get("total")): return
 	_damage_seen["total"] = total

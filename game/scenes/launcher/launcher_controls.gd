@@ -25,7 +25,8 @@ const TAB_HEIGHT := 32.0
 const ROW_TOP := 130.0            # primera fila, bajo las pestañas
 const ROW_PITCH := 41.0
 const TIGHT_ROW_PITCH := 37.0       # pestañas con diez filas
-const PACKED_ROW_PITCH := 34.0      # y con once
+const PACKED_ROW_PITCH := 34.0      # con once
+const FULL_ROW_PITCH := 31.0        # y con doce
 const ADJUST_WIDTH := 84.0          # boton "Ajustar" de la mano y la camara personalizadas
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
 const KEY_STEP := 0.05
@@ -203,6 +204,7 @@ func _rows() -> Array:
 		if _tab == "tab_rival": rows = ["fair_hand", "fair_blind", "fair_discard", "smart_cards"]
 		if "card_panel" in rows: rows.insert(rows.find("card_panel") + 1, "panel_style")
 		if "spell_look" in rows: rows.insert(rows.find("spell_look") + 1, "trap_look")
+		if "monster_attacks" in rows: rows.insert(rows.find("monster_attacks") + 1, "direct_look")
 		if "phase_look" in rows: rows.insert(rows.find("phase_look") + 1, "fusion_menu")   # Duelo y Efectos ya van llenas
 	return rows.filter(func(key: String) -> bool: return (key != "touch" or _mobile_controls()))
 
@@ -274,7 +276,7 @@ func _close_center() -> Vector2:
 func _row_rect(row: int) -> Rect2:
 	var r := _panel_rect()
 	var count := _rows().size()
-	var pitch := PACKED_ROW_PITCH if count > 10 else TIGHT_ROW_PITCH if count > 9 else ROW_PITCH
+	var pitch := FULL_ROW_PITCH if count > 11 else PACKED_ROW_PITCH if count > 10 else TIGHT_ROW_PITCH if count > 9 else ROW_PITCH
 	return Rect2(r.position.x + 18, r.position.y + ROW_TOP + row * pitch, r.size.x - 36, pitch - 6)
 
 
@@ -601,6 +603,9 @@ func _cycle_option(key: String, step: int) -> void:
 		"monster_attacks":
 			var blows := LauncherSettings.MONSTER_ATTACKS
 			LauncherSettings.monster_attacks = blows[wrapi(blows.find(LauncherSettings.monster_attacks) + step, 0, blows.size())]
+		"direct_look":
+			var strikes := LauncherSettings.DIRECT_LOOKS
+			LauncherSettings.direct_look = strikes[wrapi(strikes.find(LauncherSettings.direct_look) + step, 0, strikes.size())]
 		"phase_split":
 			LauncherSettings.phase_split = not LauncherSettings.phase_split
 		"millennium_eye":
@@ -898,11 +903,11 @@ func _draw_panel() -> void:
 		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
-		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "damage_look": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "panel_style": "Estilo del panel", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "phase_look": "Barra de fases", "fusion_menu": "Menú de fusión", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "spell_look": "Estilo de magia", "trap_look": "Estilo de trampa", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
+		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "damage_look": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "panel_style": "Estilo del panel", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "direct_look": "Ataque directo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "phase_look": "Barra de fases", "fusion_menu": "Menú de fusión", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "spell_look": "Estilo de magia", "trap_look": "Estilo de trampa", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_hand": "Tu mano", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
-		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "damage_look": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "panel_style": "Panel style", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "shake": "Attack shake", "phase_split": "Phase bar", "phase_look": "Phase bar", "fusion_menu": "Fusion menu", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "spell_look": "Spell style", "trap_look": "Trap style", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
+		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "damage_look": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "panel_style": "Panel style", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "direct_look": "Direct attack", "shake": "Attack shake", "phase_split": "Phase bar", "phase_look": "Phase bar", "fusion_menu": "Fusion menu", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "spell_look": "Spell style", "trap_look": "Trap style", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_hand": "Your hand", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
 	if panel_game == "kaiba":
@@ -939,6 +944,7 @@ func _draw_panel() -> void:
 		"attack_style": "Original" if LauncherSettings.attack_style == "original" else "Moderno" if spanish else "Modern",
 		"attack_arrow": {"digital": "Digital", "lance": "Lanza" if spanish else "Lance", "chevrons": "Galones" if spanish else "Chevrons", "beam": "Rayo" if spanish else "Beam"}[LauncherSettings.attack_arrow],
 		"monster_attacks": {"auto": "Automático" if spanish else "Automatic", "full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "off": "No" if spanish else "Off"}[LauncherSettings.monster_attacks],
+		"direct_look": {"table": "En la mesa" if spanish else "On the table", "lens": "Mesa y pantalla" if spanish else "Table and screen", "glass": "Pantalla rota" if spanish else "Broken screen"}[LauncherSettings.direct_look],
 		"phase_split": ("Separada" if spanish else "Split") if LauncherSettings.phase_split else "Junta" if spanish else "Joined",
 		"millennium_eye": {"full": "Completo" if spanish else "Full", "short": "Corto" if spanish else "Short", "original": "Original"}[LauncherSettings.millennium_eye],
 		"card_hop": ("Sí" if spanish else "On") if LauncherSettings.card_hop else "No" if spanish else "Off",

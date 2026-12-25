@@ -113,7 +113,7 @@ func _process(delta: float) -> void:
 		else: _pane.material.set_shader_parameter("power", _power())
 	var warn := 0.0
 	if not _hit.is_empty():
-		warn = _power()
+		warn = _alarm()
 		_warn_p = _hit["p"]
 	elif not card.is_empty() and int(card["p"]) == 1:
 		warn = 0.8 * float(card["rush"])
@@ -142,6 +142,15 @@ func _count(delta: float) -> void:
 ## Cristal entero al principio; se apaga en el ultimo tramo.
 func _power() -> float:
 	return _fade(_hit["age"], TIME, 0.45)
+
+
+## Color de los bordes con el golpe.
+func _alarm() -> float:
+	return _power()
+
+
+func _number_at(p: int) -> Vector2:
+	return NUMBER_AT[p]
 
 
 # --- cristal -----------------------------------------------------------------------------------
@@ -213,9 +222,12 @@ func _draw_cracks() -> void:
 		var at := _web_point(_rng.randf() * TAU, _rng.randf_range(0.2, 1.0) * (0.75 + 0.35 * ease(age / TIME, 0.4)))
 		var size := _rng.randf_range(2, 8)
 		var turn := _rng.randf() * TAU + age * _rng.randf_range(-6, 6)
-		var spot := _inside(at + Vector2(0, 150.0 * age * age))
-		_blend(_cracks, [spot + Vector2.from_angle(turn) * size, spot + Vector2.from_angle(turn + 2.3) * size, spot + Vector2.from_angle(turn + 4.0) * size * 0.6],
-			[Color(1, 1, 1, 0.9 * power), Color(0.7, 0.85, 1, 0.5 * power), Color(_hit["tone"], 0.4 * power)])
+		_sliver(_inside(at + Vector2(0, 150.0 * age * age)), size, turn, power)
+
+
+func _sliver(spot: Vector2, size: float, turn: float, power: float) -> void:
+	_blend(_cracks, [spot + Vector2.from_angle(turn) * size, spot + Vector2.from_angle(turn + 2.3) * size, spot + Vector2.from_angle(turn + 4.0) * size * 0.6],
+		[Color(1, 1, 1, 0.9 * power), Color(0.7, 0.85, 1, 0.5 * power), Color(_hit["tone"], 0.4 * power)])
 
 
 # --- carta, bordes, LP y cifra -----------------------------------------------------------------
@@ -312,7 +324,7 @@ func _draw_number() -> void:
 	var p: int = _number["p"]
 	var font := Art.font()
 	var width := Art._width(font, text, 54)
-	_top.draw_set_transform(NUMBER_AT[p] - Vector2(0, 18), 0.0, Vector2(pop, pop))
+	_top.draw_set_transform(_number_at(p) - Vector2(0, 18), 0.0, Vector2(pop, pop))
 	var at := Vector2(-width / 2.0, 18)
 	_top.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 12, Color(0.12, 0, 0.02, 0.95 * power))
 	_top.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color(1, 0.36, 0.24, power) if p == 0 else Color(1, 0.82, 0.3, power))

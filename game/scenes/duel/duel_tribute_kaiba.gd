@@ -54,9 +54,10 @@ func _chosen(p: int, z: int) -> bool:
 	return _marks.any(func(mark: Dictionary) -> bool: return mark["p"] == p and mark["z"] == z and not mark["leaving"])
 
 
-## Los cubos que nadie va a recoger vuelan al cementerio del dueño de la carta.
+## Cada carta ofrecida se reconstruye en el cementerio de su dueño. Si ningun monstruo viene a
+## recoger sus cubos, van todos alli; si no, se reparten entre los dos sitios.
 func _to_grave(p: int, objects: Array) -> void:
-	_energy.resize(_energy.size() - objects.size())
+	if _parting: _energy.resize(_energy.size() - objects.size())
 	if light == null: return
 	var first := _gone.size() - objects.size()
 	for i in objects.size():
@@ -79,7 +80,7 @@ func _offer(p: int) -> void:
 	super(p)
 	# Cada nube de cubos conserva los colores de su carta.
 	for i in range(before, _gone.size()): _energy[_energy.size() - _gone.size() + i]["texture"] = _gone[i]["texture"]
-	if _parting: _to_grave(p, objects)
+	_to_grave(p, objects)
 
 
 func _land(event: Dictionary, kind: int) -> void:

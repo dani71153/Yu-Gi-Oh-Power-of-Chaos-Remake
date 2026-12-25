@@ -238,6 +238,20 @@ func _star_ticks(event: Dictionary) -> int:
 	return star.ticks(int(_visual.table.field[int(event["p"])][int(event["source_zone"])].get("card", -1)), int(event["target_zone"]))
 
 
+## Ataque directo que golpea la mesa y no la pantalla (solo Kaiba, duel_attack_kaiba.gd).
+func on_floor() -> bool:
+	return false
+
+
+func _at_screen() -> bool:
+	return _target < 0 and not on_floor()
+
+
+## Tamaño del golpe donde cae.
+func _size_there(_event: Dictionary) -> float:
+	return _near(_goal)
+
+
 func _strike(event: Dictionary) -> void:
 	if _mode == "": _declare(event)
 	if _mode == "": return
@@ -254,8 +268,8 @@ func _strike(event: Dictionary) -> void:
 	_far = event.get("star", false) and not _led
 	_streak = [] if _led or _far else [_pose["at"], float(_pose["h"])]
 	if star == null: return
-	if _led: star.fly(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _near(_goal), _target < 0)
-	elif star.marks(int(_object["card"])): star.lunge(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _near(_goal), _target < 0)
+	if _led: star.fly(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _size_there(event), _at_screen())
+	elif star.marks(int(_object["card"])): star.lunge(_p, _zone, int(_object["card"]), _lift(_goal, 8.0), _size_there(event), _at_screen())
 	else: star.leave()
 
 
@@ -374,7 +388,7 @@ func _move(delta: float) -> void:
 			_track(delta)
 		"strike" when _led: _ease_to(REST, home, delta * 12.0)
 		"strike" when _far: _ease_to(AIM, home + Vector2(0, 6 if _p == 0 else -6), delta * 12.0)
-		"strike" when _target < 0: _charge()
+		"strike" when _at_screen(): _charge()
 		"strike":
 			var t := clampf((float(_visual.frame) + _visual.between()) / maxf(float(_visual.active.get("frames", 1)), 1.0), 0.0, 1.0) if _visual.active.get("mode", "") == "strike" else 1.0
 			var stop := _stop_point()
@@ -535,7 +549,7 @@ func _draw_light() -> void:
 		var tone := Color(_aura(), 0.7 * _glow * (0.9 + 0.1 * sin(_time * 7.0)))
 		_blob(_light, (quad[0] + quad[2]) / 2.0, Vector2(190, 200) * near, tone)
 		_blob(_light, DuelCamera.project(_pose["at"]), Vector2(150, 90) * near, tone)
-	if _mode in ["strike", "hit"] and _target >= 0 and _streak.size() == 2:
+	if _mode in ["strike", "hit"] and not _at_screen() and _streak.size() == 2:
 		var from := _lift(_streak[0], float(_streak[1]) * 0.6)
 		var to := _lift(_pose["at"], _pose["h"])
 		var side := (to - from).normalized().orthogonal()

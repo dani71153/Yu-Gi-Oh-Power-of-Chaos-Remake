@@ -189,7 +189,9 @@ func _stand() -> Array:
 	if _it["direct"]: return [LOOM[_it["p"]][2], LOOM[_it["p"]][3]]
 	var near: float = _it["near"]
 	var prey: Vector2 = _it["prey"]
-	return [Vector2(prey.x + 20.0 * near, maxf(prey.y - 54.0 * near, 70.0)), 167.0 * near]
+	# En un ataque directo a la mesa (Kaiba) la figura es mas grande: que no la corte el borde.
+	var top := 70.0 * maxf(near, 1.0) + 30.0 if attack != null and attack.on_floor() else 70.0
+	return [Vector2(prey.x + 20.0 * near, maxf(prey.y - 54.0 * near, top)), 167.0 * near]
 
 
 func _draw_shade() -> void:

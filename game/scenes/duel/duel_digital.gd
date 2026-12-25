@@ -13,8 +13,13 @@ const ALERT := Color(1.0, 0.09, 0.31)
 const COLUMNS := 18                # piezas en que se deshace una carta
 const ROWS := 26
 const TILE := 15.0                 # cuadricula del suelo, en la mesa
+const TILES := Vector2i(26, 28)    # baldosas que caben en el campo
+const TILE_FROM := Vector2(337.5, 97.5)   # centro de la primera
+const TILE_HALF := 6.4             # media baldosa
+const TILE_EDGE := 7.5             # y con su borde de luz
 
 static var _palettes := {}         # colores de cada carta, por textura
+static var _tiles := {}            # baldosas del suelo ya puestas en pantalla con una camara
 
 
 ## Triangulos de muchos cubos o baldosas en una sola orden de dibujo.
@@ -112,26 +117,68 @@ static func lit_cell(canvas: CanvasItem, at: Vector2, color: Color, power: float
 	neon(canvas, closed(shape), Color(color.lightened(0.45), 0.95 * power), 1.5)
 
 
-## Onda que levanta las baldosas del suelo alrededor de `at` (mesa).
+## Onda que levanta las baldosas del suelo alrededor de `at` (mesa). Va en una sola orden de dibujo:
+## con un trazo por baldosa el golpe se atascaba.
 static func wave(canvas: CanvasItem, at: Vector2, radius: float, wide: float, tall: float, color: Color, power: float) -> void:
 	if power <= 0.01: return
-	var fill := Batch.new()
-	var far := radius + wide
-	var from := Vector2(maxf(at.x - far, 326.0), maxf(at.y - far, 84.0))
-	var to := Vector2(minf(at.x + far, 724.0), minf(at.y + far, 516.0))
-	var x := from.x - fposmod(from.x - 322.5, TILE) + TILE
-	while x < to.x:
-		var y := from.y - fposmod(from.y - 82.5, TILE) + TILE
-		while y < to.y:
-			var k := 1.0 - absf(Vector2(x, y).distance_to(at) - radius) / wide
-			if k > 0.05:
-				var top := PackedVector2Array()
-				for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: top.append(Fx._lift(Vector2(x, y) + corner * 6.4, tall * k * k))
-				fill.quad(top[0], top[1], top[2], top[3], Color(color, 0.26 * k * power))
-				canvas.draw_polyline(closed(top), Color(color.lightened(0.5 * k), 0.85 * k * power), 0.9, true)
-			y += TILE
-		x += TILE
-	fill.flush(canvas)
+	var tiles := floor_tiles()
+	var base: PackedVector2Array = tiles["base"]
+	var rise: PackedVector2Array = tiles["rise"]
+	var reach := Vector2.ONE * (radius + wide)
+	var from := Vector2i(((at - reach - TILE_FROM) / TILE).ceil()).clamp(Vector2i.ZERO, TILES)
+	var to := Vector2i(((at + reach - TILE_FROM) / TILE).ceil()).clamp(Vector2i.ZERO, TILES)
+	var points := PackedVector2Array()
+	var tones := PackedColorArray()
+	for x in range(from.x, to.x):
+		for y in range(from.y, to.y):
+			var k := 1.0 - absf((TILE_FROM + Vector2(x, y) * TILE).distance_to(at) - radius) / wide
+			if k <= 0.05: continue
+			var light := Color(color, 0.26 * k * power)
+			var edge := Color(color.lightened(0.5 * k), 0.85 * k * power)
+			var n := (x * TILES.y + y) * 8
+			for i in range(n, n + 8):
+				points.append(base[i] - rise[i] * (tall * k * k))
+				tones.append(light if i < n + 4 else edge)
+	if points.is_empty(): return
+	var order: PackedInt32Array = tiles["order"]
+	var uvs: PackedVector2Array = tiles["uvs"]
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order.slice(0, points.size() / 2 * 3), points, tones,
+		uvs.slice(0, points.size()), PackedInt32Array(), PackedFloat32Array(), (tiles["skin"] as Texture2D).get_rid())
+
+
+## Baldosas del campo con la camara puesta: esquinas en pantalla (`base`), lo que se mueve cada una
+## por unidad de altura (`rise`) y su dibujo (`skin`: el borde de luz). Cada una son dos piezas,
+## relleno y borde; el relleno toma de `skin` un punto liso.
+static func floor_tiles() -> Dictionary:
+	var lens: Basis = DuelCamera.style.get("to_screen", Basis())
+	if _tiles.get("lens") == lens: return _tiles
+	var base := PackedVector2Array()
+	var rise := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var order := PackedInt32Array()
+	for x in TILES.x:
+		for y in TILES.y:
+			for half: float in [TILE_HALF, TILE_EDGE]:
+				var n := base.size()
+				order.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+				for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+					var at := TILE_FROM + Vector2(x, y) * TILE + corner * half
+					base.append(DuelCamera.project(at))
+					rise.append(Vector2(0, Fx._near(at)))
+					uvs.append(Vector2(0.927, 0.5) if half == TILE_HALF else (corner + Vector2.ONE) / 2.0)
+	var skin := GradientTexture2D.new()
+	skin.width = 48
+	skin.height = 48
+	skin.fill = GradientTexture2D.FILL_SQUARE
+	skin.fill_from = Vector2(0.5, 0.5)
+	skin.fill_to = Vector2(1.0, 0.5)
+	skin.gradient = Gradient.new()
+	skin.gradient.offsets = PackedFloat32Array([0.0, 0.737, 0.797, 0.909, 0.969])
+	var tones := PackedColorArray()
+	for alpha: float in [0.0, 0.0, 1.0, 1.0, 0.0]: tones.append(Color(1, 1, 1, alpha))
+	skin.gradient.colors = tones
+	_tiles = {"lens": lens, "base": base, "rise": rise, "uvs": uvs, "order": order, "skin": ImageTexture.create_from_image(skin.get_image())}
+	return _tiles
 
 
 ## Trazo de circuito por la mesa: se ve de `from` a `to` (0-1 del camino) con la cabeza encendida.

@@ -114,13 +114,19 @@ esquina superior; el selector redundante del panel se ha retirado.
   la vista (sin contar efectos ni cartas ocultas) y embiste (`duel_attack_fx.gd`). Al chocar dos
   monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
   El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
-  (`duel_direct_fx.gd`).
+  (`duel_direct_fx.gd`). En Kaiba lo decide *Ataque directo*.
 - **Ataques de monstruo** (Yugi y Kaiba, pestaña Efectos; con Ataque en Moderno): Automático, Completo,
   Corto o No. Reaper of the Cards ataca con su figura (`duel_attack_star.gd`) y
   67 monstruos golpean según su familia (`duel_attack_families.gd`): Sombra (los demonios envuelven al rival en el Reino de las Sombras, con el ojo de Udjat; a los zombis los ayudan manos que salen de la tumba),
   Hechizo (lanzadores y hadas), que atacan desde su casilla, y Tajo (guerreros) y Garra (bestias,
   dinosaurios y reptiles), que embisten y se paran ante el rival. En Completo la carta se queda en su casilla y ataca su figura; en Corto la carta embiste
   como siempre y solo cambia el golpe; Automático saca la figura la primera vez en cada duelo.
+- **Ataque directo** (solo Kaiba, pestaña Efectos; con Ataque en Moderno): En la mesa (el de por
+  defecto: el golpe del monstruo revienta el suelo de quien lo recibe, más cuanto mayor es el daño;
+  la onda corre hasta sus LP y el hueco se cierra solo), Mesa y pantalla (además se agrietan los
+  bordes de la pantalla si te pegan a ti) o Pantalla rota (como en Yugi). El golpe que acaba el
+  duelo rompe la pantalla entera con los tres (`duel_attack_kaiba.gd`, `duel_direct_kaiba.gd`). El
+  hueco sigue a *Daño en el campo*: en Original no se abre (`duel_damage_gash_kaiba.gd`).
 - **Flecha de ataque** (Yugi y Kaiba; con el ataque Moderno): Lanza (dorada), Galones o Rayo (color del
   atributo del atacante). Siempre recta (`duel_attack_arrow.gd`). En Kaiba: Digital (galones de luz
   entre dos raíles), Galones o Rayo (`duel_arrow_kaiba.gd`).

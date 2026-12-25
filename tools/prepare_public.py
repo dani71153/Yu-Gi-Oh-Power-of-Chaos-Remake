@@ -47,7 +47,7 @@ OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".im
                for name in ["smoke", "marks_0", "marks_1"] + [f"{m}_{t}" for m in ("cracks", "slabs", "glow", "haze") for t in ("0", "1", "hit")]}
 # Drawn by tools/field_damage_kaiba.py and tools/field_damage_kaiba.gd.
 OWN_ASSETS |= {f"game/assets/damage/kaiba_{name}.webp{suffix}" for suffix in ("", ".import")
-               for name in ("broken_0", "broken_1", "under", "lights")}
+               for name in ("broken_0", "broken_1", "gash", "under", "lights", "fan", "fans")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",

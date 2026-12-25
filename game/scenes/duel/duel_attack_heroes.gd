@@ -210,6 +210,8 @@ func _ready_at() -> Vector2:
 		return Vector2(_it["prey"]) + Vector2(-(STAFF_TIP.x - 0.5) * size, MAGE_BELOW[_it["p"]])
 	var ready: Vector2 = stand[0] + READY[kind] * float(stand[1]) / 167.0
 	if kind == "cha": ready.y = maxf(ready.y, 40.0)
+	# En un ataque directo a la mesa (Kaiba) la figura es mas grande: que no la corte el borde.
+	elif attack != null and attack.on_floor(): ready.y = maxf(ready.y, float(stand[1]) * SCALE[kind] * 0.5)
 	return ready
 
 

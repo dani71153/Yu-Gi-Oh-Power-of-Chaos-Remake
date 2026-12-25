@@ -290,6 +290,14 @@ const COPY := {
 		"Duelli di Yugi e Kaiba, con l'attacco Moderno: alcuni mostri colpiscono a modo loro. Completo fa uscire la figura dalla carta; Breve cambia solo il colpo; Automatico la mostra la prima volta in ogni duello.",
 		"遊戯と海馬のデュエル（攻撃「モダン」）：一部のモンスターが独自の攻撃をします。「完全」はカードから姿が現れ、「短縮」は一撃だけ変わり、「自動」は各デュエルの初回だけ姿を見せます。",
 	],
+	"direct_look": [
+		"Duelos de Kaiba, con el ataque Moderno: dónde cae un ataque directo. En la mesa: el golpe del monstruo revienta el suelo de quien lo recibe, y se cierra solo. Mesa y pantalla: además se agrietan los bordes de la pantalla si te pegan a ti. Pantalla rota: se rompe la pantalla en cada golpe. El que acaba el duelo la rompe siempre.",
+		"Kaiba duels, with the Modern attack: where a direct attack lands. On the table: the monster's blow bursts the floor of the player it hits, then the floor closes by itself. Table and screen: the edges of the screen crack too when you are the one hit. Broken screen: every hit shatters the screen. The hit that ends the duel always does.",
+		"Kaiba-Duelle, mit modernem Angriff: wo ein direkter Angriff einschlägt. Auf dem Tisch: Der Schlag sprengt den Boden des Getroffenen, der sich danach von selbst schließt. Tisch und Bildschirm: Trifft es dich, reißen auch die Bildschirmränder. Bildschirmbruch: Jeder Treffer zerbricht den Bildschirm. Der letzte Schlag des Duells tut es immer.",
+		"Duels de Kaiba, avec l'attaque Moderne : où tombe une attaque directe. Sur la table : le coup du monstre éventre le sol du joueur touché, qui se referme tout seul. Table et écran : les bords de l'écran se fissurent aussi si c'est vous. Écran brisé : chaque coup brise l'écran. Celui qui finit le duel le brise toujours.",
+		"Duelli di Kaiba, con l'attacco Moderno: dove cade un attacco diretto. Sul tavolo: il colpo del mostro squarcia il suolo di chi lo riceve, che poi si richiude da solo. Tavolo e schermo: se colpisce te si crepano anche i bordi dello schermo. Schermo rotto: ogni colpo rompe lo schermo. Quello che chiude il duello lo rompe sempre.",
+		"海馬のデュエル（攻撃「モダン」）：直接攻撃が当たる場所です。「テーブル」はモンスターの一撃が受けた側の床を破裂させ、床は自然に閉じます。「テーブルと画面」は自分が受けると画面の端にもひびが入ります。「画面割れ」は毎回画面が割れます。決着の一撃では必ず割れます。",
+	],
 	"attack_arrow": [
 		"Duelos de Yugi y Kaiba, con el ataque Moderno: la flecha que señala el objetivo. Lanza es dorada, Galones avanza hacia el rival y Rayo toma el color del atributo de tu monstruo.",
 		"Yugi and Kaiba duels, with the Modern attack: the arrow that marks the target. Lance is golden, Chevrons march toward the opponent and Beam takes your monster's attribute color.",

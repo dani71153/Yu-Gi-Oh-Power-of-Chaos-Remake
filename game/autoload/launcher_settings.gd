@@ -64,6 +64,10 @@ var attack_arrow := "lance"       # flecha del ataque moderno (duel_attack_arrow
 ## primera vez que ataca cada uno en el duelo.
 const MONSTER_ATTACKS := ["auto", "full", "short", "off"]
 var monster_attacks := "auto"
+## Duelo de Kaiba: donde cae un ataque directo (duel_attack_kaiba.gd): en la mesa, en la mesa y en los
+## bordes de la pantalla, o la pantalla rota de siempre.
+const DIRECT_LOOKS := ["table", "lens", "glass"]
+var direct_look := "table"
 ## Duelo de Yugi: sellos y energia de los sacrificios (duel_tribute_fx.gd) y remolino de la fusion
 ## (duel_fusion_fx.gd), o las animaciones originales.
 const SHAKES := ["strong", "soft", "off"]
@@ -221,6 +225,8 @@ func reload_preferences() -> void:
 	if attack_arrow not in attack_arrows(): attack_arrow = attack_arrows()[0]
 	monster_attacks = str(config.get_value("launcher", "monster_attacks", "auto"))
 	if monster_attacks not in MONSTER_ATTACKS: monster_attacks = "auto"
+	direct_look = str(config.get_value("launcher", "direct_look", "table"))
+	if direct_look not in DIRECT_LOOKS: direct_look = "table"
 	shake = str(config.get_value("launcher", "shake", "strong"))
 	if shake not in SHAKES: shake = "strong"
 	slam_force = int(config.get_value("launcher", "slam_force", 100))
@@ -361,6 +367,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "attack_style", attack_style)
 	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "monster_attacks", monster_attacks)
+	config.set_value("launcher", "direct_look", direct_look)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "slam_force", slam_force)
 	config.set_value("launcher", "card_hop", card_hop)

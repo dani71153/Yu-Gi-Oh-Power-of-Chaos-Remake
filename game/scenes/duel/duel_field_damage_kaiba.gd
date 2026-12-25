@@ -2,12 +2,15 @@ extends Node2D
 ## Daño del campo en los duelos de Kaiba (LauncherSettings.damage_look; Pen de Kaiba, K22). La mitad de
 ## cada jugador se estropea en las mismas cuatro etapas que la de Yugi (duel_field_damage.gd): con "armor"
 ## el cristal blindado se raja y deja ver la maquinaria; con "system" a la proyeccion se le caen los
-## hexagonos. Un golpe fuerte revienta el suelo en 3D y recuperar LP lo repara con una linea de luz.
+## hexagonos. Un golpe fuerte revienta el suelo en 3D y recuperar LP lo repara con una linea de luz. Un
+## ataque directo en la mesa abre ademas un hueco que se cierra solo (duel_damage_gash_kaiba.gd).
 ## Va encima de la mesa y debajo de las cartas, en las coordenadas del campo (570x600).
 
 const Yugi := preload("res://scenes/duel/duel_field_damage.gd")
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Blast := preload("res://scenes/duel/duel_damage_blast_kaiba.gd")
+const Fans := preload("res://scenes/duel/duel_damage_fans_kaiba.gd")
+const Gash := preload("res://scenes/duel/duel_damage_gash_kaiba.gd")
 const LOOKS := {"armor": preload("res://scenes/duel/duel_damage_armor_kaiba.gdshader"), "system": preload("res://scenes/duel/duel_damage_system_kaiba.gdshader")}
 const PATH := "res://assets/damage/kaiba_%s.webp"
 const HALF := Vector2(570, 300)
@@ -30,7 +33,7 @@ var stage: Callable                      # () -> Forge: escenario 3D para el gol
 
 var _loader: Thread
 var _clock := 0.0
-var _halves := []                        # por jugador: {sheet, holder, level, from, to, time, kind}
+var _halves := []                        # por jugador: {sheet, holder, level, from, to, time, kind, fans, gash}
 var _blasts := []                        # {rig, hub, t}
 var _forge: Forge
 var _hub: Node3D
@@ -55,38 +58,39 @@ func _exit_tree() -> void:
 
 
 static func _read_all(which: String) -> Dictionary:
-	if which == "system": return {"births_0": _births(0), "births_1": _births(1)}
+	if which == "system":
+		return {"births_0": _births(_blows_of(0), 71), "births_1": _births(_blows_of(1), 72), "gash": _births([[Gash.SPOT.x, Gash.SPOT.y, Gash.REACH, 1.0]], 73)}
 	var images := {}
-	for file: String in ["broken_0", "broken_1", "under", "lights"]:
+	for file: String in ["broken_0", "broken_1", "under", "lights", "fans", "fan", "gash"]:
 		var image := Image.new()
 		if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(PATH % file)) != OK:
 			push_error("No se pudo cargar %s" % (PATH % file))
 			continue
-		if file in ["under", "lights"]: image.generate_mipmaps()
+		if file in ["under", "lights", "fan"]: image.generate_mipmaps()
 		images[file] = image
 	return images
 
 
 ## Un punto por hexagono: la etapa en que se cae (entre 10), antes cuanto mas cerca de un impacto.
-static func _births(p: int) -> Image:
+static func _births(blows: Array, seed_: int) -> Image:
 	var step := Vector2(0.8660254, 1.5) * HEX
 	var size := Vector2i((HALF / step).ceil()) + Vector2i(4, 4)
 	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RF)
 	var random := RandomNumberGenerator.new()
-	random.seed = 71 + p
+	random.seed = seed_
 	for y in size.y:
 		for x in size.x:
 			var at := Vector2(x - 1, y - 1) * step
 			var best := 9.0
-			for blow: Array in BLOWS:
-				var away := at.distance_to(_blow_at(blow, p)) / (float(blow[2]) * 1.05)
+			for blow: Array in blows:
+				var away := at.distance_to(Vector2(blow[0], blow[1])) / (float(blow[2]) * 1.05)
 				best = minf(best, blow[3] - (0.75 if blow[3] < 1.5 else 0.1) + 3.1 * pow(away, 1.35))
 			image.set_pixel(x, y, Color((best + (random.randf() - 0.35) * 0.9) / 10.0, 0, 0))
 	return image
 
 
-static func _blow_at(blow: Array, p: int) -> Vector2:
-	return Vector2(blow[0] if p == 0 else 564 - blow[0], blow[1])
+static func _blows_of(p: int) -> Array:
+	return BLOWS.map(func(blow: Array) -> Array: return [blow[0] if p == 0 else 564 - blow[0], blow[1], blow[2], blow[3]])
 
 
 func _receive(images: Dictionary) -> void:
@@ -106,9 +110,8 @@ func _receive(images: Dictionary) -> void:
 		if look == "system": sheet.set_shader_parameter("births", textures.get("births_%d" % p))
 		else:
 			sheet.set_shader_parameter("broken", textures.get("broken_%d" % p))
-			sheet.set_shader_parameter("under", textures.get("under"))
-			sheet.set_shader_parameter("lights", textures.get("lights"))
-			sheet.set_shader_parameter("blows", PackedVector4Array(BLOWS.map(func(blow: Array) -> Vector4: return Vector4(_blow_at(blow, p).x, blow[1], blow[2], blow[3]))))
+			for file in ["under", "lights", "fans", "fan"]: sheet.set_shader_parameter(file, textures.get(file))
+			sheet.set_shader_parameter("blows", PackedVector4Array(_blows_of(p).map(func(blow: Array) -> Vector4: return Vector4(blow[0], blow[1], blow[2], blow[3]))))
 			sheet.set_shader_parameter("cells", _dead_cells(p))
 		area.material = sheet
 		holder.add_child(area)
@@ -117,7 +120,9 @@ func _receive(images: Dictionary) -> void:
 			holder.position = CENTER * 2
 		holder.visible = false
 		add_child(holder)
-		_halves.append({"sheet": sheet, "holder": holder, "level": 0.0, "from": 0.0, "to": -1, "time": 0.0, "kind": ""})
+		var gash := Gash.new(holder, p, look, textures.get("gash"))
+		add_child(gash)
+		_halves.append({"sheet": sheet, "holder": holder, "level": 0.0, "from": 0.0, "to": -1, "time": 0.0, "kind": "", "fans": Fans.new() if look == "armor" else null, "gash": gash})
 
 
 func _dead_cells(p: int) -> PackedVector4Array:
@@ -151,8 +156,22 @@ func show_lp(lp: Array) -> void:
 
 
 ## Golpe fuerte en la mitad de `p`: el suelo revienta en `at` (coordenadas del campo).
-func hit(_p: int, at: Vector2, damage: int) -> void:
-	if _halves.is_empty() or not stage.is_valid(): return
+func hit(p: int, at: Vector2, damage: int) -> void:
+	_blow_up(p, at, clampf(1.0 + (damage - STRONG_HIT) / 6000.0, 1.0, 1.3), false)
+
+
+## Ataque directo en la mesa (duel_attack_kaiba.gd): lo mismo con cualquier daño, y el hueco se queda un
+## momento. `might`: 0-1.
+func strike(p: int, at: Vector2, might: float) -> void:
+	_blow_up(p, at, lerpf(0.6, 1.35, might), true)
+	if not _halves.is_empty(): _halves[p]["gash"].open(might)
+
+
+## `struck`: con el golpe propio de un monstruo encima.
+func _blow_up(p: int, at: Vector2, force: float, struck: bool) -> void:
+	if _halves.is_empty(): return
+	if _halves[p]["fans"] != null: _halves[p]["fans"].jolt()
+	if not stage.is_valid(): return
 	if not is_instance_valid(_hub) or _hub != _forge.guest:
 		_blasts.clear()
 		_forge = stage.call()
@@ -161,7 +180,7 @@ func hit(_p: int, at: Vector2, damage: int) -> void:
 	var place := _forge.hub(Vector3.ZERO, _hub)
 	var whole := _forge.root
 	_forge.root = place
-	var rig := Blast.new(_forge, at + Vector2(DuelGeometry.FIELD_X, 0), table, look == "system", clampf(1.0 + (damage - STRONG_HIT) / 6000.0, 1.0, 1.3))
+	var rig := Blast.new(_forge, at + Vector2(DuelGeometry.FIELD_X, 0), table, look == "system", force, struck)
 	_forge.root = whole
 	rig.pose(0.0)
 	_blasts.append({"rig": rig, "hub": place, "t": 0.0})
@@ -169,7 +188,9 @@ func hit(_p: int, at: Vector2, damage: int) -> void:
 
 ## Otro duelo en la misma mesa: los LP siguientes aparecen sin animacion.
 func reset() -> void:
-	for half: Dictionary in _halves: half.merge({"level": 0.0, "to": -1, "kind": ""}, true)
+	for half: Dictionary in _halves:
+		half.merge({"level": 0.0, "to": -1, "kind": ""}, true)
+		half["gash"].close()
 	_clear_blasts()
 
 
@@ -186,7 +207,12 @@ func _process(delta: float) -> void:
 		_loader = null
 		_receive(images)
 	_clock += delta
-	for half: Dictionary in _halves: _animate(half, delta)
+	for half: Dictionary in _halves:
+		_animate(half, delta)
+		if not half["gash"].is_open(): continue
+		# Con la mitad entera nadie mas mueve los ventiladores.
+		if half["fans"] != null and not half["holder"].visible: half["fans"].step(delta, Gash.DEEP[0])
+		half["gash"].step(delta, _clock, half["fans"].turns if half["fans"] != null else PackedVector2Array())
 	if not _blasts.is_empty(): _advance(delta)
 
 
@@ -223,4 +249,7 @@ func _animate(half: Dictionary, delta: float) -> void:
 	sheet.set_shader_parameter("after", float(half["to"]))
 	sheet.set_shader_parameter("mend", mend)
 	sheet.set_shader_parameter("clock", _clock)
-	if look == "armor": sheet.set_shader_parameter("power", ember)
+	if look != "armor": return
+	sheet.set_shader_parameter("power", ember)
+	half["fans"].step(delta, half["level"])
+	sheet.set_shader_parameter("turns", half["fans"].turns)

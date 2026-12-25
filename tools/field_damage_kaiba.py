@@ -6,8 +6,9 @@ punto) por jugador: R distancia a la grieta (/12), G etapa en que nace (/5), B e
 
     python tools/field_damage_kaiba.py
 
-Genera game/assets/damage/kaiba_broken_0.webp y _1.webp. Necesita NumPy, OpenCV y Pillow. La maquinaria de
-debajo la dibuja tools/field_damage_kaiba.gd.
+Genera game/assets/damage/kaiba_broken_0.webp, _1.webp y kaiba_gash.webp (el hueco de un ataque directo, con
+un solo impacto: SPOT de duel_damage_gash_kaiba.gd). Necesita NumPy, OpenCV y Pillow. La maquinaria de debajo
+la dibuja tools/field_damage_kaiba.gd.
 """
 import math
 import random
@@ -23,6 +24,7 @@ W, H = 570 * K, 300 * K
 BLOWS = [(178, 106, 64, 1.0), (494, 34, 54, 1.0), (334, 110, 74, 2.0), (97, 30, 58, 2.0), (412, 206, 64, 2.0),
          (256, 16, 60, 3.0), (256, 206, 66, 3.0), (490, 118, 60, 3.0), (92, 196, 60, 3.0), (412, 56, 62, 3.7),
          (336, 214, 52, 3.8), (178, 10, 52, 3.7)]
+GASH = (294, 88, 96, 1.0)                    # el de un ataque directo
 RINGS = [.13, .30, .50, .74, 1.0]            # anillos de grietas de cada impacto
 FALLS = [.0, .42, 1.02, 1.75, 9]             # lo que tarda en caerse cada anillo: del centro hacia fuera
 
@@ -92,16 +94,23 @@ class Half:
         return (np.clip(np.dstack(planes), 0, 1) * 255).astype(np.uint8)
 
 
+def save(half, name):
+    path = OUT / f"kaiba_{name}.webp"
+    # Sin perdida y con `exact`: en el canal alfa va un dato, no transparencia.
+    Image.fromarray(half.map(), "RGBA").save(path, lossless=True, exact=True, quality=80, method=4)
+    print(path.name, path.stat().st_size // 1024, "KB")
+
+
 def main():
     for p in (0, 1):
         half = Half(5 + p)
         blows = BLOWS if p == 0 else [(564 - x, y + half.rng.uniform(-4, 4), r, b) for x, y, r, b in BLOWS]
         for blow in blows:
             half.blow(*blow)
-        path = OUT / f"kaiba_broken_{p}.webp"
-        # Sin perdida y con `exact`: en el canal alfa va un dato, no transparencia.
-        Image.fromarray(half.map(), "RGBA").save(path, lossless=True, exact=True, quality=80, method=4)
-        print(path.name, path.stat().st_size // 1024, "KB")
+        save(half, f"broken_{p}")
+    gash = Half(40)
+    gash.blow(*GASH)
+    save(gash, "gash")
 
 
 if __name__ == "__main__":

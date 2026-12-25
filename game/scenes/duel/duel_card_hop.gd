@@ -29,9 +29,18 @@ var _active := false
 
 ## `power` de 0 a 1 (duel_slam.gd, weight); `force`, la opcion del temblor.
 func jump(p: int, z: int, power: float, force: float) -> void:
+	_start(DuelGeometry.zone(p, z), Vector2i(p, z), power, force)
+
+
+## Un golpe en la mesa que no es de ninguna casilla: saltan todas.
+func wave(at: Vector2, power: float, force: float) -> void:
+	_start(at, Vector2i(-1, -1), power, force)
+
+
+func _start(at: Vector2, cell: Vector2i, power: float, force: float) -> void:
 	if force <= 0.0: return
-	_from = DuelGeometry.zone(p, z)
-	_cell = Vector2i(p, z)
+	_from = at
+	_cell = cell
 	_height = minf(lerpf(LOW, HIGH, power) * force, TOP)
 	_time = lerpf(RISE.x, RISE.y, power)
 	_age = 0.0

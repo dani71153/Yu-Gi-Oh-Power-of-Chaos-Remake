@@ -6,6 +6,9 @@ render_mode blend_premul_alpha;
 uniform sampler2D broken : filter_linear, repeat_disable;    // distancia/12, nace/5, se cae/5, luz de la pieza
 uniform sampler2D under : filter_linear_mipmap, repeat_enable;
 uniform sampler2D lights : filter_linear_mipmap, repeat_enable;
+uniform sampler2D fan : filter_linear_mipmap, repeat_disable;    // una helice de 28 x 28
+uniform sampler2D fans : filter_linear, repeat_enable;           // donde se ve cada una
+uniform vec2 turns[120];             // por modulo de 38 x 37.5: angulo y cuanto roza
 uniform vec2 area = vec2(570.0, 300.0);
 uniform float level = 0.0;
 uniform float after = 0.0;
@@ -16,14 +19,22 @@ uniform float power = 1.0;           // rescoldo de las placas recien caidas
 uniform sampler2D table : filter_linear, repeat_disable;   // solo por su contorno
 uniform vec4 cells[4];               // casillas con el circuito apagado: x, y, nivel, semilla
 uniform vec4 blows[12];              // x, y, radio, nivel
+uniform vec2 shift = vec2(0.0);      // que trozo de la maquinaria asoma
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec4 over(vec4 base, vec3 color, float a) { a = clamp(a, 0.0, 1.0); return vec4(color * a, a) + base * (1.0 - a); }
 float level_at(vec2 uv) { return mend < 0.0 ? level : mix(level, after, smoothstep(-0.02, 0.02, mend * 1.2 - 0.1 - (facing > 0.0 ? uv.y : 1.0 - uv.y))); }
 float gone(vec2 uv) { float l = level_at(uv); return smoothstep(-0.03, 0.03, l - texture(broken, uv).b * 5.0) * step(0.02, l); }
 
+// Helice girada `turn`; `q` desde su centro.
+vec4 blades(vec2 q, float turn, float lod) {
+	q = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn))) * q / 28.0;
+	return max(abs(q.x), abs(q.y)) < 0.5 ? textureLod(fan, q + 0.5, lod) : vec4(0.0);
+}
+
 void fragment() {
 	vec2 at = UV * area;
+	float dot_ = max(length(dFdx(at)), length(dFdy(at)));    // unidades de mesa por pixel
 	float now = level_at(UV);
 	vec4 map = texture(broken, UV);
 	float red = smoothstep(3.0, 4.0, now);
@@ -79,9 +90,25 @@ void fragment() {
 		for (int i = 1; i <= 9; i++) wall = max(wall, (1.0 - gone(UV - vec2(0.0, float(i) * 1.15 * facing) / area)) * (1.0 - float(i - 1) / 9.0));
 		float shade = 0.0;
 		for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; shade += 1.0 - gone(UV + vec2(cos(a), sin(a)) * 5.0 / area); }
-		vec2 deep = UV + vec2(0.0, 6.0 * facing) / area;
+		vec2 deep = UV + (shift + vec2(0.0, 6.0 * facing)) / area;
 		if (facing < 0.0) deep = 1.0 - deep;
 		vec3 low = texture(under, deep).rgb;
+		float rub = 0.0;
+		float open_ = texture(fans, deep).r;
+		if (open_ > 0.01) {
+			vec2 place = fract(deep) * vec2(15.0, 8.0);
+			vec2 turn = turns[int(place.x) + int(place.y) * 15];
+			vec2 q = (fract(place) - 0.5) * vec2(38.0, 37.5);
+			float lod = log2(max(dot_ * 128.0 / 28.0, 1.0));
+			low *= 1.0 - 0.75 * open_ * (1.0 - 0.35 * smoothstep(5.0, 13.0, length(q)));       // el pozo
+			low *= 1.0 - 0.5 * open_ * blades(q - vec2(1.0, 1.8), turn.x, lod + 1.5).a;
+			vec4 blade = blades(q, turn.x, lod);
+			low = mix(low, blade.rgb * 1.25, blade.a * open_);
+			// Donde roza saltan chispas.
+			float side = float(int(place.x) * 7 + int(place.y) * 13);
+			vec2 spark = q - vec2(cos(side), sin(side)) * 12.4;
+			rub = turn.y * open_ * exp(-dot(spark, spark) / 7.0) * (0.35 + 0.65 * step(0.45, h(vec2(floor(clock * 34.0), side))));
+		}
 		low = pow(low, vec3(1.15)) * (0.95 - 0.062 * shade);
 		vec3 lamp = texture(lights, deep).rgb;
 		vec3 glow = textureLod(lights, deep, 3.6).rgb * 1.6 + textureLod(lights, deep, 5.0).rgb * 1.2;
@@ -92,6 +119,7 @@ void fragment() {
 		float sweep = pow(0.5 + 0.5 * cos(turn), 3.0);
 		inside += low * vec3(2.6, 0.30, 0.15) * red * (0.22 + 1.0 * sweep) + vec3(1.0, 0.06, 0.03) * red * (0.05 + 0.12 * sweep);
 		inside += vec3(1.0, 0.42, 0.10) * warm * power * 0.10;
+		inside += vec3(1.0, 0.55, 0.16) * rub * 1.6;
 		// Pared: blindaje a capas (chapa, aislante, chapa).
 		float band = smoothstep(0.62, 0.70, wall) - smoothstep(0.80, 0.86, wall);
 		vec3 side_ = mix(vec3(0.17, 0.20, 0.26), vec3(0.42, 0.48, 0.58), smoothstep(0.86, 0.98, wall)) + vec3(0.42, 0.24, 0.07) * band;
