@@ -1,14 +1,12 @@
-extends "res://scenes/duel/duel_fx_layer.gd"
+extends "res://scenes/duel/duel_machine_crew_kaiba.gd"
 ## Las magias y trampas de Kaiba que no estan en estrellas, familias ni sueltas (Pen de Kaiba, K16):
 ## barrer filas, borrar, negar, controlar, la mano, volver del cementerio, posiciones, continuas y
 ## Destiny Board. Cada grupo tiene su maquina en duel_machines_break/rule/trade_kaiba.gd; aqui se
-## decide cuando nace, donde espera y cuando sigue.
+## decide cuando nace, donde espera y cuando sigue; el turno comun es duel_machine_crew_kaiba.gd.
 ##
 ## Las maquinas van con lo que hace el motor, no con lo que dice la carta: si algo se niega o no hay a
 ## quien, no salen o se retiran. Trabajan en el escenario 3D de duel_spell_families_kaiba.gd.
 
-const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
-const Digital := preload("res://scenes/duel/duel_digital.gd")
 const Break := preload("res://scenes/duel/duel_machines_break_kaiba.gd")
 const Rule := preload("res://scenes/duel/duel_machines_rule_kaiba.gd")
 const Trade := preload("res://scenes/duel/duel_machines_trade_kaiba.gd")
@@ -43,22 +41,14 @@ const SERVANT := 1063
 const CHORUS := 1069
 const FOOLS := [689, 1073]         # Fake Trap y Fairy's Hand Mirror: el motor no avisa de que anulan
 const WORD := [1528, 1541, 1542, 1543, 1544]
-const DARK := 0.42                 # luz que queda en la mesa mientras trabajan
 const GONE := 0.6                  # lo que se espera a una carta que ya dejo la mesa
 const STUCK := 2.5                 # una carta apagada que el motor no retira: se enciende otra vez
-const RUSH := 5.0                  # tras un clic
 const PICKED := 1.25               # la carta elegida ya va de camino: el duelo sigue
 const BACK := 2.1                  # barrido que devuelve a la mano: aparecen cuando llegan sus cubos
 const CLOSED := 1.95               # impresora al reves: rodea la carta y espera
 const STEP := 7.0                  # tics del motor entre dos cartas que destruye seguidas
 
-var style := "auto"
-var families: Node2D               # duel_spell_families_kaiba.gd: suyo es el escenario 3D
-var attack: Node2D
 var _live: Array = []              # cartas activadas que siguen en la mesa: {card, kind, p, z, at, object, speed, again, gone}
-var _it := {}                      # la que esta resolviendo el motor
-var _works: Array = []             # maquinas en marcha (ver _raise)
-var _root: Node3D                  # el escenario que abrimos
 
 
 func _init() -> void:
@@ -68,23 +58,8 @@ func _init() -> void:
 
 
 func reset() -> void:
-	for work: Dictionary in _works.duplicate(): _end(work)
+	super()
 	_live.clear()
-	_it = {}
-	if _visual != null: _forget(false)
-
-
-func busy() -> bool:
-	return not _works.is_empty()
-
-
-## Un clic: lo que esta en marcha acaba enseguida.
-func hurry() -> void:
-	if _works.is_empty(): return
-	for work: Dictionary in _works: work["speed"] = RUSH
-	if not _it.is_empty(): _it["speed"] = RUSH
-	for event: Dictionary in _visual.pending:
-		if event.get("kind", "") == "spell_hold": event["frames"] = 1
 
 
 # --- cartas activadas --------------------------------------------------------------------------
@@ -137,12 +112,6 @@ func notice(event: Dictionary) -> int:
 		"change_position", "flip":
 			if _it.get("kind", "") == "turn": return _turn(event, p, clampi(int(event.get("zone", 0)), 0, 4))
 	return 0
-
-
-## Un tramo del que se encarga una maquina: un clic lo acaba.
-func _claim(event: Dictionary, ticks: int) -> int:
-	event["family_tag"] = {}
-	return ticks
 
 
 ## El motor señala una carta.
@@ -248,71 +217,7 @@ func fell(p: int, z: int) -> int:
 
 # --- maquinas ----------------------------------------------------------------------------------
 
-## Monta una maquina. Llega hasta la hora `hold` y espera a _go_on o a _let_go; `ends` es su final.
-## Con `rate` -1 trabaja al reves. Sin ventana no se dibuja, pero cuenta el mismo tiempo.
-func _raise(kind: String, make: Callable, hold: float, ends: float, cues := [], start := 0.0, rate := 1.0) -> Dictionary:
-	var work := {"kind": kind, "owner": _it, "rig": null, "hub": null, "t": start, "hold": hold, "ends": ends, "rate": rate, "speed": float(_it.get("speed", 2.0)),
-		"cues": cues.duplicate(), "held": [], "lay": INF, "idle": 0.0, "freed": hold == INF, "shake": INF}
-	if _stage():
-		work["hub"] = families.forge.hub()
-		work["rig"] = _inside(work, make)
-		work["rig"].pose(start)
-	_works.append(work)
-	return work
-
-
-## Lo que se monte ahi dentro cuelga de su propio nodo y se va con ella.
-func _inside(work: Dictionary, make: Callable) -> RefCounted:
-	var whole: Node3D = families.forge.root
-	families.forge.root = work["hub"]
-	var made: RefCounted = make.call()
-	families.forge.root = whole
-	return made
-
-
-func _dress(work: Dictionary, with: Callable) -> void:
-	if work["rig"] == null: return
-	_inside(work, func() -> RefCounted:
-		with.call(work["rig"])
-		return null)
-
-
-func _lost() -> bool:
-	return _root != null and not is_same(families.forge.root, _root)
-
-
-## Abre el escenario, o sigue en el nuestro; false si aqui no se dibuja.
-func _stage() -> bool:
-	if _lost(): _drop_all()
-	if _root != null: return true
-	if families._rig != null: families._drop()
-	families.forge.open(DARK)
-	_root = families.forge.root
-	return families.forge.active()
-
-
-func _drop_all() -> void:
-	_root = null
-	for work: Dictionary in _works.duplicate(): _end(work)
-
-
-## Tics del duelo hasta que la maquina llegue a esa hora.
-func _ticks(work: Dictionary, until: float) -> int:
-	return maxi(ceili(absf(until - float(work["t"])) * NativeClock.HZ / (tempo * float(work["speed"]))), 1)
-
-
-## El motor ya dijo que hacer: la maquina deja de esperar. Devuelve los tics hasta la hora `until`.
-func _go_on(work: Dictionary, until: float, last := INF) -> int:
-	work["hold"] = last
-	work["freed"] = true
-	return _ticks(work, until)
-
-
-## El motor siguio por otro lado: la maquina se retira.
-func _let_go(work: Dictionary) -> void:
-	if work["freed"]: return
-	work["freed"] = true
-	work["hold"] = INF
+func _retire(work: Dictionary) -> void:
 	match str(work["kind"]):
 		"drone": work["t"] = maxf(float(work["t"]), Trade.Drone.LEAVES)
 		"coils":
@@ -322,32 +227,7 @@ func _let_go(work: Dictionary) -> void:
 		"printer":
 			work["rate"] = 1.0
 			work["ends"] = Trade.Printer.ENDS
-		_:
-			work["rate"] = -2.0
-			work["hold"] = 0.0
-			work["ends"] = 0.0
-
-
-## La mesa deja de dibujar una carta: la lleva la maquina.
-func _hold(work: Dictionary, object: Dictionary) -> void:
-	work["held"].append(object)
-	_visual.offered.append(object)
-	_visual.table.revision += 1
-
-
-func _lay(work: Dictionary) -> void:
-	for object: Dictionary in work["held"]: _visual.put_down(object)
-	work["held"].clear()
-
-
-func _end(work: Dictionary) -> void:
-	_lay(work)
-	_works.erase(work)
-	if work["rig"] != null: work["rig"].close()
-	if is_instance_valid(work["hub"]): work["hub"].queue_free()
-	if _works.is_empty() and _root != null:
-		if not _lost(): families.forge.close()
-		_root = null
+		_: super(work)
 
 
 # --- tiempo ------------------------------------------------------------------------------------
@@ -389,56 +269,10 @@ func _settle(entry: Dictionary) -> void:
 	if is_same(_it, entry): _it = {}
 
 
-func _advance(work: Dictionary, real: float) -> void:
-	var was: float = work["t"]
-	var rate: float = work["rate"]
-	var now := was + real * tempo * float(work["speed"]) * rate
-	now = minf(now, work["hold"]) if rate > 0.0 else maxf(now, work["hold"] if work["hold"] != INF else 0.0)
-	work["t"] = now
-	for cue: Array in work["cues"]:
-		if rate > 0.0 and was <= float(cue[0]) and now > float(cue[0]): Audio.play_sfx("%s/voice/internal/%s.wav" % [_visual.game, cue[1]])
-	if was <= float(work["shake"]) and now > float(work["shake"]) and attack != null and attack.shake != null: attack.shake.direct(2000, Vector2(0, 1), 1.0)
-	if now >= float(work["lay"]) and not work["held"].is_empty(): _lay(work)
-	work["idle"] = work["idle"] + real if is_equal_approx(now, was) else 0.0
+func _waits(work: Dictionary, real: float) -> void:
 	if work["kind"] == "coils" and work["idle"] > STUCK and _visual.active.is_empty(): _let_go(work)
-	var rig: RefCounted = work["rig"]
-	if rig != null:
-		rig.now += real
-		rig.others = 0.0
-		for other: Dictionary in _works:
-			if other["rig"] != null and not is_same(other, work): rig.others = maxf(rig.others, other["rig"].level)
-		# Mientras el jugador elige casilla la mesa se queda clara.
-		if work["kind"] == "drone": rig.calm = move_toward(rig.calm, 0.25 if work["idle"] > 0.4 else 1.0, real * 2.5)
-		rig.pose(now)
-	if now >= float(work["ends"]) if rate > 0.0 else now <= float(work["ends"]): _end(work)
-
-
-# --- piezas comunes ----------------------------------------------------------------------------
-
-static func _rest(p: int, z: int, object: Dictionary) -> Dictionary:
-	return {"at": DuelGeometry.zone(p, z), "roll": (PI if p == 1 else 0.0) + (PI / 2.0 if z < 5 and bool(object.get("defense", false)) else 0.0)}
-
-
-## Lo que una maquina necesita de una carta de la mesa: como se ve, como esta puesta y adonde va.
-func _info(p: int, z: int, object: Dictionary, goes := DuelMem.LOC_GRAVE) -> Dictionary:
-	var owner_ := int(object.get("owner", p))
-	var tomb := DuelGeometry.location(owner_, goes)
-	if goes == DuelMem.LOC_HAND: tomb = DuelCamera.unproject(Vector2(525, 585 if owner_ == 0 else 15))
-	return _rest(p, z, object).merged({"texture": _card_texture(int(object["card"]), bool(object.get("face", true))), "tomb": tomb})
-
-
-func _monsters(sides: Array, pass_: Callable) -> Array:
-	var out := []
-	for p: int in sides:
-		for z in 5:
-			var object: Dictionary = _visual.table.field[p][z]
-			if int(object.get("card", -1)) >= 0 and not object.has("moving") and not _visual.aloft(object) and pass_.call(object): out.append([p, z, object])
-	return out
-
-
-## Centro en pantalla de la capsula de LP.
-func _capsule(p: int) -> Vector2:
-	return Art.LIFE_AT[p] + families._capsule() / 2.0
+	# Mientras el jugador elige casilla la mesa se queda clara.
+	if work["kind"] == "drone" and work["rig"] != null: work["rig"].calm = move_toward(work["rig"].calm, 0.25 if work["idle"] > 0.4 else 1.0, real * 2.5)
 
 
 func _raise_cage(at: Vector2, start := 0.0) -> Dictionary:
@@ -620,20 +454,6 @@ func _scan_hand() -> void:
 	var size: float = _hand_look(1, 0)[0]
 	var work := _raise("rail", func() -> RefCounted: return Trade.Rail.new(families.forge, faces, spots, middle, size, from), INF, Trade.Rail.ENDS, [[0.05, "card_move"], [0.28, "equip"], [0.42, "card_open"]])
 	_visual.wait_for(_ticks(work, Trade.Rail.FREE))
-
-
-## Centro en pantalla de una carta de la mano.
-func _hand_spot(p: int, i: int) -> Vector2:
-	var at: Vector2 = _visual.hand(p, i, _visual.table.hand[p].size())
-	return DuelCamera.project_rival_hand(at) if p == 1 else at
-
-
-## [tamaño respecto a una carta de la mesa, giro] con que se ve una carta de la mano.
-func _hand_look(p: int, i: int) -> Array:
-	var at: Vector2 = _visual.hand(p, i, _visual.table.hand[p].size())
-	var pose := DuelGeometry.hand_pose(at)
-	var fit := DuelCamera.affine_at(at)
-	return [float(pose[0]) * DuelGeometry.HAND_SIZE.x / 50.0 * fit.x.length(), float(pose[1])]
 
 
 ## La carta elegida sube con la mira encima. `hold`: hasta donde llega sin que el motor la mueva.

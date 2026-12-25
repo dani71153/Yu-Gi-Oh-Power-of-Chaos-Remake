@@ -30,6 +30,7 @@ var _phase_bar: Node2D = null
 var _turn_shown := 0
 ## Teclas de las fichas BP, M2 y EP (F1-F4 ya mueven el cursor de teclado del original).
 const PHASE_KEYS := {3: KEY_B, 4: KEY_2, 5: KEY_E}
+const IDLE_RUSH := 8   # pasos del motor por tic mientras una maquina de Kaiba lo espera
 ## Ficha pedida por teclado, pendiente del siguiente paso del motor; -1 = ninguna.
 var _phase_key := -1
 const PhaseBar := preload("res://scenes/duel/duel_phase_bar.gd")
@@ -422,6 +423,8 @@ func _process(_delta: float) -> void:
 		return
 	if steps == 0:
 		return
+	# Una maquina de Kaiba espera al motor: las pausas que solo cuentan tics pasan deprisa.
+	if _spell_fx != null and _spell_fx.idles(): steps *= IDLE_RUSH
 	var before := _duel.executed
 	var phase_key := _phase_key   # vale para un solo paso, aunque lo ocupe una ventana
 	_phase_key = -1

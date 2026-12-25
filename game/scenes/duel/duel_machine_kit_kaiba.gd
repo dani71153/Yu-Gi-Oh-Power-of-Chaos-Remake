@@ -1,7 +1,7 @@
 extends "res://scenes/duel/duel_machine_kaiba.gd"
-## Taller de las maquinas de K16 (Pen de Kaiba): lo que comparten las de duel_machines_break_kaiba.gd,
-## duel_machines_rule_kaiba.gd y duel_machines_trade_kaiba.gd. Cartas que se apagan, se pudren, se
-## cortan o se deshacen por filas, letras de metal, cajas a mano, fuego, estelas y cortinas de luz.
+## Taller de las maquinas de K16 y K23 (Pen de Kaiba): lo que comparten duel_machines_*_kaiba.gd y
+## duel_monsters_*_kaiba.gd. Cartas que se apagan, se pudren, se cortan o se deshacen por filas, letras
+## de metal, cajas a mano, fuego, estelas, cortinas de luz, barras de fuerza y chapas de siempre.
 ##
 ## Cada maquina lleva las horas de su trabajo en constantes: HOLD, donde espera a que el motor resuelva;
 ## FREE, cuando el duelo puede seguir, y ENDS. `now` es el reloj de motores y parpadeos: no se para
@@ -9,6 +9,8 @@ extends "res://scenes/duel/duel_machine_kaiba.gd"
 
 const RED := Color(1.0, 0.12, 0.07)
 const HAZARD := Color(0.85, 0.55, 0.05)
+const JADE := Color(0.25, 1.0, 0.55)
+const GILT := Color(1.0, 0.78, 0.25)
 ## Como Forge.ORDER, pero de arriba abajo (`flip` 1: de abajo arriba).
 const ROWS_ORDER := """
 uniform float flip = 0.0;
@@ -42,11 +44,29 @@ var level := 0.0                   # luz que pide esta maquina
 var others := 0.0                  # y la que piden las demas que trabajan a la vez
 
 
+## Una carta en alto se inclina hacia quien mira, tambien en las maquinas del rival.
+func toward(angle: float) -> Basis:
+	return Basis(Vector3.RIGHT, angle * facing)
+
+
 ## La mesa se oscurece lo que pida la maquina que mas lo necesite.
 func power(value: float) -> void:
 	level = value * calm
 	f.set_power(maxf(level, others))
 
+
+# --- chapas ------------------------------------------------------------------------------------
+
+func shell() -> ShaderMaterial: return f.metal(Forge.SHELL, 0.24, 0.45, 0.85)
+func steel() -> ShaderMaterial: return f.metal(Forge.STEEL, 0.26, 0.45)
+func dark() -> ShaderMaterial: return f.metal(Forge.DARK, 0.3, 0.4)
+func chrome() -> ShaderMaterial: return f.metal(Forge.CHROME, 0.15, 0.2, 1.0)
+func black() -> ShaderMaterial: return f.metal(Color(0.05, 0.06, 0.085), 0.55, 0.3, 0.35)
+func hazard() -> ShaderMaterial: return f.metal(HAZARD, 0.42, 0.5, 0.25)
+func rubber() -> ShaderMaterial: return f.metal(Forge.RUBBER, 0.8, 0.0, 0.1)
+
+
+# --- cartas y piezas ---------------------------------------------------------------------------
 
 func lie(texture: Texture2D, place: Vector2, roll := 0.0, rows := false) -> MeshInstance3D:
 	var c := f.card(texture)
@@ -320,3 +340,50 @@ func hatch(place: Vector3, radius: float) -> Node3D:
 		f.add(f.frame(Forge.ngon(radius + 3.4, 8, PI / 8), Forge.ngon(radius, 8, PI / 8), 0, 2.6, 0.9), f.metal(Forge.SHELL, 0.25, 0.4, 0.8), Transform3D.IDENTITY, n)
 		for i in 4: stud(Vector3(cos(PI / 4 + i * PI / 2) * (radius + 1.7), 2.4, sin(PI / 4 + i * PI / 2) * (radius + 1.7)) * S, 1.1, n),
 		Transform3D(Basis.IDENTITY, place))
+
+
+## Carta en el aire, con reverso propio si se da.
+func flying(front: Texture2D, back: Texture2D = null, size := Vector2(50, 72)) -> Node3D:
+	var hub := f.hub()
+	f.card(front, hub, size)
+	if back != null: f.card(back, hub, size).transform = Transform3D(Basis(Vector3.BACK, PI), Vector3(0, -0.5, 0) * S)
+	return hub
+
+
+## `still` 1: la carta no toma luz de la escena; `lit` es la suya.
+func bright(hub: Node3D, still: float, lit := 0.95) -> void:
+	for c: MeshInstance3D in hub.get_children(): tune(c, {"still": still, "dim": lit, "edge": tone})
+
+
+static func bow(a: Vector3, b: Vector3, high: float, u: float) -> Vector3:
+	return a.lerp(b, u) + Vector3(0, high * S * sin(u * PI), 0)
+
+
+## Marco de luz tumbado en una casilla.
+func outline(place: Vector2, color: Color, size := Vector2(35, 46), thick := 1.4) -> MeshInstance3D:
+	return f.add(f.frame(Forge.octagon(size.x, size.y, 11), Forge.octagon(size.x - thick, size.y - thick, 11 - thick * 0.3), 0.2, 1.0, 0.1), f.ray_paint(color), Transform3D(Basis.IDENTITY, Forge.place(place.x, place.y)), null, false)
+
+
+## Haz de luz que se estira con stretch(); no da sombra.
+func laser(thick: float, color: Color) -> MeshInstance3D:
+	var item := strut(thick, f.ray_paint(color))
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return item
+
+
+## Barra de fuerza de siete luces: [poste, luces]. La primera luz es la mas cercana al jugador.
+func gauge(place: Vector2, color: Color) -> Array:
+	var post := f.model(["gauge"], func(n: Node3D) -> void:
+		put(n, f.box(9.4, 6.4, 76, 2.4), dark(), 0, 3, 0)
+		for z: float in [-37.0, 37.0]: put(n, f.box(11, 8.4, 6, 1.8), shell(), 0, 3.6, z),
+		Transform3D(Basis.IDENTITY, Forge.place(place.x, place.y)))
+	var cells := []
+	for k in 7: cells.append(f.add(f.box(5.0, 2.0, 7.4, 1.0), f.lamp_paint(color, 0.1), Transform3D(Basis.IDENTITY, Vector3(0, 7.4, 29.0 - k * 9.7) * S), post, false))
+	return [post, cells]
+
+
+## `up`: 0 guardada, 1 fuera. `full(k)`: luz de cada una, 0-1.
+static func pose_gauge(bar: Array, up: float, full: Callable) -> void:
+	bar[0].position.y = lerpf(-12, 0, up) * S
+	bar[0].visible = up > 0.01
+	for k in 7: (bar[1][k] as MeshInstance3D).material_override.set_shader_parameter("power", 0.08 + 1.7 * float(full.call(k)))

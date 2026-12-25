@@ -13,6 +13,10 @@ const ICE := Color(0.62, 0.92, 1.0)
 const AMBER := Color(1.0, 0.45, 0.08)
 const EVERYWHERE := AABB(Vector3(-40, -10, -30), Vector3(80, 60, 60))   # los shaders mueven los puntos
 
+## Ejes de la camara vistos desde la pieza: las chispas y el humo la miran aunque la maquina este girada.
+const EYE := """
+mat3 eye(mat4 model, mat4 view) { return transpose(mat3(normalize(model[0].xyz), normalize(model[1].xyz), normalize(model[2].xyz))) * mat3(view); }
+"""
 ## Hojas de la compuerta: llevan pintado el suelo de la casilla, asi que cerrada no se nota.
 const LEAF := """
 shader_type spatial;
@@ -26,7 +30,7 @@ varying vec3 side;
 varying vec2 spot;
 void vertex() {
 	side = COLOR.rgb;
-	spot = at + VERTEX.xz * 100.0;
+	spot = at + (MODEL_MATRIX * vec4(VERTEX, 0.0)).xz * 100.0;
 	vec2 p = VERTEX.xz + UV * slide;
 	float a = 0.35 * slide;
 	VERTEX.xz = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
@@ -167,7 +171,7 @@ vec3 path(vec3 d, float speed, float a) {
 	if (p.y < -level) p.y = -level + (-level - p.y) * 0.35;
 	return p;
 }
-void vertex() {
+""" + EYE + """void vertex() {
 	vec4 r = INSTANCE_CUSTOM;
 	float n = t / life + r.x;
 	float k = loops ? floor(n) : 0.0;
@@ -183,7 +187,7 @@ void vertex() {
 		vec3 head = path(d, speed, age);
 		vec3 tail = path(d, speed, max(age - 0.10, 0.0));
 		vec3 run = head - tail + vec3(0.0, 0.001, 0.0);
-		vec3 across = normalize(cross(run, INV_VIEW_MATRIX[2].xyz)) * wide * (0.5 + r.z);
+		vec3 across = normalize(cross(run, eye(MODEL_MATRIX, INV_VIEW_MATRIX)[2])) * wide * (0.5 + r.z);
 		light = mix(mix(vec3(1.0), tone, clamp(0.2 + age * 1.4, 0.0, 1.0)), tone * 0.1, 0.5 - VERTEX.y) * power * (1.0 - age * age);
 		VERTEX = (mix(tail, head, VERTEX.y + 0.5) + across * VERTEX.x * 2.0) * 0.01;
 	}
@@ -194,7 +198,7 @@ void fragment() {
 }
 """
 ## Humo o vapor. `ring` lo reparte en un circulo; si no, sale del centro.
-const SMOKE := "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;" + Forge.NOISE + """
+const SMOKE := "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;" + Forge.NOISE + EYE + """
 uniform float t = -1.0;
 uniform float until = 0.4;
 uniform bool loops = false;
@@ -222,7 +226,8 @@ void vertex() {
 		float turn = r.w * 6.28 + age * (r.z - 0.5) * 2.0;
 		vec2 q = VERTEX.xy * size * (0.55 + 0.75 * age) * (0.7 + 0.6 * r.z);
 		q = vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
-		VERTEX = (spot + INV_VIEW_MATRIX[0].xyz * q.x + INV_VIEW_MATRIX[1].xyz * q.y) * 0.01;
+		mat3 look = eye(MODEL_MATRIX, INV_VIEW_MATRIX);
+		VERTEX = (spot + look[0] * q.x + look[1] * q.y) * 0.01;
 		fade = smoothstep(0.0, 0.2, age) * (1.0 - age);
 	}
 }
@@ -253,11 +258,11 @@ vec3 point(float u) {
 	float now = floor(t * 20.0) + seed * 7.0;
 	return mix(a, b, u) + vec3(h(vec2(k, now)), h(vec2(k + 31.0, now)), h(vec2(k + 67.0, now))) * 2.0 * amp * sin(u * 3.1416);
 }
-void vertex() {
+""" + EYE + """void vertex() {
 	float u = UV.x;
 	vec3 run = point(min(u + 0.0625, 1.0)) - point(max(u - 0.0625, 0.0));
 	across = UV.y * 2.0 - 1.0;
-	VERTEX = (point(u) + normalize(cross(run, INV_VIEW_MATRIX[2].xyz)) * across * wide) * 0.01;
+	VERTEX = (point(u) + normalize(cross(run, eye(MODEL_MATRIX, INV_VIEW_MATRIX)[2])) * across * wide) * 0.01;
 }
 void fragment() {
 	float d = abs(across);
@@ -296,6 +301,7 @@ void fragment() {
 var f: Forge
 var at: Vector2                    # casilla de la maquina
 var tone := Digital.CYAN
+var facing := 1.0                  # -1 si esta montada girada media vuelta (las del rival)
 var _pits: Array[Pit] = []
 
 
@@ -303,6 +309,7 @@ func _init(forge: Forge, place: Vector2, color: Color) -> void:
 	f = forge
 	at = place
 	tone = color
+	if f.root != null and f.root.transform.basis.z.z < -0.5: facing = -1.0
 
 
 ## 0-1 entre `from` y `to`, suave.
@@ -330,7 +337,7 @@ func spot(dx := 0.0, dy := 0.0, height := 0.0) -> Vector3:
 ## Pozo bajo una casilla, con su compuerta de ocho hojas y un marco que sube al abrirse.
 class Pit:
 	var f: Forge
-	var at: Vector2
+	var at: Vector2                    # sitio en la mesa, aunque la maquina este girada
 	var node: Node3D
 	var lamp: OmniLight3D
 	var _hole: Array = []
@@ -342,10 +349,11 @@ class Pit:
 
 	func _init(forge: Forge, place: Vector2, depth: float, tone: Color, ground: Texture2D, size := Vector2(31, 42), bright := 1.2) -> void:
 		f = forge
-		at = place
 		_size = size
 		_bright = bright
-		node = f.hub(Forge.place(at.x, at.y))
+		node = f.hub(Forge.place(place.x, place.y))
+		var here := f.root.transform * node.position / S
+		at = Vector2(here.x + Forge.CENTER_X, here.z)
 		var corner := minf(size.x, size.y) * 0.29
 		var edge := Forge.octagon(size.x, size.y, corner)
 		f.model(["pit", size, depth, tone], func(n: Node3D) -> void:

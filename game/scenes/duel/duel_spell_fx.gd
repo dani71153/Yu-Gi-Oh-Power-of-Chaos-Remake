@@ -76,11 +76,11 @@ func _init() -> void:
 	add_child(families)
 	tricks = _trick_layer()
 	add_child(tricks)
-	monsters = Monsters.new()
+	monsters = _monster_layer()
 	add_child(monsters)
 
 
-## Capas de las cinco magias grandes, de las familias y de las nueve sueltas; Kaiba pone las suyas.
+## Capas de las cinco magias grandes, de las familias, de las nueve sueltas y de los monstruos; Kaiba pone las suyas.
 func _star_layer() -> Node2D:
 	return Stars.new()
 
@@ -91,6 +91,10 @@ func _family_layer() -> Node2D:
 
 func _trick_layer() -> Node2D:
 	return Tricks.new()
+
+
+func _monster_layer() -> Node2D:
+	return Monsters.new()
 
 
 func setup(visual: Node2D) -> void:
@@ -129,6 +133,11 @@ func reset() -> void:
 	_refresh()
 
 
+## Una maquina espera al motor y este solo cuenta tics (Kaiba: duel_spell_kaiba.gd).
+func idles() -> bool:
+	return false
+
+
 func busy() -> bool:
 	return not (_act.is_empty() and _glows.is_empty() and _hole.is_empty() and _falling.is_empty() and _pits.is_empty() and _wall.is_empty() and _beams.is_empty())
 
@@ -164,7 +173,7 @@ func _notice(event: Dictionary) -> int:
 func _call_monster(event: Dictionary) -> int:
 	var exodia: bool = event["mode"] == "exodia"
 	var card: int = Monsters.HEAD if exodia else int(event.get("card", -1))
-	if not exodia and Monsters.monster_of(card) == "": return 0
+	if not exodia and monsters.monster_of(card) == "": return 0
 	var full := style == "full" or (style == "auto" and not _seen.has(card))
 	_seen[card] = true
 	return monsters.unseal(event, full) if exodia else monsters.call_up(event, full)

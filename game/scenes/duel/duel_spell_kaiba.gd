@@ -8,12 +8,14 @@ extends "res://scenes/duel/duel_spell_fx.gd"
 ## Dark Hole y Trap Hole se dibujan aqui (Pen, K17); Mirror Force, en duel_turrets_kaiba.gd (K18); las cinco grandes, en
 ## duel_spell_stars_kaiba.gd; las nueve sueltas, en duel_spell_tricks_kaiba.gd; Stop Defense y Block
 ## Attack, en duel_spell_families_kaiba.gd, con las demas familias. El resto de cartas (barridos,
-## negaciones, control, mano, continuas...), en duel_spell_exclusive_kaiba.gd (K16).
+## negaciones, control, mano, continuas...), en duel_spell_exclusive_kaiba.gd (K16). Los monstruos con
+## efecto, en duel_monster_machines_kaiba.gd (K23).
 
 const Digital := preload("res://scenes/duel/duel_digital.gd")
 const KaibaStars := preload("res://scenes/duel/duel_spell_stars_kaiba.gd")
 const KaibaTricks := preload("res://scenes/duel/duel_spell_tricks_kaiba.gd")
 const KaibaFamilies := preload("res://scenes/duel/duel_spell_families_kaiba.gd")
+const KaibaMonsters := preload("res://scenes/duel/duel_monster_machines_kaiba.gd")
 const KaibaExclusive := preload("res://scenes/duel/duel_spell_exclusive_kaiba.gd")
 const Turrets := preload("res://scenes/duel/duel_turrets_kaiba.gd")
 const VOID := Color(0.55, 0.35, 1.0)
@@ -63,12 +65,20 @@ func _trick_layer() -> Node2D:
 	return KaibaTricks.new()
 
 
+func _monster_layer() -> Node2D:
+	return KaibaMonsters.new()
+
+
 func setup(visual: Node2D) -> void:
 	exclusive._visual = visual
-	exclusive.families = families
-	exclusive.attack = attack
 	exclusive.tempo = tempo
-	exclusive.style = style
+	for crew: Node2D in [exclusive, monsters]:
+		crew.families = families
+		crew.attack = attack
+		crew.style = style
+	exclusive.peers = [monsters]
+	monsters.peers = [exclusive]
+	visual.on_portrait = monsters.before_portrait
 	super(visual)
 
 
@@ -78,6 +88,10 @@ func reset() -> void:
 	exclusive.reset()
 	_swell = 0.0
 	super()
+
+
+func idles() -> bool:
+	return monsters.idles()
 
 
 func busy() -> bool:

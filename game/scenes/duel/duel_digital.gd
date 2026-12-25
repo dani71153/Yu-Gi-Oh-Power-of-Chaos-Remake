@@ -407,6 +407,13 @@ static func caption(canvas: CanvasItem, value: String, at: Vector2, size: int, c
 	canvas.draw_string(face, place, value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
+## Cifra junto a la capsula de LP de un jugador, que salta y sube un poco.
+static func tally(canvas: CanvasItem, amount: int, side: int, capsule: Vector2, age: float, alpha: float) -> void:
+	var at: Vector2 = Art.LIFE_AT[side] + (Vector2(capsule.x + 74.0, capsule.y * 0.75) if side == 1 else Vector2(capsule.x * 0.70, -24.0))
+	var pop := 1.0 + 0.5 * (1.0 - ease(minf(age / 0.16, 1.0), 0.4))
+	caption(canvas, ("%+d" % amount).replace("-", "−"), at - Vector2(0, 7.0 * minf(age, 1.0)), int(27 * pop), Color(Color(0.72, 1.0, 0.80) if amount > 0 else Color(1.0, 0.72, 0.62), alpha))
+
+
 ## Puas de luz alrededor de un punto.
 static func rays(canvas: CanvasItem, at: Vector2, count: int, near: float, far: float, color: Color, seed_at: int, power: float) -> void:
 	if power <= 0.01: return

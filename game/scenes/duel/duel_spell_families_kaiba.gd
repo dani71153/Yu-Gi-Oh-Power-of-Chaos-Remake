@@ -248,13 +248,7 @@ func _tell_gain(since: float, total: float, tone: Color) -> void:
 
 func _tell_amount() -> void:
 	var alpha := _text_alpha(0.10, 1.25)
-	if alpha <= 0.0: return
-	var age := float(_it["go"]) - 0.10
-	var size := _capsule()
-	var top := int(_it["side"]) == 1
-	var at: Vector2 = Art.LIFE_AT[int(_it["side"])] + (Vector2(size.x + 74.0, size.y * 0.75) if top else Vector2(size.x * 0.70, -24.0))
-	var pop := 1.0 + 0.5 * (1.0 - ease(minf(age / 0.16, 1.0), 0.4))
-	Digital.caption(_face, ("%+d" % int(_it["amount"])).replace("-", "−"), at - Vector2(0, 7.0 * minf(age, 1.0)), int(27 * pop), Color(Color(0.72, 1.0, 0.80) if _it["kind"] == "heal" else Color(1.0, 0.72, 0.62), alpha))
+	if alpha > 0.0: Digital.tally(_face, int(_it["amount"]), int(_it["side"]), _capsule(), float(_it["go"]) - 0.10, alpha)
 
 
 ## Al paso de la onda, cada monstruo al que el terreno cambia las cifras.

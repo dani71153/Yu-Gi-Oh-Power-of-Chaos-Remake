@@ -60,6 +60,7 @@ var on_spell := Callable()         # (evento, casilla, trampa) -> tics, o 0 si n
 var on_spell_flight := Callable()  # (evento) -> tics del tramo (vuelo, invocacion, campo, giro, LP), o 0 si no lo dibuja
 var on_monster_effect := Callable()  # duel_monster_fx.gd: (aviso) -> tics; 0 = original
 var on_spell_break := Callable()   # (jugador, casilla) -> 0 nada, 1 rota, 2 tragada
+var on_portrait := Callable()      # () -> tics que espera un retrato para no tapar una maquina de Kaiba
 ## Objetos de la mesa o la mano que esas capas tienen en el aire, y [jugador, casilla, objeto] de
 ## los que ya han deshecho y el motor va a retirar.
 var offered: Array = []
@@ -520,6 +521,9 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		# y 40d680/40d8b0 fijan 32 ticks (la animación de modo 3/4/8 cambia en el tick 16).
 		if d.get("mode") == "portrait_native" and (Audio.level == 0 or Audio.voice_disabled(d.get("sound", ""))):
 			d["voice_duration_ms"] = 0
+		if game == "kaiba" and kind == "reaction_destroy" and spell_style != "original" and on_portrait.is_valid():
+			var lull := int(on_portrait.call())
+			if lull > 0: wait_for(lull)
 		if game == "yugi" and d.get("op", 0) == 0xe6 and d.get("mode", "") == "voice" and not d.get("wait_voice", true):
 			# 402090 (c=4) reproduce la voz directamente. Sin objeto pendiente,
 			# 404070 restaura la música y deja pasar el 0x71 en el tick siguiente.
@@ -1255,7 +1259,7 @@ func _modern_fusion(d: Dictionary) -> void:
 
 ## Activacion de una carta de la fila de magias y trampas; magic_active.wav conserva su tic.
 func _modern_spell(d: Dictionary) -> void:
-	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position", "flip"] or (game == "kaiba" and d["mode"] in ["chain_disable", "destiny_letter", "destiny_board"]):
+	if d["mode"] in ["move", "special", "card_blink", "field_change", "change_position", "flip"] or (game == "kaiba" and d["mode"] in ["chain_disable", "destiny_letter", "destiny_board", "coin", "zone_swap", "zone_counter", "shuffle"]):
 		var flight := int(on_spell_flight.call(d)) if on_spell_flight.is_valid() else 0
 		if flight > 0:
 			_by_layer(d, flight)
@@ -2070,7 +2074,10 @@ func _begin() -> void:
 			active.erase("hide")
 	_begin_objects()
 	match active["mode"]:
-		"offer": active["frames"] = on_tribute.call("offer", active["p"], active["zone"])
+		"offer":
+			# En Kaiba, el que se ofrece para un efecto puede entrar en la maquina de ese monstruo.
+			var fed := int(on_spell_flight.call(active)) if game == "kaiba" and spell_style != "original" and on_spell_flight.is_valid() else 0
+			active["frames"] = fed if fed > 0 else on_tribute.call("offer", active["p"], active["zone"])
 		"fusion_take": active["frames"] = on_fusion.call("take", active["p"], active["object"], 0)
 	if active["mode"] == "sacrifice_release":
 		if _sacrifice.has(active["key"]): _sacrifice[active["key"]]["release"] = true
@@ -2233,6 +2240,7 @@ func _begin() -> void:
 			var track := ("j_win" if win else "j_lose") if game == "yugi" else ("m_win" if win else "m_lose")
 			Audio.play_music("%s/voice/stream/%s.wav" % [game, track], false)
 	if active.get("native_silent", false): sound = ""
+	if active.get("mute", false): active.erase("sounds")   # los pone la maquina que lo dibuja
 	if sound != "": Audio.play_sfx("%s/voice/internal/%s.wav" % [game, sound])
 	if active.get("sound_file", "") != "": Audio.play_sfx("%s/voice/internal/%s.wav" % [game, active["sound_file"]])
 	if mode == "music" and _restore_music == "":
