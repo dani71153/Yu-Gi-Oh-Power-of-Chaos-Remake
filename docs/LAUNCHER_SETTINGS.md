@@ -4,7 +4,7 @@ El engranaje de abajo abre el menú **General** (volumen, imagen, velocidad, tex
 partida), igual para los tres juegos. Cada juego importado tiene su propio engranaje bajo el logo,
 con sus pestañas: **Duelo** (interfaz, panel de carta y manejo), **Efectos** (animaciones de robo,
 ataque, sacrificio y fusión), **Mesa** (mano, cámara, campo y daño), **Premios** (cartas por duelo)
-y **Rival** (mazos de la IA y sus trampas). Hoy solo los usa Yugi; Kaiba guarda los suyos aparte y,
+y **Rival** (mazos de la IA y sus trampas). Los usan Yugi y Kaiba. Kaiba guarda los suyos aparte y,
 hasta que los cambies, empieza con una copia de los de Yugi. Joey no tiene engranaje porque aún no
 usa ninguno. El silencio se controla con el botón
 de sonido exterior, sin una casilla duplicada en ajustes. Se conserva el idioma de la
@@ -171,11 +171,11 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Fusión** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno los materiales
   giran sobre un remolino, se funden y el monstruo sale de la silueta (`duel_fusion_fx.gd`). En Kaiba
   se conectan a un reactor, y hay además Corto (`duel_fusion_kaiba.gd`).
-- **Cartas por victoria** (solo Yugi): Original (1 por duelo y 3 por match) o de
+- **Cartas por victoria** (Yugi y Kaiba): Original (1 por duelo y 3 por match) o de
   1 a 5: esa cantidad por duelo y el doble por match.
-- **Cartas por derrota** (solo Yugi): Ninguna, como el original, o de 1 a 5 al perder
+- **Cartas por derrota** (Yugi y Kaiba): Ninguna, como el original, o de 1 a 5 al perder
   un duelo o un match completo. Rendirse no da cartas.
-- **Premios** (solo Yugi): Al azar, como el original, o Nuevas primero, que reparte
+- **Premios** (Yugi y Kaiba): Al azar, como el original, o Nuevas primero, que reparte
   antes las cartas que faltan en la colección y completa con repetidas.
 - **Decks de Yugi** (solo Yugi): Originales; Variados, que mezcla los originales,
   ocho nuevos y los tuyos sin repetir el último; Nuevos y tuyos; o Elegidos, los que se
@@ -183,11 +183,11 @@ esquina superior; el selector redundante del panel se ha retirado.
   mar, bosque, Exodia y quemadura, con cartas del propio juego de Yugi
   (`rival_deck_choice.gd`). La dificultad sigue subiendo o bajando con la colección y la
   racha, como en el original. Un match conserva el mismo deck.
-- **Piezas de Exodia**, **Cartas boca abajo** y **Card Destruction** (solo Yugi): quitan por
-  separado las [trampas de la CPU original](TRAMPAS_DE_LA_CPU.md). Vienen como en el
-  original. Se fijan al empezar cada duelo, se guardan con él y con su repetición, y no se
+- **Piezas de Exodia** (solo Yugi), **Tu mano** (solo Kaiba), **Cartas boca abajo** y **Card
+  Destruction** (Yugi y Kaiba): quitan por separado las
+  [trampas de la CPU original](TRAMPAS_DE_LA_CPU.md). Vienen como en el original. Se fijan al empezar cada duelo, se guardan con él y con su repetición, y no se
   aplican en LAN.
-- **Juego de Yugi** (solo Yugi): Original o *Usa bien sus cartas*, que enseña a la IA a jugar
+- **Juego de Yugi** o **Juego de Kaiba**: Original o *Usa bien sus cartas*, que enseña a la IA a jugar
   las cartas que el original lleva y casi nunca usa (`duel_ai.gd`, detalles en
   [las trampas de la CPU](TRAMPAS_DE_LA_CPU.md#cartas-que-no-sabe-usar)). Se guarda con el
   duelo igual que los tres anteriores.

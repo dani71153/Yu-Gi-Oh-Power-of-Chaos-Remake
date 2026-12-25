@@ -811,16 +811,6 @@ func f57d2c0(p: int, id: int) -> int:
 			return i
 	return -1
 
-## Con FAIR_BLIND la CPU supone un monstruo corriente donde el original lee el real.
-const HIDDEN_ATK := 1200
-const HIDDEN_DEF := 1200
-
-## El monstruo del jugador en la zona z esta boca abajo y la CPU no puede conocerlo.
-func _unseen(z: int) -> bool:
-	if (fair & FAIR_BLIND) == 0 or z < 0 or z > 4: return false
-	var zone := DuelMem.zone(0, z)
-	return (m.u32(zone) & 0xfff) != 0 and (m.u16(zone + 6) & 2) == 0
-
 func _seen_atk(z: int) -> int:
 	return HIDDEN_ATK if _unseen(z) else f547c60(0, z)
 

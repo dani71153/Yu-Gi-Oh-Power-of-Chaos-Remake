@@ -576,6 +576,20 @@ func f582190(slot: int) -> int:
 		return int(f5431b0(enemy) >= f5431b0(player))
 	return 1
 
+## Kaiba: la CPU tiene motivo para colocar una contratrampa sin mirar lo que el jugador esconde.
+## Con FAIR_BLIND le vale cualquier carta boca abajo; con FAIR_HAND, que haya cartas en la mano.
+func _o_counter_place(enemy: int, kind: int) -> bool:
+	for target in range(5, 10):
+		var zone := DuelMem.zone(enemy, target)
+		var entry := m.u16(zone) & 0xfff
+		if entry != 0 and (m.u8(zone + 6) & 2) == 0 and ((fair & FAIR_BLIND) != 0 or ctype(entry) == kind):
+			return true
+	if kind != 0x16: return false
+	for hand in m.u8(DuelMem.pl(enemy) + 2):
+		if (fair & FAIR_HAND) != 0 or ctype(m.u16(DuelMem.pl(enemy) + DuelMem.P_HAND + hand * 4) & 0xfff) == 0x16:
+			return true
+	return false
+
 ## FUN_00581e40: coloca magias y trampas según los recursos del rival.
 func f581e40() -> int:
 	var player := m.u16(0xa133f2) & 1
@@ -597,6 +611,8 @@ func f581e40() -> int:
 			var place := false
 			if id == 0x136:
 				place = true
+			elif id in [0x406, 0x409, 0x405, 0x482] and rules_game == "kaiba" and (fair & (FAIR_BLIND | FAIR_HAND)) != 0:
+				place = _o_counter_place(enemy, 0x15 if id in [0x406, 0x409] else 0x16)
 			elif id in [0x406, 0x409, 0x405, 0x482]:
 				var kind := 0x15 if id in [0x406, 0x409] else 0x16
 				for target in range(5, 10):

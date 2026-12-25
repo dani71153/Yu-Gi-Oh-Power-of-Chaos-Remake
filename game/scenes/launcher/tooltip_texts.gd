@@ -546,6 +546,14 @@ const COPY := {
 		"Impostazioni dell'IA di Yugi: i suoi deck e i trucchi del gioco originale.",
 		"遊戯のAI設定：デッキと、オリジナル版のイカサマ。",
 	],
+	"tab_rival_kaiba": [
+		"Ajustes de la IA de Kaiba: las trampas del juego original y cómo juega sus cartas.",
+		"Kaiba AI settings: the original game's cheats and how it plays its cards.",
+		"Einstellungen der Kaiba-KI: Schummeleien des Originals und wie sie ihre Karten spielt.",
+		"Réglages de l’IA de Kaiba : les tricheries du jeu original et sa façon de jouer ses cartes.",
+		"Impostazioni dell'IA di Kaiba: i trucchi del gioco originale e come gioca le sue carte.",
+		"海馬のAI設定：オリジナル版のイカサマと、カードの使い方。",
+	],
 	"fair_shuffle": [
 		"Yugi: en el original, la IA baraja con las piezas de Exodia casi siempre cerca de arriba. La baraja justa la trata igual que a ti; el deck nuevo de Exodia cambia para seguir siendo peligroso.",
 		"Yugi: in the original, the AI's shuffle almost always puts the Exodia pieces near the top. A fair shuffle treats it like you; the new Exodia deck changes to stay dangerous.",
@@ -554,6 +562,14 @@ const COPY := {
 		"Yugi: nell'originale, l'IA mescola mettendo quasi sempre i pezzi di Exodia in alto. Il mescolamento equo la tratta come te; il nuovo deck Exodia cambia per restare pericoloso.",
 		"遊戯：オリジナルのAIは、シャッフル時にエクゾディアのパーツがほぼ必ずデッキの上の方に来ます。公平にするとプレイヤーと同じ扱いになり、新しいエクゾディアデッキも調整されます。",
 	],
+	"fair_hand": [
+		"Kaiba: en el original, la IA mira tu mano para decidir si coloca Magic Jammer o Imperial Order. Si no la mira, las coloca sin saber qué llevas.",
+		"Kaiba: in the original, the AI looks at your hand to decide whether to set Magic Jammer or Imperial Order. If it cannot see it, it sets them without knowing what you hold.",
+		"Kaiba: Im Original schaut die KI in deine Hand, bevor sie Magic Jammer oder Imperial Order setzt. Sieht sie sie nicht, setzt sie sie, ohne deine Karten zu kennen.",
+		"Kaiba : dans l’original, l’IA regarde votre main avant de poser Magic Jammer ou Imperial Order. Sinon, elle les pose sans savoir ce que vous tenez.",
+		"Kaiba: nell'originale, l'IA guarda la tua mano prima di posizionare Magic Jammer o Imperial Order. Se non la vede, le posiziona senza sapere cosa hai.",
+		"海馬：オリジナルのAIは、プレイヤーの手札を見て「マジック・ジャマー」や「王宮の勅命」を伏せるか決めます。見えない設定では、手札を知らずに伏せます。",
+	],
 	"fair_blind": [
 		"Yugi: en el original, la IA conoce el ATK y la DEF de tus monstruos boca abajo al decidir. Si no los ve, supone que son monstruos corrientes y puedes engañarla.",
 		"Yugi: in the original, the AI knows the ATK and DEF of your face-down monsters when deciding. If it cannot see them, it assumes ordinary monsters and you can bluff.",
@@ -561,6 +577,14 @@ const COPY := {
 		"Yugi : dans l’original, l’IA connaît l’ATK et la DEF de vos monstres face cachée. Sinon, elle suppose des monstres ordinaires et vous pouvez bluffer.",
 		"Yugi: nell'originale, l'IA conosce ATK e DEF dei tuoi mostri coperti. Se non li vede, suppone mostri comuni e puoi bluffare.",
 		"遊戯：オリジナルのAIは、裏側守備表示モンスターの攻撃力と守備力を知った上で判断します。見えない設定では普通のモンスターと想定するため、だますことができます。",
+	],
+	"fair_blind_kaiba": [
+		"Kaiba: en el original, la IA conoce tus cartas boca abajo al atacar, al elegir objetivo y al colocar sus trampas. Si no las ve, supone que son corrientes y puedes engañarla.",
+		"Kaiba: in the original, the AI knows your face-down cards when attacking, choosing targets and setting its traps. If it cannot see them, it assumes ordinary ones and you can bluff.",
+		"Kaiba: Im Original kennt die KI deine verdeckten Karten, wenn sie angreift, Ziele wählt und Fallen setzt. Sieht sie sie nicht, geht sie von gewöhnlichen Karten aus und du kannst bluffen.",
+		"Kaiba : dans l’original, l’IA connaît vos cartes face cachée pour attaquer, choisir une cible et poser ses pièges. Sinon, elle suppose des cartes ordinaires et vous pouvez bluffer.",
+		"Kaiba: nell'originale, l'IA conosce le tue carte coperte quando attacca, sceglie un bersaglio e posiziona le trappole. Se non le vede, suppone carte comuni e puoi bluffare.",
+		"海馬：オリジナルのAIは、攻撃、対象の選択、罠を伏せる判断で裏側のカードを知っています。見えない設定では普通のカードと想定するため、だますことができます。",
 	],
 	"fair_discard": [
 		"Yugi: en el original, la IA usa Card Destruction en cuanto puede. Con criterio, solo si no tiene en la mano nada que le sirva.",
@@ -577,6 +601,14 @@ const COPY := {
 		"Yugi : dans l’original, l’IA ne joue presque jamais certaines cartes : équipements, Stop Defense, Castle Walls… Ainsi, elle les utilise à bon escient.",
 		"Yugi: nell'originale, l'IA non gioca quasi mai alcune carte: equipaggiamenti, Stop Defense, Castle Walls… Così le usa quando servono.",
 		"遊戯：オリジナルのAIは、装備魔法や「『守備』封じ」、「城壁」などをほとんど使いません。この設定では、役立つときに使います。",
+	],
+	"smart_cards_kaiba": [
+		"Kaiba: en el original, la IA lleva cartas que casi nunca juega: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Con esto las usa cuando le convienen.",
+		"Kaiba: in the original, the AI carries cards it hardly ever plays: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… With this it uses them when they help.",
+		"Kaiba: Im Original spielt die KI manche Karten fast nie: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Damit nutzt sie sie, wenn sie helfen.",
+		"Kaiba : dans l’original, l’IA ne joue presque jamais certaines cartes : Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Ainsi, elle les utilise à bon escient.",
+		"Kaiba: nell'originale, l'IA non gioca quasi mai alcune carte: Megamorph, Snatch Steal, Block Attack, Mesmeric Control… Così le usa quando servono.",
+		"海馬：オリジナルのAIは、「巨大化」、「強奪」、「『攻撃』封じ」、「催眠術」などをほとんど使いません。この設定では、役立つときに使います。",
 	],
 	"rival_list": [
 		"Yugi: ver todos sus decks, elegir cuáles usa, retar a uno concreto y crear los tuyos para jugar contra ellos.",
@@ -707,6 +739,10 @@ const COPY := {
 		"サードパーティーのライセンスを確認します。",
 	],
 }
+
+
+static func has(key: String) -> bool:
+	return COPY.has(key)
 
 
 static func text(key: String, lang: String) -> String:

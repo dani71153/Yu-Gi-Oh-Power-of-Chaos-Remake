@@ -140,6 +140,7 @@ var rival_decks := "original"
 var rival_hidden := false   # la lista no enseña las cartas de un deck hasta enfrentarlo
 ## Yugi: ventajas de la CPU original que se quitan (docs/TRAMPAS_DE_LA_CPU.md).
 var fair_shuffle := false   # no sube las piezas de Exodia al barajar
+var fair_hand := false      # Kaiba: no mira la mano del jugador para colocar sus contratrampas
 var fair_blind := false     # no conoce los monstruos boca abajo del jugador
 var fair_discard := false   # usa Card Destruction segun su propia mano
 ## Yugi: la CPU sabe jugar las cartas que el original desaprovecha (duel_ai.gd).
@@ -265,6 +266,7 @@ func reload_preferences() -> void:
 	rival_decks = str(config.get_value("launcher", "rival_decks", "original"))
 	if rival_decks not in RIVAL_DECKS: rival_decks = "original"
 	fair_shuffle = bool(config.get_value("launcher", "fair_shuffle", false))
+	fair_hand = bool(config.get_value("launcher", "fair_hand", false))
 	fair_blind = bool(config.get_value("launcher", "fair_blind", false))
 	fair_discard = bool(config.get_value("launcher", "fair_discard", false))
 	smart_cards = bool(config.get_value("launcher", "smart_cards", false))
@@ -313,9 +315,11 @@ func phases_split() -> bool:
 func equip_links() -> Array:
 	return KAIBA_LINKS if game == "kaiba" else EQUIP_LINKS
 
-## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*).
+## Bits de las opciones del duelo para los cambios de la CPU (DuelBase.FAIR_*). Kaiba no lleva
+## las piezas de Exodia; a cambio, mira la mano del jugador para colocar sus contratrampas.
 func fair_options() -> int:
-	return (DuelBase.FAIR_SHUFFLE if fair_shuffle else 0) | (DuelBase.FAIR_BLIND if fair_blind else 0) \
+	var own := (DuelBase.FAIR_HAND if fair_hand else 0) if game == "kaiba" else (DuelBase.FAIR_SHUFFLE if fair_shuffle else 0)
+	return own | (DuelBase.FAIR_BLIND if fair_blind else 0) \
 			| (DuelBase.FAIR_DISCARD if fair_discard else 0) | (DuelBase.FAIR_SMART if smart_cards else 0)
 
 func save_preferences() -> void:
@@ -375,6 +379,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "prize_new_first", prize_new_first)
 	config.set_value("launcher", "rival_decks", rival_decks)
 	config.set_value("launcher", "fair_shuffle", fair_shuffle)
+	config.set_value("launcher", "fair_hand", fair_hand)
 	config.set_value("launcher", "fair_blind", fair_blind)
 	config.set_value("launcher", "fair_discard", fair_discard)
 	config.set_value("launcher", "smart_cards", smart_cards)

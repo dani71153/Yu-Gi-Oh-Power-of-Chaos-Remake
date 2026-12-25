@@ -199,6 +199,8 @@ func _rows() -> Array:
 	# ayudas del cursor, que en Efectos dejan sitio a los estilos de magia y de trampa.
 	if panel_game == "kaiba":
 		rows = rows.map(func(key: String) -> String: return {"millennium_eye": "hover_aids", "hover_aids": "spell_look", "phase_split": "phase_look", "field_damage": "damage_look"}.get(key, key))
+		# Sus decks no se eligen todavia y ninguno lleva piezas de Exodia; en cambio, mira la mano.
+		if _tab == "tab_rival": rows = ["fair_hand", "fair_blind", "fair_discard", "smart_cards"]
 		if "card_panel" in rows: rows.insert(rows.find("card_panel") + 1, "panel_style")
 		if "spell_look" in rows: rows.insert(rows.find("spell_look") + 1, "trap_look")
 		if "phase_look" in rows: rows.insert(rows.find("phase_look") + 1, "fusion_menu")   # Duelo y Efectos ya van llenas
@@ -655,6 +657,8 @@ func _cycle_option(key: String, step: int) -> void:
 			LauncherSettings.rival_decks = decks[wrapi(decks.find(LauncherSettings.rival_decks) + step, 0, decks.size())]
 		"fair_shuffle":
 			LauncherSettings.fair_shuffle = not LauncherSettings.fair_shuffle
+		"fair_hand":
+			LauncherSettings.fair_hand = not LauncherSettings.fair_hand
 		"fair_blind":
 			LauncherSettings.fair_blind = not LauncherSettings.fair_blind
 		"fair_discard":
@@ -791,7 +795,12 @@ func _tooltip_text() -> String:
 	match _tip_key:
 		"sound": return Tips.text("unmute" if muted else "mute", Assets.lang)
 		"update": return Tips.text("update", Assets.lang) % Updates.available if update_available else ""
-	return Tips.text(_tip_key + "_kaiba" if _tip_key in ["card_viewer", "field", "equip_link", "attack_arrow", "tribute_style", "fusion_style"] and panel_game == "kaiba" else _tip_key, Assets.lang)
+	if panel_game == "kaiba":
+		if Tips.has(_tip_key + "_kaiba"): return Tips.text(_tip_key + "_kaiba", Assets.lang)
+		# Los que solo nombran a Yugi dicen lo mismo de Kaiba.
+		if _tip_key in ["prizes", "loss_cards", "new_first", "tab_prizes", "tab_effects", "fair_discard"]:
+			return Tips.text(_tip_key, Assets.lang).replace("Yugi", "Kaiba").replace("遊戯", "海馬")
+	return Tips.text(_tip_key, Assets.lang)
 
 
 func _draw_tooltip() -> void:
@@ -872,13 +881,15 @@ func _draw_panel() -> void:
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
 		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "damage_look": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "panel_style": "Estilo del panel", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "phase_look": "Barra de fases", "fusion_menu": "Menú de fusión", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "spell_look": "Estilo de magia", "trap_look": "Estilo de trampa", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
-		"fair_shuffle": "Piezas de Exodia", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
+		"fair_shuffle": "Piezas de Exodia", "fair_hand": "Tu mano", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
 		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
 		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "damage_look": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "panel_style": "Panel style", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "shake": "Attack shake", "phase_split": "Phase bar", "phase_look": "Phase bar", "fusion_menu": "Fusion menu", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "spell_look": "Spell style", "trap_look": "Trap style", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
-		"fair_shuffle": "Exodia pieces", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
+		"fair_shuffle": "Exodia pieces", "fair_hand": "Your hand", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
 		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
-	if panel_game == "kaiba": names["card_viewer"] = "Listas de cartas" if spanish else "Card lists"
+	if panel_game == "kaiba":
+		names["card_viewer"] = "Listas de cartas" if spanish else "Card lists"
+		names["smart_cards"] = "Juego de Kaiba" if spanish else "Kaiba's play"
 	var duel_ui := DUEL_UI_CHOICES.find([LauncherSettings.centered_phase_bar, LauncherSettings.card_context_menu])
 	var duel_ui_names := ["Barra + menú", "Barra de fases", "Menú de cartas", "Original"] if spanish \
 			else ["Bar + menu", "Phase bar", "Card menu", "Original"]
@@ -929,6 +940,7 @@ func _draw_panel() -> void:
 		"rival_decks": {"original": "Originales" if spanish else "Original", "mixed": "Variados" if spanish else "Mixed",
 			"new": "Nuevos y tuyos" if spanish else "New and yours", "custom": "Elegidos" if spanish else "Hand-picked"}[LauncherSettings.rival_decks],
 		"fair_shuffle": ("Baraja justa" if spanish else "Fair shuffle") if LauncherSettings.fair_shuffle else "Original",
+		"fair_hand": ("No la mira" if spanish else "Can't see it") if LauncherSettings.fair_hand else ("La mira (original)" if spanish else "Peeks at it (original)"),
 		"fair_blind": ("No las ve" if spanish else "Can't see them") if LauncherSettings.fair_blind else ("Las ve (original)" if spanish else "Sees them (original)"),
 		"fair_discard": ("Con criterio" if spanish else "Sensible") if LauncherSettings.fair_discard else "Original",
 		"smart_cards": ("Usa bien sus cartas" if spanish else "Plays its cards well") if LauncherSettings.smart_cards else "Original",

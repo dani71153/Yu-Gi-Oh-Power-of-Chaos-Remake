@@ -74,10 +74,7 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 	_owns_banner = winner == 1 or _match or _loss_cards > 0
 	if _offers_cards():
 		if game == "yugi":
-			# 0x434ba0 en match; los ajustes del launcher pueden dar otra cantidad.
-			# Con una cantidad elegida, el match paga el doble que el duelo.
-			var won := LauncherSettings.prize_cards * (2 if _match else 1) if LauncherSettings.prize_cards > 0 else (3 if _match else 1)
-			_cards = _choose_cards(_loss_cards if _loss_cards > 0 else won)
+			_cards = _choose_cards(_prize_count())
 			_fit_cards()
 	else:
 		_save_progress()
@@ -124,12 +121,20 @@ func _record(duel_flags := 0) -> void:
 		SaveData.data["stats"][other]["streak_last"] = stats["streak_last"]
 
 
+## 0x434ba0 en match; los ajustes del launcher de Yugi y Kaiba pueden dar otra cantidad.
+## Con una cantidad elegida, el match paga el doble que el duelo.
+func _prize_count() -> int:
+	if _loss_cards > 0: return _loss_cards
+	if LauncherSettings.prize_cards > 0: return LauncherSettings.prize_cards * (2 if _match else 1)
+	return 3 if _match else 1
+
+
 ## 0x434cc0: n cartas al azar entre las que se ganan en este juego (CARD_Pack.bin, orden de
 ## indice); 1-3 tiradas segun el % de coleccion (>= 80 %, >= 90 %) hasta que salga una nueva.
 func _choose_cards(n: int) -> Array:
 	var pool := CardDB.obtainable_in(game)
 	pool.sort_custom(func(a, b): return int(a["index"]) < int(b["index"]))
-	if game == "yugi" and LauncherSettings.prize_new_first: return _choose_new_first(pool, n)
+	if game != "joey" and LauncherSettings.prize_new_first: return _choose_new_first(pool, n)
 	var owned := 0
 	for card in pool:
 		if SaveData.card_count(int(card["internal_id"])) > 0:
@@ -347,10 +352,10 @@ func _after_replay() -> void:
 	_state = 6 if _offers_cards() else 7
 
 
-## Ajuste "Cartas por derrota" de Yugi: al perder el duelo suelto o el match entero, sin contar
+## Ajuste "Cartas por derrota" de Yugi y Kaiba: al perder el duelo suelto o el match entero, sin contar
 ## las rendiciones (DAT_a114b4 bit8). El duelo lo consulta para ceder el cartel de derrota.
 static func loss_cards(game_id: String, outcome: int, duel_flags: int) -> int:
-	return LauncherSettings.loss_cards if game_id == "yugi" and outcome == 2 and (duel_flags & 0x100) == 0 else 0
+	return LauncherSettings.loss_cards if game_id != "joey" and outcome == 2 and (duel_flags & 0x100) == 0 else 0
 
 
 ## Joey 447000 estado 6: sin oferta de cartas en red (44b980, modo 3) ni tras rendirse
@@ -402,7 +407,8 @@ func _step() -> void:
 					return
 				if _t == 0:
 					if game == "kaiba":
-						_cards = _choose_cards(3 if _match else 1) # 435280
+						_cards = _choose_cards(_prize_count()) # 435280
+						_fit_cards()
 					_build_names()
 				var opening := _t == 0
 				_t += 16 if _cards.size() > 5 else 8   # con muchas cartas, al doble de velocidad
@@ -585,12 +591,12 @@ func _build_names() -> void:
 			# Nombres en varias lineas, apoyados sobre su carta, para no pisar los de al lado.
 			label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			label.add_theme_constant_override("line_spacing", 0)
-			var bottom := name_center + (14 if _cards.size() > 5 else 9)
+			var bottom := name_center + (14 if _cards.size() > 5 and game == "yugi" else 9)
 			label.size = Vector2(maxi(148, _card_w + 8), 60 if _cards.size() <= 5 else 36)
 			label.position = Vector2(_card_x(k) - label.size.x / 2, bottom - label.size.y)
 		label.visible = false
 		add_child(label)
-		if classic:
+		if classic and _cards.size() <= 3:
 			label.position.y = name_center - label.size.y / 2.0
 		_names.append(label)
 

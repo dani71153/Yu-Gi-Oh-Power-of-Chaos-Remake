@@ -315,7 +315,7 @@ func _start_duel() -> bool:
 		_wait_label.setup(game)
 		add_child(_wait_label)
 	else:
-		if game == "yugi": first |= LauncherSettings.fair_options()
+		if game != "joey": first |= LauncherSettings.fair_options()
 		_duel.start_normal(decks, first, rand_seed)
 	_replay_decks = decks
 	_replay_options = first

@@ -4,8 +4,9 @@ Cómo hacía trampa Konami en *Power of Chaos: Yugi the Destiny*. No son cosas d
 remake: el motor es un porte del ejecutable original y las conserva por defecto. Entre
 paréntesis va la rutina original; el código está en `game/duel/core/`.
 
-Las tres que afectan al juego de Yugi se pueden quitar, cada una por su lado, en
-Configuración → **Rival**. Al final se explica qué cambia.
+Las que afectan a cada juego se pueden quitar, una por una, en Configuración → **Rival**. Al
+final se explica qué cambia. *Kaiba the Revenge* usa el mismo motor: las trampas 2, 3 y 4 también
+están en él, y sus diferencias se cuentan en su apartado.
 
 ## 1. El corazón de las cartas: Exodia amañado
 
@@ -51,11 +52,12 @@ respuesta siempre es «sí, tiene algo valioso». Hace trampa para nada: usaría
 
 Afecta a los mazos difíciles (`cpuk` y `cpukk`), que llevan una copia.
 
-## 4. Otra mirada a la mano, sin uso en Yugi
+## 4. Otra mirada a la mano, solo en Kaiba
 
-Para colocar Magic Jammer o Imperial Order, la CPU comprueba si tienes magias en la mano
-(`FUN_00581e40`). Esta vez la comprobación funciona, pero esas cartas no forman parte del
-juego de Yugi.
+Para colocar Magic Jammer o Imperial Order, la CPU comprueba si tienes magias en la mano o
+tapadas en la mesa. Para Seven Tools of the Bandit y Royal Decree, si alguna de tus cartas
+tapadas es una trampa (`FUN_00581e40`). Esta vez la comprobación funciona. Esas cartas no forman
+parte del juego de Yugi, pero sí de 12 de los 19 mazos de Kaiba.
 
 ## No es trampa, pero se nota: el rival se adapta
 
@@ -73,7 +75,7 @@ Medido con duelos simulados de la IA contra un bot sencillo:
 | Cartas boca abajo: *No las ve* | Supone 1200 de ATK y de DEF | Contra un bot que juega tapado cambian entre el 60 y el 85 % de los duelos, con un porcentaje de victorias parecido |
 | Card Destruction: *Con criterio* | La usa solo si no tiene nada útil en la mano | En `cpuk`, de usar 29 de 34 copias robadas pasa a 10 de 34 |
 
-Los ajustes van en los bits 16 a 19 de las opciones del duelo, que el original no usa. Una
+Los ajustes van en los bits 16 a 20 de las opciones del duelo, que el original no usa. Una
 repetición grabada con la baraja justa se ve bien en este remake, pero no en el juego original.
 
 ## Cartas que no sabe usar
@@ -110,6 +112,40 @@ deck. Tampoco falla Remove Trap: la juega cuando hay una trampa que destruir.
 Con todos los ajustes en Original la IA no cambia: 96 duelos simulados, con 6 decks, salieron
 idénticos comando a comando a los de la versión anterior a estos cambios. Con la IA mejorada,
 12 de 12 repeticiones reprodujeron el mismo resultado.
+
+## En Kaiba
+
+- **Piezas de Exodia:** ningún mazo de Kaiba las lleva, así que ese ajuste no sale.
+- **Tu mano: *No la mira*.** Coloca Magic Jammer e Imperial Order si tienes cartas en la mano, sin
+  saber cuáles son.
+- **Cartas boca abajo: *No las ve*.** Además de lo de la tabla, coloca sus contratrampas por cualquier
+  carta tapada, sin saber de qué tipo es, y elige objetivos sin conocer los monstruos tapados. En el
+  original, Man-Eater Bug, Barrel Dragon o Change of Heart van a por el más fuerte aunque esté boca
+  abajo (`FUN_00564f30`): les pasa a 17 de los 19 mazos.
+- **Card Destruction: *Con criterio*.** Afecta a tres mazos. Pasa de usar 9 de 16 copias a 2 de 16.
+
+Con *Juego de Kaiba: Usa bien sus cartas*, medido en 380 duelos simulados con sus 19 mazos y todos los
+ajustes activados:
+
+| Carta | Original | Usa bien sus cartas |
+|---|---|---|
+| Axe of Despair | 15 de 30 | 28 de 29 |
+| Black Pendant | 9 de 19 | 17 de 18 |
+| Malevolent Nuzzler | 4 de 6 | 6 de 6 |
+| Sword of Deep-Seated | 9 de 28 | 21 de 28 |
+| Stim-Pack | 19 de 32 | 25 de 31 |
+| Snatch Steal | 19 de 63 | 35 de 63 |
+| Block Attack | 2 de 27 | 6 de 24 |
+| Megamorph | 11 de 93 | 10 de 93 |
+| Mesmeric Control | 6 de 46 | 3 de 46 |
+
+Megamorph no sale más, pero sale mejor. El original la gasta en cuanto va perdiendo, aunque no la
+necesite. Ahora dobla a un monstruo propio solo para vencer a uno que no podía o para ganar el duelo, y
+si la CPU va ganando se la pone al más fuerte del rival para partirle el ATK por la mitad. Mesmeric
+Control se guarda para cuando quedan monstruos débiles que no puede atacar en ese turno, o para dejar
+quieto a uno peligroso que está en defensa.
+
+Kaiba gana algo más: del 77 al 80 % de los duelos contra un bot sencillo.
 
 ## Cómo aprovecharlo
 

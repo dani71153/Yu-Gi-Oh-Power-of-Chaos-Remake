@@ -680,7 +680,18 @@ func f564ef0(e: int, p: int, z: int) -> int:
 	f564e70(e, p, z)
 	return 1
 
+## Con FAIR_BLIND la CPU supone un monstruo corriente donde el original lee el real.
+const HIDDEN_ATK := 1200
+const HIDDEN_DEF := 1200
+
+## El monstruo del jugador en la zona z esta boca abajo y la CPU no puede conocerlo.
+func _unseen(z: int) -> bool:
+	if (fair & FAIR_BLIND) == 0 or z < 0 or z > 4: return false
+	var zone := DuelMem.zone(0, z)
+	return (m.u32(zone) & 0xfff) != 0 and (m.u16(zone + 6) & 2) == 0
+
 ## FUN_00564f30: elige objetivo por mayor/menor ATK o DEF y filtro de la tabla original.
+## En Kaiba, con FAIR_BLIND, los monstruos boca abajo del jugador cuentan como corrientes.
 func f564f30(e: int, p: int, atk: int, defense: int, exclude: int) -> int:
 	var row := f56e540(m.u16(e))
 	var selected := -1
@@ -696,6 +707,9 @@ func f564f30(e: int, p: int, atk: int, defense: int, exclude: int) -> int:
 		f546470(p, z, tmp)
 		var attack_value := _s32c(m.u32(tmp + 4))
 		var defense_value := _s32c(m.u32(tmp + 8))
+		if p == 0 and rules_game == "kaiba" and _unseen(z):
+			attack_value = HIDDEN_ATK
+			defense_value = HIDDEN_DEF
 		var value := 0
 		if atk == 0:
 			if defense != 0:

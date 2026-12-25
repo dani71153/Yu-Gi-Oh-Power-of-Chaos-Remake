@@ -14,6 +14,13 @@ const DRAGON := 1
 const EQUIP_FIRST := 300        # Legendary Sword ... Power of Kaishin
 const EQUIP_LAST := 327
 const EQUIP_BONUS := 300
+const MEGAMORPH := 0x290
+const SNATCH_STEAL := 0x42c
+const MESMERIC_CONTROL := 0x3ca
+const BLOCK_ATTACK := 0x413
+## Kaiba: lo que suman los equipos que no dan 300 (Axe of Despair, Black Pendant, Horn of the
+## Unicorn, Malevolent Nuzzler, Sword of Deep-Seated y Stim-Pack).
+const KAIBA_EQUIPS := {0x12f: 1000, 0x136: 500, 0x139: 700, 0x140: 700, 0x412: 500, 0x424: 700}
 const AFTER_SUMMON := 0x80      # paso propio de 0xa1343d, tras la invocación y antes de la batalla
 
 func _smart() -> bool:
@@ -55,8 +62,17 @@ func _ai_spells() -> int:
 		return 0
 	if _ai_stop_defense() >= 0 and f580370(STOP_DEFENSE) != 0:
 		return 0
+	if rules_game == "kaiba":
+		if _ai_snatch_steal() and f580370(SNATCH_STEAL) != 0:
+			return 0
+		if _ai_block_attack() and f580370(BLOCK_ATTACK) != 0:
+			return 0
+		if (_ai_shrink() or _ai_grow()) and f580370(MEGAMORPH) != 0:
+			return 0
 	var equip := _ai_equip()
 	if equip > 0 and f580370(equip) != 0:
+		return 0
+	if rules_game == "kaiba" and _ai_mesmeric() and f580370(MESMERIC_CONTROL) != 0:
 		return 0
 	return 1
 
@@ -128,17 +144,102 @@ func _ai_stop_defense() -> int:
 			chosen = z
 	return chosen
 
+## Kaiba. El original solo roba con Snatch Steal desde 1800 de ATK o para tener un tributo.
+## Se queda el monstruo: conviene si es bueno o si ninguno propio lo vence.
+func _ai_snatch_steal() -> bool:
+	if not _ai_has(SNATCH_STEAL) or f543330(1) == 0:
+		return false
+	var target := f564f30(_ai_effect(SNATCH_STEAL), 0, 1, 1, -1)
+	if target < 0 or (_ai_flags(0, target) & 2) == 0:
+		return false
+	var stolen := f547c60(0, target)
+	return stolen >= 1500 or (stolen >= 1000 and _ai_best_attack() <= _ai_wall(target))
+
+## Kaiba. Pasar a defensa un atacante al que no se vence en ataque, si su DEF es menor.
+func _ai_block_attack() -> bool:
+	var own := _ai_best_attack()
+	if own == 0 or not _ai_has(BLOCK_ATTACK):
+		return false
+	for z in 5:
+		if _ai_monster(0, z) != 0 and (_ai_flags(0, z) & 1) == 0 and f547c60(0, z) >= own and f547c80(0, z) < own:
+			return true
+	return false
+
+## Kaiba. Con más LP que el rival, Megamorph parte por la mitad el ATK del monstruo que la lleva:
+## se le pone al más fuerte del rival cuando así cae ante un monstruo propio.
+func _ai_shrink() -> bool:
+	if m.u16(DuelMem.pl(1)) <= m.u16(DuelMem.pl(0)) or not _ai_has(MEGAMORPH):
+		return false
+	var target := f57d8b0(_ai_effect(MEGAMORPH), 0, -1)
+	if target < 0 or (_ai_flags(0, target) & 1) != 0 or f545620(0, target, MEGAMORPH) != 0:
+		return false
+	var attack := f547c60(0, target)
+	var own := _ai_best_attack()
+	return own <= attack and own > attack - f445810(_ai_monster(0, target)) / 2
+
+## Kaiba. Con menos LP dobla el ATK, pero se parte por la mitad en cuanto la CPU se pone por
+## delante: solo para vencer a quien no puede, para ganar ya o si aun pegando sigue por detrás.
+func _ai_grow() -> bool:
+	var lead := m.u16(DuelMem.pl(0)) - m.u16(DuelMem.pl(1))
+	if lead <= 0 or not _ai_has(MEGAMORPH):
+		return false
+	var target := f57d8b0(_ai_effect(MEGAMORPH), 1, -1)
+	if target < 0 or f545620(1, target, MEGAMORPH) != 0:
+		return false
+	var attack := f547c60(1, target)
+	var boosted := attack + f445810(_ai_monster(1, target))
+	if f5431b0(0) == 0:
+		return boosted >= m.u16(DuelMem.pl(0)) or boosted < lead
+	for z in 5:
+		if _ai_monster(0, z) == 0:
+			continue
+		if attack <= _ai_wall(z) and _ai_wall(z) < boosted:
+			return true
+		if (_ai_flags(0, z) & 1) == 0 and boosted - f547c60(0, z) >= m.u16(DuelMem.pl(0)):
+			return true
+	return false
+
+## Kaiba. El original gasta Megamorph antes de invocar y sin mirar si hace falta.
+func f580370(id: int) -> int:
+	if id == MEGAMORPH and _smart() and rules_game == "kaiba" and m.u8(0xa1343d) != AFTER_SUMMON:
+		return 0
+	return super(id)
+
+## Kaiba. Mesmeric Control impide al rival cambiar de posición en su turno. Conviene cuando le
+## quedan en ataque más monstruos vencibles de los que se pueden atacar ahora, o cuando guarda en
+## defensa uno a la vista que podría pasar a ataque y vencer a los propios.
+func _ai_mesmeric() -> bool:
+	if not _ai_has(MESMERIC_CONTROL) or (m.u16(DuelMem.pl(0) + 6) & 0x2000) != 0:
+		return false
+	var own := _ai_best_attack()
+	var attackers := 0
+	var exposed := 0
+	var threat := false
+	for z in 5:
+		attackers += int(f571810(1, z, 0) != 0)
+		if _ai_monster(0, z) == 0:
+			continue
+		if (_ai_flags(0, z) & 1) == 0:
+			exposed += int(f547c60(0, z) < own)
+		elif (_ai_flags(0, z) & 2) != 0 and f547c80(0, z) >= own and f547c60(0, z) > own:
+			threat = true
+	return exposed > attackers or (threat and own > 0)
+
 ## Equipo de la mano que deja a un monstruo propio por encima de lo que tiene delante.
 func _ai_equip() -> int:
 	var totals := {}
 	var first := {}
-	for id in range(EQUIP_FIRST, EQUIP_LAST + 1):
+	var ids := range(EQUIP_FIRST, EQUIP_LAST + 1)
+	if rules_game == "kaiba":
+		ids.append_array(KAIBA_EQUIPS.keys().filter(func(id: int) -> bool: return id > EQUIP_LAST))
+	for id: int in ids:
 		if id == STOP_DEFENSE or not _ai_has(id) or f5547b0(f401ad0(id)) == 0:
 			continue
 		var target := f57d8b0(_ai_effect(id), 1, -1)
 		if target < 0:
 			continue
-		totals[target] = int(totals.get(target, 0)) + EQUIP_BONUS * maxi(1, _ai_hand_count(id))
+		var bonus := int(KAIBA_EQUIPS.get(id, EQUIP_BONUS)) if rules_game == "kaiba" else EQUIP_BONUS
+		totals[target] = int(totals.get(target, 0)) + bonus * maxi(1, _ai_hand_count(id))
 		if not first.has(target):
 			first[target] = id
 	var strongest := 0
