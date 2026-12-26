@@ -31,10 +31,10 @@ const CARDS := {
 	1015: ["rein", RED], 1016: ["wall", BLUE], 319: ["stop", SUN],
 	1009: ["despell", Color(0.3, 0.85, 1.0)], 1004: ["untrap", Color(1.0, 0.35, 0.7)],
 	# Las que trajo Kaiba y se parecen a estas
-	303: ["equip", Color(0.85, 0.25, 0.2)], 320: ["equip", Color(0.95, 0.25, 0.6)],
+	303: ["equip", Color(1.0, 0.42, 0.10)], 320: ["equip", Color(0.95, 0.25, 0.6)],
 	313: ["equip", Color(0.75, 0.85, 1.0)], 310: ["equip", Color(0.5, 0.3, 0.75)],
 	312: ["equip", Color(1.0, 0.92, 0.55)], 1042: ["equip", Color(0.55, 0.8, 1.0)],
-	1060: ["equip", Color(1.0, 0.45, 0.3)], 1046: ["equip", Color(0.55, 0.85, 0.2)],
+	1060: ["equip", Color(0.25, 1.0, 0.35)], 1046: ["equip", Color(0.55, 0.85, 0.2)],
 	1047: ["equip", Color(0.8, 0.75, 0.2)], 1058: ["equip", Color(0.95, 0.35, 0.35)],
 	656: ["equip", Color(0.4, 0.75, 1.0)],
 	657: ["equip", Color(0.7, 0.85, 1.0)], 1082: ["wall", Color(0.55, 0.9, 0.3)],

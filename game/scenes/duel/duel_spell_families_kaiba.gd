@@ -8,6 +8,7 @@ const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Board := preload("res://scenes/duel/duel_machines_board_kaiba.gd")
 const Life := preload("res://scenes/duel/duel_machines_life_kaiba.gd")
 const Floor := preload("res://scenes/duel/duel_machine_floor_kaiba.gd")
+const Equip := preload("res://scenes/duel/duel_machines_equip_kaiba.gd")
 const FieldVisual := preload("res://scenes/duel/duel_field_visual.gd")
 const ModernField := preload("res://scenes/duel/duel_modern_field.gd")
 ## Tics y segundos de la version entera de cada maquina (ver SPANS).
@@ -38,6 +39,7 @@ func _init() -> void:
 func begin(card: int, p: int, z: int, object: Dictionary, speed: float, left: float) -> void:
 	super(card, p, z, object, speed, left)
 	_it["raise"] = card == RAISE
+	_it["card"] = card
 	match str(_it["kind"]):
 		"sparks", "meteor", "blaze", "heal":
 			var extra := _paced(CHARGE, speed)
@@ -102,15 +104,20 @@ func _socket() -> Vector2:
 	return Art.LIFE_AT[_it["p"]] + Vector2(size.x + 4.0, size.y * 0.5)
 
 
-func _build_arms() -> void:
+## Cada equipo tiene su maquina (Equip.GEARS); los de maquinaria, los dos brazos.
+func _build_equip() -> void:
 	var p: int = _it["cell"][0]
 	var z: int = _it["cell"][1]
 	if not _stage(0.38): return
+	var lying := bool(_it["victim"].get("defense", false))
+	var from := Digital.cell(_it["p"], _it["z"])
+	_rig = Equip.make(int(_it["card"]), forge, _it["to"], _it["tone"], lying, from)
+	if _rig != null: return
 	var free := []
 	for side: int in [-1, 1]:
 		var next := z + (side if p == 0 else -side)
 		free.append(next in range(5) and int(_visual.table.field[p][next].get("card", -1)) < 0)
-	_rig = Board.Arms.new(forge, _it["to"], Digital.CYAN, bool(_it["victim"].get("defense", false)), free, _ground(), Digital.cell(_it["p"], _it["z"]))
+	_rig = Board.Arms.new(forge, _it["to"], Digital.CYAN, lying, free, _ground(), from)
 
 
 func _build_floor(terrain: int) -> void:
@@ -143,7 +150,12 @@ func notice(event: Dictionary) -> int:
 				event["family_tag"] = {}
 				_it["paying"] = event["family_tag"]
 				_it["lp"] = _visual._duel_ref.m.u16(DuelMem.pl(_it["side"]))
-			"move": _build_arms()
+			"move":
+				var gear: String = Equip.GEARS.get(int(_it["card"]), "")
+				if gear != "":
+					ticks = _paced(Equip.TICKS, _it["speed"])
+					event["sounds"] = Equip.CUES[gear].map(func(cue: Array) -> Array: return [int(ticks * float(cue[0])), "%s/voice/internal/%s.wav" % [_visual.game, cue[1]]])
+				_build_equip()
 			"field_change": _build_floor(int(event["terrain"]))
 	return ticks
 
@@ -180,7 +192,11 @@ func _advance(delta: float, real: float) -> void:
 	if _rig == null or _it.is_empty(): return
 	var go: float = _it["go"]
 	match str(_it["kind"]):
-		"equip": _rig.pose(maxf(float(_it["u"]), 0.0), go)
+		"equip":
+			if _it.has("told") and _rig is Equip.Gear:
+				var gain := _gain(_it["cell"][0], _it["cell"][1])
+				_rig.tell(int(gain[0]) + int(gain[1]), go)
+			_rig.pose(maxf(float(_it["u"]), 0.0), go)
 		"field": _rig.pose(clampf(float(_it["u"]) / 0.12, 0.0, 1.0), _radius() if float(_it["u"]) > float(spans["wave"]) else 0.0, smoothstep(0.86, 1.0, float(_it["u"])))
 		"rein", "wall", "despell", "untrap": _rig.pose(maxf(go, 0.0))
 		_: _rig.pose(_ready_part(), go)
@@ -362,7 +378,7 @@ func _draw_face() -> void:
 	match str(_it.get("kind", "")):
 		"stop": _draw_spin()
 		"equip":
-			if _it.has("told"): _tell_gain(float(_it["told"]), TEXT, Digital.CYAN)
+			if _it.has("told"): _tell_gain(float(_it["told"]), TEXT, _it["tone"] if _rig is Equip.Gear else Digital.CYAN)
 		"field": _tell_field()
 		"rein": _tell_gain(0.45, 1.25, RED)
 		"wall": _tell_gain(0.45, 1.25, Digital.CYAN)
