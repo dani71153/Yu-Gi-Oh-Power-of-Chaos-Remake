@@ -87,6 +87,28 @@ void fragment() {
 }
 """
 
+## Carta tumbada con la perspectiva exacta de la mesa: la transformacion afin la deja igual de ancha
+## por los dos lados y parece levantada. `bend`: centro de la pieza y cuanto se aleja la mesa desde el
+## (parte de la distancia por unidad), en los ejes de la pieza. Solo si la camara lleva "exact".
+const CARD_SHADER := """
+shader_type canvas_item;
+instance uniform vec4 bend;
+varying vec3 at;
+varying vec4 tint;
+void vertex() {
+	float away = 1.0 + dot(bend.zw, VERTEX - bend.xy);
+	at = vec3(UV, 1.0) / away;
+	VERTEX = bend.xy + (VERTEX - bend.xy) / away;
+	tint = COLOR;
+}
+void fragment() {
+	vec2 uv = at.xy / at.z;
+	vec2 rim = min(uv, 1.0 - uv) / max(fwidth(uv), vec2(0.00001));   // pixeles hasta el borde: sin escalones
+	COLOR = texture(TEXTURE, uv) * tint;
+	COLOR.a *= clamp(min(rim.x, rim.y), 0.0, 1.0);
+}
+"""
+
 ## Camara activa o vacia (mesa plana). La fija cada pantalla de duelo con fixed() o custom():
 ## `to_screen` y `to_table` son homografias sobre (x, y, 1); `stand`, si existe, lleva a pantalla
 ## el plano vertical de la mano del rival, (x de la mesa, altura, 1), y `from_stand` es su inversa.
@@ -99,6 +121,7 @@ var visual: Node2D
 var phase_bar: Node2D
 var hands: Node2D
 var _shadow: Node2D
+var _card_material: ShaderMaterial
 
 
 static func enabled() -> bool:
@@ -378,3 +401,18 @@ func _tilt(node: Node, on_table: bool) -> void:
 	else:
 		return
 	RenderingServer.canvas_item_set_transform(item.get_canvas_item(), affine_at(center, on_table) * local)
+	if style.get("exact", false) and item is Sprite2D and item.material == null: _bend(item, center, 1.0 if on_table else _weight(center))
+
+
+## Lo que le falta a la transformacion afin para ser la perspectiva de la mesa.
+func _bend(sprite: Sprite2D, center: Vector2, weight: float) -> void:
+	if _card_material == null:
+		_card_material = ShaderMaterial.new()
+		_card_material.shader = Shader.new()
+		_card_material.shader.code = CARD_SHADER
+	var matrix: Basis = style["to_screen"]
+	var away := Vector2(matrix.x.z, matrix.y.z) / (matrix * Vector3(center.x, center.y, 1.0)).z * weight
+	var middle := sprite.get_rect().get_center()
+	var item := sprite.get_canvas_item()
+	RenderingServer.canvas_item_set_material(item, _card_material.get_rid())
+	RenderingServer.canvas_item_set_instance_shader_parameter(item, "bend", Vector4(middle.x, middle.y, away.dot(sprite.transform.x), away.dot(sprite.transform.y)))

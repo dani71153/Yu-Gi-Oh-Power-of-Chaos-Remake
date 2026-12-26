@@ -292,9 +292,11 @@ func hand_layout() -> Array:
 
 ## Camara elegida para el duelo; vacia = mesa plana.
 func camera_layout() -> Dictionary:
-	if camera != "custom": return DuelCamera.fixed(camera)
-	if camera_tilt == 0.0 and camera_turn == 0.0: return {}
-	return DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
+	var layout := {}
+	if camera != "custom": layout = DuelCamera.fixed(camera)
+	elif camera_tilt != 0.0 or camera_turn != 0.0: layout = DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
+	if not layout.is_empty(): layout["exact"] = game == "kaiba"
+	return layout
 
 ## Mesas entre las que elige el juego cargado.
 func fields() -> Array:

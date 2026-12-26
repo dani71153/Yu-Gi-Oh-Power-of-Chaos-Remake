@@ -101,6 +101,7 @@ func _add_thumbnail(preset: String, field: Texture2D) -> void:
 
 func _apply() -> void:
 	DuelCamera.style = DuelCamera.custom(_values["tilt"], _values["turn"], _shadow)
+	DuelCamera.style["exact"] = LauncherSettings.game == "kaiba"
 	(_field.get_node("Screen") as ColorRect).material.set_shader_parameter("to_table", DuelCamera.style["to_table"])
 	super()
 
