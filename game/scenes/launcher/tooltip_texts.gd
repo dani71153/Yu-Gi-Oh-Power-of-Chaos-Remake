@@ -290,6 +290,22 @@ const COPY := {
 		"Duelli di Yugi e Kaiba, con l'attacco Moderno: alcuni mostri colpiscono a modo loro. Completo fa uscire la figura dalla carta; Breve cambia solo il colpo; Automatico la mostra la prima volta in ogni duello.",
 		"遊戯と海馬のデュエル（攻撃「モダン」）：一部のモンスターが独自の攻撃をします。「完全」はカードから姿が現れ、「短縮」は一撃だけ変わり、「自動」は各デュエルの初回だけ姿を見せます。",
 	],
+	"table_width": [
+		"Duelos de Kaiba, con la cámara inclinada y el aspecto Estirado: ese aspecto ensancha la mesa y aplasta las cartas. 10 % menos: las del rival recuperan parte de su altura y las tuyas quedan casi naturales. 18 % menos: las del rival, casi naturales; las tuyas, algo alargadas, y la mesa, más pequeña. Completo: la mesa a todo lo ancho.",
+		"Kaiba duels, with a tilted camera and the Stretched aspect: that aspect widens the table and flattens the cards. 10% less: the opponent's cards regain part of their height and yours look almost natural. 18% less: the opponent's look almost natural, yours slightly long, and the table is smaller. Full: the table at full width.",
+		"Kaiba-Duelle, mit geneigter Kamera und gestrecktem Bild: Die Streckung macht den Tisch breiter und die Karten flacher. 10 % weniger: Die Karten des Gegners werden wieder höher, deine wirken fast natürlich. 18 % weniger: Die des Gegners wirken fast natürlich, deine etwas lang, und der Tisch ist kleiner. Voll: der Tisch in ganzer Breite.",
+		"Duels de Kaiba, avec la caméra inclinée et l'image étirée : l'étirement élargit la table et aplatit les cartes. 10 % de moins : celles du rival retrouvent une partie de leur hauteur, les vôtres semblent presque naturelles. 18 % de moins : celles du rival sont presque naturelles, les vôtres un peu longues, et la table plus petite. Complète : toute la largeur.",
+		"Duelli di Kaiba, con la telecamera inclinata e l'immagine allargata: quell'aspetto allarga il tavolo e schiaccia le carte. 10% in meno: quelle del rivale riacquistano altezza e le tue sembrano quasi naturali. 18% in meno: quelle del rivale quasi naturali, le tue un po' allungate e il tavolo più piccolo. Intera: il tavolo a tutta larghezza.",
+		"海馬のデュエル（傾いたカメラ、画面「引き伸ばし」）：引き伸ばすとテーブルが広がり、カードがつぶれて見えます。「10%」狭くすると相手のカードの高さが戻り、自分のカードもほぼ自然です。「18%」では相手のカードがほぼ自然になり、自分のカードは少し縦長、テーブルは小さめです。「フル」はいっぱいの幅です。",
+	],
+	"deck_look": [
+		"Duelos de Kaiba, con la cámara inclinada: cómo se ven el mazo, el cementerio y las fusiones. Bloque: un montón con altura real, con el canto de las cartas al frente. Bandeja: además descansa en una bandeja de acero con luces que lo inclina hacia ti. Original: la pila del juego.",
+		"Kaiba duels, with a tilted camera: how the deck, the Graveyard and the fusions look. Block: a stack with real height, showing the front edge of the cards. Tray: it also rests on a steel tray with lights that tilts it toward you. Original: the game's own pile.",
+		"Kaiba-Duelle, mit geneigter Kamera: so sehen Deck, Friedhof und Fusionen aus. Block: ein Stapel mit echter Höhe, vorne sieht man die Kartenkanten. Schale: Er liegt zusätzlich in einer beleuchteten Stahlschale, die ihn zu dir neigt. Original: der Stapel des Spiels.",
+		"Duels de Kaiba, avec la caméra inclinée : l'aspect du deck, du Cimetière et des fusions. Bloc : une pile avec une vraie hauteur, la tranche des cartes devant. Plateau : elle repose en plus sur un plateau d'acier lumineux qui l'incline vers vous. Original : la pile du jeu.",
+		"Duelli di Kaiba, con la telecamera inclinata: l'aspetto di deck, Cimitero e fusioni. Blocco: una pila con altezza reale, con il bordo delle carte davanti. Vassoio: poggia inoltre su un vassoio d'acciaio con luci che la inclina verso di te. Originale: la pila del gioco.",
+		"海馬のデュエル（傾いたカメラ）：デッキ、墓地、融合デッキの見た目です。「ブロック」は本物の高さがあり、手前にカードの側面が見えます。「トレイ」はさらに光る鋼のトレイに載り、こちらへ傾きます。「オリジナル」は元のゲームの山札です。",
+	],
 	"direct_look": [
 		"Duelos de Kaiba, con el ataque Moderno: dónde cae un ataque directo. En la mesa: el golpe del monstruo revienta el suelo de quien lo recibe, y se cierra solo. Mesa y pantalla: además se agrietan los bordes de la pantalla si te pegan a ti. Pantalla rota: se rompe la pantalla en cada golpe. El que acaba el duelo la rompe siempre.",
 		"Kaiba duels, with the Modern attack: where a direct attack lands. On the table: the monster's blow bursts the floor of the player it hits, then the floor closes by itself. Table and screen: the edges of the screen crack too when you are the one hit. Broken screen: every hit shatters the screen. The hit that ends the duel always does.",

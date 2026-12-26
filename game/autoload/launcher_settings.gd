@@ -68,6 +68,14 @@ var monster_attacks := "auto"
 ## bordes de la pantalla, o la pantalla rota de siempre.
 const DIRECT_LOOKS := ["table", "lens", "glass"]
 var direct_look := "table"
+## Duelo de Kaiba con la camara inclinada: mazo, cementerio y fusion como un bloque, en una bandeja de
+## acero (duel_pile_kaiba.gd) o con la pila original.
+const DECK_LOOKS := ["block", "tray", "original"]
+var deck_look := "block"
+## Duelo de Kaiba con la camara inclinada y el aspecto "stretch", que ensancha un 33 %: parte del ancho
+## que conserva la mesa, para que sus cartas no se vean tan aplastadas.
+const TABLE_WIDTHS := {"full": 1.0, "snug": 0.9, "slim": 0.82}
+var table_width := "full"
 ## Duelo de Yugi: sellos y energia de los sacrificios (duel_tribute_fx.gd) y remolino de la fusion
 ## (duel_fusion_fx.gd), o las animaciones originales.
 const SHAKES := ["strong", "soft", "off"]
@@ -227,6 +235,10 @@ func reload_preferences() -> void:
 	if monster_attacks not in MONSTER_ATTACKS: monster_attacks = "auto"
 	direct_look = str(config.get_value("launcher", "direct_look", "table"))
 	if direct_look not in DIRECT_LOOKS: direct_look = "table"
+	deck_look = str(config.get_value("launcher", "deck_look", "block"))
+	if deck_look not in DECK_LOOKS: deck_look = "block"
+	table_width = str(config.get_value("launcher", "table_width", "full"))
+	if table_width not in TABLE_WIDTHS: table_width = "full"
 	shake = str(config.get_value("launcher", "shake", "strong"))
 	if shake not in SHAKES: shake = "strong"
 	slam_force = int(config.get_value("launcher", "slam_force", 100))
@@ -295,7 +307,12 @@ func camera_layout() -> Dictionary:
 	var layout := {}
 	if camera != "custom": layout = DuelCamera.fixed(camera)
 	elif camera_tilt != 0.0 or camera_turn != 0.0: layout = DuelCamera.custom(camera_tilt, camera_turn, camera_shadow)
-	if not layout.is_empty(): layout["exact"] = game == "kaiba"
+	return layout if layout.is_empty() else fit_camera(layout)
+
+## Lo que Kaiba añade a una camara inclinada: la perspectiva exacta de las cartas y el ancho de la mesa.
+func fit_camera(layout: Dictionary) -> Dictionary:
+	if game == "kaiba" and aspect == "stretch" and table_width != "full": layout = DuelCamera.narrowed(layout, TABLE_WIDTHS[table_width])
+	layout["exact"] = game == "kaiba"
 	return layout
 
 ## Mesas entre las que elige el juego cargado.
@@ -370,6 +387,8 @@ func save_preferences() -> void:
 	config.set_value("launcher", "attack_arrow", attack_arrow)
 	config.set_value("launcher", "monster_attacks", monster_attacks)
 	config.set_value("launcher", "direct_look", direct_look)
+	config.set_value("launcher", "deck_look", deck_look)
+	config.set_value("launcher", "table_width", table_width)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "slam_force", slam_force)
 	config.set_value("launcher", "card_hop", card_hop)

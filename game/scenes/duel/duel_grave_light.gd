@@ -106,7 +106,8 @@ func _filled(trip: Dictionary) -> bool:
 ## Carta en la cima del cementerio, en pantalla.
 func _grave_quad(p: int) -> PackedVector2Array:
 	var count := int(veil[p].get("count", _visual.table.piles[p][DuelMem.LOC_GRAVE]["count"])) + 1
-	var at := preload("res://scenes/duel/classic_pile.gd").object_position(p, DuelMem.LOC_GRAVE, count - 1, count)
+	if _visual.piles != null: _visual.piles.expect(p, DuelMem.LOC_GRAVE)
+	var at: Vector2 = _visual.pile_spot(p, DuelMem.LOC_GRAVE, count - 1, count)
 	return _quad({"at": at, "roll": PI if p == 1 else 0.0})
 
 

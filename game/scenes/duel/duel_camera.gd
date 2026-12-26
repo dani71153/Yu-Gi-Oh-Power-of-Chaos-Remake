@@ -28,6 +28,7 @@ const CUSTOM_PRESETS := {
 const STAND_FROM := 10.0
 const STAND_UPRIGHT := 44.0
 const STAND_Y := 45.0             # linea de la mesa sobre la que se apoya
+const LEAN := 56.0                # inclinacion real que se supone a STYLES (duel_forge_kaiba.gd)
 const STAND_SCALE := 0.62         # tamaño maximo de sus cartas respecto a HAND_SIZE
 const FRAME := Rect2(248.7, 50.0, 548.8, 502.7)
 ## Marco del tablero en las imagenes fie_*: entre FAR_Y y NEAR_Y, centrado en CENTER_X.
@@ -112,7 +113,7 @@ void fragment() {
 ## Camara activa o vacia (mesa plana). La fija cada pantalla de duelo con fixed() o custom():
 ## `to_screen` y `to_table` son homografias sobre (x, y, 1); `stand`, si existe, lleva a pantalla
 ## el plano vertical de la mano del rival, (x de la mesa, altura, 1), y `from_stand` es su inversa.
-## `shadow`: esa mano proyecta sombra.
+## `shadow`: esa mano proyecta sombra. `up` es lo que suma a `to_screen` cada unidad de altura.
 static var style: Dictionary = {}
 
 ## Contenedores cuyos hijos se proyectan salvo los marcados con la meta "flat".
@@ -141,7 +142,24 @@ static func fixed(key: String) -> Dictionary:
 	var slope := (near - far) / depth
 	var to_screen := Basis(Vector3(1, 0, 0), Vector3(CENTER_X * b, slope + far * b, b),
 		Vector3(CENTER_X * (a - 1.0), far * a - slope * FAR_Y, a))
-	return {"to_screen": to_screen, "to_table": to_screen.inverse()}
+	return {"to_screen": to_screen, "to_table": to_screen.inverse(), "up": _upright(to_screen)}
+
+
+## La altura sobre la mesa que corresponde a una homografia, si la camara se inclina LEAN grados.
+static func _upright(h: Basis) -> Vector3:
+	var slope := Vector2(h.x.z, h.y.z)
+	var r := slope.length()
+	var size := r / sin(deg_to_rad(LEAN))
+	var one := Vector2(h.x.x, h.x.y)
+	var two := Vector2(h.y.x, h.y.y)
+	var across := one * slope.y - two * slope.x
+	var focal := across.length() / (r * size)
+	var away := across.orthogonal().normalized()
+	if away.y > 0.0: away = -away
+	var middle := (one * slope.x + two * slope.y) / (r * r) - away * focal / tan(deg_to_rad(LEAN))
+	var seen := func(c: Vector3) -> Vector3: return Vector3((c.x - middle.x * c.z) / focal, -(c.y - middle.y * c.z) / focal, -c.z) / size
+	var up: Vector3 = (seen.call(h.y) as Vector3).cross(seen.call(h.x)) * size
+	return Vector3(up.x * focal - middle.x * up.z, -up.y * focal - middle.y * up.z, -up.z)
 
 
 ## Camara con la inclinacion y el giro dados, encajada en el hueco del campo.
@@ -179,12 +197,25 @@ static func custom(tilt: float, turn: float, shadow := true) -> Dictionary:
 	sx = minf(sx, sy * 1.15)
 	var fit := Basis(Vector3(sx, 0, 0), Vector3(0, sy, 0), Vector3(
 		lerpf(middle.x, 515.0, ease) - sx * box.get_center().x, lerpf(FRAME.end.y, 532.0, ease) - sy * box.end.y, 1))
-	var result := {"to_screen": fit * table}
+	var result := {"to_screen": fit * table, "up": fit * see.call(0.0, 0.0, 1.0, 0.0)}
 	result["to_table"] = result["to_screen"].inverse()
 	if tilt >= STAND_FROM:
 		result["stand"] = fit * stand
 		result["from_stand"] = result["stand"].inverse()
 		result["shadow"] = shadow
+	return result
+
+
+## La misma camara con la mesa a `wide` de su ancho; su altura no cambia.
+static func narrowed(layout: Dictionary, wide: float) -> Dictionary:
+	var squeeze := Basis(Vector3(wide, 0, 0), Vector3(0, 1, 0), Vector3(CENTER_X * (1.0 - wide), 0, 1))
+	var result := layout.duplicate()
+	result["to_screen"] = squeeze * layout["to_screen"]
+	result["to_table"] = result["to_screen"].inverse()
+	result["up"] = squeeze * layout["up"]
+	if layout.has("stand"):
+		result["stand"] = squeeze * layout["stand"]
+		result["from_stand"] = result["stand"].inverse()
 	return result
 
 
@@ -196,6 +227,13 @@ static func map(matrix: Basis, p: Vector2) -> Vector2:
 ## Mesa plana -> pantalla.
 static func project(p: Vector2) -> Vector2:
 	return p if style.is_empty() else map(style["to_screen"], p)
+
+
+## Lo mismo para un punto a `height` sobre la mesa.
+static func raised(p: Vector2, height: float) -> Vector2:
+	if style.is_empty(): return p
+	var h: Vector3 = style["to_screen"] * Vector3(p.x, p.y, 1.0) + style["up"] * height
+	return Vector2(h.x, h.y) / h.z
 
 
 ## Pantalla -> mesa plana.

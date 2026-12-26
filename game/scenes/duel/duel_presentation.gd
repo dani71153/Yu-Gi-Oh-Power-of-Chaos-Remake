@@ -30,6 +30,7 @@ var dropped: Dictionary = {}
 ## Aviso (casilla, boca abajo, soltada) al empezar a jugarse una carta de la mano propia.
 var on_hand_play := Callable()
 ## Animacion de robo (LauncherSettings.DRAW_STYLES); la dibuja duel_draw_fx.gd. "original" = 410030.
+var piles: Node2D                  # duel_pile_kaiba.gd; sin el, classic_pile.gd
 var draw_style := "original"
 ## "modern": el ataque lo dibuja duel_attack_fx.gd (LauncherSettings.ATTACK_STYLES).
 var attack_style := "original"
@@ -312,7 +313,12 @@ func pile_object_position(p: int, loc: int, index: int) -> Vector2:
 		return DuelGeometry.JOEY_EXCLUDED[p] if game == "joey" else DuelGeometry.location(p, loc)
 	var count := int(table.piles[p][loc]["count"])
 	if game == "joey": return preload("res://scenes/duel/joey_pile.gd").object_position(p, loc, index, count)
-	return preload("res://scenes/duel/classic_pile.gd").object_position(p, loc, index, count)
+	return pile_spot(p, loc, index, count)
+
+## Lo mismo si el monton tuviera `count` cartas.
+func pile_spot(p: int, loc: int, index: int, count: int) -> Vector2:
+	if piles != null: return piles.spot(p, loc, index, count)
+	return ClassicPile.object_position(p, loc, index, count)
 
 func enqueue(e: Dictionary, duel: Duel) -> void:
 	var kind: String = e.get("kind", "")
@@ -1891,6 +1897,7 @@ func _begin_objects() -> void:
 			active["from_pos"] = pile_object_position(src[0], src[1], src[2])
 		if dst[1] in [12, 13, 14] or (game == "joey" and dst[1] == DuelMem.LOC_BANISH):
 			active["to_pos"] = pile_object_position(dst[0], dst[1], dst[2])
+			if piles != null: piles.expect(dst[0], dst[1])
 		if active.get("instant", false): active["from_pos"] = active["to_pos"]
 		var from_drop: bool = not dropped.is_empty() and src[0] == 0 and src[1] == DuelMem.LOC_HAND \
 				and int(src[2]) < table.hand[0].size() and is_same(table.hand[0][src[2]], dropped["object"])

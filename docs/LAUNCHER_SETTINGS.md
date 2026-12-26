@@ -67,6 +67,13 @@ esquina superior; el selector redundante del panel se ha retirado.
   una carta propia no cuenta como golpe. Al recuperar LP una línea de luz lo repara
   (`duel_field_damage_kaiba.gd`). Los mapas y la maquinaria los dibujan `tools/field_damage_kaiba.py`
   y `tools/field_damage_kaiba.gd`. Quien tenía apagado el daño empieza en Original.
+- **Ancho de la mesa** (`table_width`, solo Kaiba, pestaña Mesa; con la cámara inclinada y el aspecto
+  Estirado): Completo (el de por defecto), 10 % menos o 18 % menos. Estirado ensancha la mesa un 33 % y
+  aplasta las cartas; una mesa más estrecha les devuelve altura. La mano, los LP y los menús no cambian.
+- **Mazo** (`deck_look`, solo Kaiba, pestaña Mesa; con la cámara inclinada): Bloque (el de por defecto:
+  el mazo, el cementerio y las fusiones son un montón con altura real y se ve el canto de las cartas),
+  Bandeja (además descansan en una bandeja de acero con luces que los inclina hacia ti) u Original (la
+  pila del juego). Con la cámara original se ve siempre la pila del juego (`duel_pile_kaiba.gd`).
 - **Panel de carta** (Yugi y Kaiba): Ficha, Carta grande u Original (`duel_card_panel.gd`). Los
   modernos enseñan ATK y DEF en grande, en verde o rojo si en el campo han cambiado, y los LP en
   recuadros (`DuelLifePoints.modern`). El tutorial y la demo conservan el original porque
@@ -78,7 +85,7 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Barra de fases** (solo Kaiba, pestaña Mesa): A juego con el panel, Cápsula, Raíl, Pista de datos,
   Separada o Junta. Las tres nuevas caben en el pasillo central sin tocar las casillas
   (`duel_phase_kaiba.gd`). Yugi conserva la suya.
-- **Menú de fusión** (solo Kaiba, pestaña Mesa; en PC): Consola (el de por defecto: el monstruo en
+- **Menú de fusión** (solo Kaiba, pestaña Duelo; en PC): Consola (el de por defecto: el monstruo en
   grande con sus materiales conectados y las demás fusiones debajo), Reactor (las fusiones giran como
   hologramas sobre la mesa) u Original. Con los dos nuevos, un visor arriba enseña los materiales que
   llevas y solo quedan encendidas las cartas que sirven (`duel_fusion_menu.gd`,

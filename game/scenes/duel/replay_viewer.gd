@@ -120,6 +120,7 @@ var _special_fx: Node2D            # duel_special_kaiba.gd
 var _fusion_fx: Node2D              # duel_fusion_fx.gd
 var _spell_fx: Node2D               # duel_spell_fx.gd
 var _aids: Node2D                   # duel_aids.gd
+var _piles: Node2D                  # duel_pile_kaiba.gd
 var _damage_seen := {}              # golpes ya dibujados
 var _blocked_zones: Node2D
 var _card_stats: DuelCardStats
@@ -161,6 +162,12 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 		_aids.stats = _card_stats
 		_aids._visual = _visual
 	_card_stats.hides_at = func(pos: Vector2) -> bool: return _visual.hides(pos)
+	if game == "kaiba" and LauncherSettings.deck_look != "original" and DuelCamera.enabled() and _allows_modern_panel():
+		if _piles == null:
+			_piles = load("res://scenes/duel/duel_pile_kaiba.gd").new(LauncherSettings.deck_look)
+			add_child(_piles)
+			move_child(_piles, _board.get_index())
+		_visual.piles = _piles
 	_visual_event_pos = 0
 	_visual.reset(_duel)
 	if _field_visual != null: _field_visual.reset(_duel, game)
@@ -272,7 +279,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 func _table_nodes() -> Array:
 	var field: Node = _field_visual
 	while field.get_parent() != self: field = field.get_parent()
-	return [field, _board, _visual, _card_stats, _attack_fx]
+	return [field, _board, _visual, _card_stats, _attack_fx, _piles]
 
 
 ## La capa de animacion de Yugi o su version de Kaiba (Pen de Kaiba, K13).
@@ -1266,6 +1273,7 @@ func _redraw() -> void:
 		# por tick en pruebas manuales y al avanzar varias animaciones por fotograma.
 		c.free()
 	_hand_sprites.clear()
+	if _piles != null: _piles.begin()
 	var m := _duel.m
 	var table := _table()
 	var rival_face_up: bool = _visual == null or _visual.hand_face_up(1)
@@ -1297,13 +1305,13 @@ func _redraw() -> void:
 		var fusion: Dictionary = table.piles[p][DuelMem.LOC_FUSION]
 		if int(fusion["count"]) > 0:
 			# Jo44c3e0 ->43c550(p,12,0): existe desde la construccion de la mesa.
-			var fusion_top := _pile_position(p, DuelMem.LOC_FUSION, int(fusion["count"]))
-			_pile_top_card(p, DuelMem.LOC_FUSION, fusion, fusion_top)
+			var fusion_top := _pile(p, DuelMem.LOC_FUSION, fusion, int(fusion["count"]))
 			_register_card(fusion_top, CARD_SIZE, p, 12, int(fusion["count"]) - 1, int(fusion["top"]), p == 0)
 		var deck: Dictionary = table.piles[p][DuelMem.LOC_DECK]
 		var deck_height := DuelCardTable.ClassicPile.visible_count(deck)
+		if _piles != null and deck_height <= 0 and int(deck["count"]) > 0: _pile(p, DuelMem.LOC_DECK, deck, 0)
 		if deck_height > 0:
-			_pile_top_card(p, DuelMem.LOC_DECK, deck, _pile_position(p, DuelMem.LOC_DECK, deck_height))
+			_pile(p, DuelMem.LOC_DECK, deck, deck_height)
 			# El brillo giratorio del cementerio rival alcanza los dígitos del mazo.
 			var counter_layer := 0
 			if _visual != null and _visual.active.get("mode") == "card_effect" \
@@ -1315,8 +1323,7 @@ func _redraw() -> void:
 		if _attack_fx != null and _attack_fx.light != null and not _attack_fx.light.veil[p].is_empty():
 			grave = grave.merged(_attack_fx.light.veil[p], true)
 		if int(grave["count"]) > 0:
-			var grave_top := _pile_position(p, DuelMem.LOC_GRAVE, int(grave["count"]))
-			_pile_top_card(p, DuelMem.LOC_GRAVE, grave, grave_top)
+			var grave_top := _pile(p, DuelMem.LOC_GRAVE, grave, int(grave["count"]))
 			_register_card(grave_top, CARD_SIZE, p, 14, int(grave["count"]) - 1, int(grave["top"]), true)
 			_count(JoeyPile.base_position(p, 14) if game == "joey" else DuelGeometry.GRAVE[p], int(grave["count"]))
 		if game == "kaiba" and int(table.piles[p][DuelMem.LOC_BANISH]["count"]) > 0:
@@ -1372,6 +1379,7 @@ func _redraw() -> void:
 			for i in hand_n:
 				if not table.hand[p][i].has("moving"):
 					_register_hand_card(p, i, hand_n, int(table.hand[p][i]["card"]), known, false)
+	if _piles != null: _piles.finish()
 	if rival_visibility_changed:
 		if not rival_face_up and _preview_from_rival_hand: _set_preview(-1)
 		var hover := _hit_card(_pointer_pos)
@@ -1402,6 +1410,17 @@ func _draw_joey_trap_type(p: int, z: int, center: Vector2) -> void:
 	icon.region_rect = Rect2((race - 1) * cell.x, 0, cell.x, cell.y)
 	icon.position = center - CARD_SIZE * (0.5 if p == 0 else -0.5)
 	_board.add_child(icon)
+
+
+## Un monton con `count` cartas a la vista. Devuelve el centro de la de encima.
+func _pile(p: int, loc: int, pile: Dictionary, count: int) -> Vector2:
+	if _piles == null:
+		var center := _pile_position(p, loc, count)
+		_pile_top_card(p, loc, pile, center)
+		return center
+	var top: Vector2 = _piles.spot(p, loc, 0 if loc == DuelMem.LOC_DECK else 1, count)
+	_piles.put(p, loc, pile, count, _visual.hides(top))
+	return top
 
 
 func _pile_top_card(p: int, loc: int, pile: Dictionary, center: Vector2) -> void:
