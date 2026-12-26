@@ -9,6 +9,7 @@ extends "res://scenes/duel/duel_machine_crew_kaiba.gd"
 const Cards := preload("res://scenes/duel/duel_monsters_cards_kaiba.gd")
 const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
 const Core := preload("res://scenes/duel/duel_monsters_core_kaiba.gd")
+const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
 
 const HEAD := 20                   # Exodia the Forbidden One
 const PIECES := [20, 18, 16, 17, 19]   # en el orden de las esquinas de la camara, desde arriba
@@ -417,8 +418,10 @@ func _shield(foe: Array) -> int:
 			texture = _card_texture(int(object["card"]), bool(object.get("face", true)))
 			roll = rest["roll"] - (PI if not turned.is_empty() else 0.0)
 	var tone: Color = SHIELDS[int(_it["card"])]
-	var work := _raise("dome", func() -> RefCounted: return Core.Dome.new(families.forge, place, to, texture, roll, tone), INF, Core.Dome.ENDS, [[0.05, "card_move"], [0.26, "equip"]] + ([[0.76, "attack"]] if to != Vector2.INF else []), 0.0, 1.0, turned)
-	return _ticks(work, Core.Dome.FREE)
+	# Cada guardian tiene el suyo (K26); los demas, la cupula.
+	var type: GDScript = {370: Guard.Thunder, 371: Guard.Cyclone, 372: Guard.Tide}.get(int(_it["card"]), Core.Dome)
+	var work := _raise("dome", func() -> RefCounted: return type.new(families.forge, place, to, texture, roll, tone), INF, type.ENDS, [[0.05, "card_move"], [0.26, "equip"]] + ([[0.76, "attack"]] if to != Vector2.INF else []), 0.0, 1.0, turned)
+	return _ticks(work, type.FREE)
 
 
 ## El monstruo de esa casilla reparte fuerza: `cells` son [p, z, 1 o -1].

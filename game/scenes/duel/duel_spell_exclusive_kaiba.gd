@@ -10,6 +10,9 @@ extends "res://scenes/duel/duel_machine_crew_kaiba.gd"
 const Break := preload("res://scenes/duel/duel_machines_break_kaiba.gd")
 const Rule := preload("res://scenes/duel/duel_machines_rule_kaiba.gd")
 const Trade := preload("res://scenes/duel/duel_machines_trade_kaiba.gd")
+const Erase := preload("res://scenes/duel/duel_machines_erase_kaiba.gd")
+const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
+const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
 
 const CARDS := {
 	1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
@@ -22,6 +25,14 @@ const CARDS := {
 	1064: "turn", 1177: "turn", 1072: "turn", 349: "turn", 970: "clamp",
 	1154: "signal", 1033: "signal", 1180: "signal", 1066: "signal", 1078: "signal", 1063: "signal", 1069: "signal",
 	1528: "letters", 1541: "letters", 1542: "letters", 1543: "letters", 1544: "letters"}
+## Las que destruyen una carta y no usan la jaula (K26): el satelite, las cuchillas, el acido o el cepo.
+const CUTTERS := {1157: "satellite", 1158: "satellite", 1037: "satellite", 655: "satellite", 1211: "knives", 684: "acid", 681: "jaws"}
+const CUTTER_CUES := {"cage": [[0.05, "card_move"], [0.26, "equip"], [0.70, "attack"], [1.30, "card_normal_brake"]],
+	"satellite": [[0.05, "card_move"], [0.30, "cursor"], [0.74, "attack"], [0.98, "card_normal_brake"]],
+	"knives": [[0.05, "card_move"], [0.32, "equip"], [0.78, "attack"], [1.14, "card_normal_brake"]],
+	"acid": [[0.02, "cursor"], [0.18, "equip"], [0.56, "card_move"], [1.14, "card_normal_brake"]],
+	"jaws": [[0.05, "card_move"], [0.28, "equip"], [0.80, "card_attacked_brake"]]}
+const WALLED := [1028, 1029, 1030, 1031]   # las que anulan pagando un coste: cortafuegos en vez de bobinas
 const DUSTER := 671
 const DESTINY := 1067
 const EXTERMINATION := 1158
@@ -126,7 +137,7 @@ func _aim(event: Dictionary, p: int) -> int:
 	var from: Vector2 = _it["at"]
 	var work := {}
 	match str(_it["kind"]):
-		"cage": work = _raise_cage(at)
+		"cage": work = _raise_cage(at, _rest(p, z, _visual.table.field[p][z])["roll"])
 		"ring": work = _raise("ring", func() -> RefCounted: return Break.Collar.new(families.forge, at, from, [_capsule(0), _capsule(1)]), Break.Collar.HOLD, Break.Collar.ENDS, [[0.05, "card_move"], [0.46, "equip"], [0.76, "cursor"], [0.96, "cursor"], [1.16, "card_attacked_brake"]])
 		"steal", "scan": work = _raise_drone(at)
 		"tailor":
@@ -152,7 +163,7 @@ func _move(event: Dictionary, p: int) -> int:
 	if event.has("zone"):
 		# La carta que apagaron las bobinas se va.
 		var coils := _aimed(p, int(event["zone"]))
-		if coils.get("kind", "") == "coils": return _claim(event, _go_on(coils, Rule.Coils.FREE))
+		if coils.get("kind", "") == "coils": return _claim(event, _go_on(coils, coils["free"]))
 	if _it.is_empty(): return 0
 	match str(_it["kind"]):
 		"sweep":
@@ -161,8 +172,8 @@ func _move(event: Dictionary, p: int) -> int:
 			if kind == "field_to_banish":
 				event.erase("banish_after")
 				var work := _cut(p, int(event["zone"]), DuelMem.LOC_BANISH)
-				work["cues"].append([Break.Cage.FREE - 0.1, "ignore"])
-				return _claim(event, _ticks(work, Break.Cage.FREE))
+				work["cues"].append([_cutter().FREE - 0.1, "ignore"])
+				return _claim(event, _ticks(work, _cutter().FREE))
 		"steal", "tailor":
 			if kind == "cmd84": return _carry_equip(event)
 			if kind == "zone_move": return _carry(event)
@@ -186,7 +197,7 @@ func fell(p: int, z: int) -> int:
 	var work := _aimed(p, z)
 	if work.get("kind", "") == "coils":
 		_spend(p, z, object)
-		_visual.wait_for(_go_on(work, Rule.Coils.FREE))
+		_visual.wait_for(_go_on(work, work["free"]))
 		return 2
 	if _it.is_empty(): return 0
 	# Quien ataca espera en el aire: lo rompe su capa.
@@ -197,10 +208,11 @@ func fell(p: int, z: int) -> int:
 		"sweep": _visual.wait_for(_sweep(p, z, true))
 		"cage":
 			if z > 4 and int(_it["card"]) != EXTERMINATION: return 0
-			var last := _cut(p, z, DuelMem.LOC_GRAVE)
-			if int(_it["card"]) == EXILE:
-				for other: Array in _same_kind(object): last = _cut(other[0], other[1], DuelMem.LOC_GRAVE, -0.12 * other[2])
-			_visual.wait_for(_ticks(last, Break.Cage.FREE))
+			var more := _same_kind(object) if int(_it["card"]) == EXILE else []
+			var last := _cut(p, z, DuelMem.LOC_GRAVE, 0.0 if more.is_empty() else -0.01)
+			if not more.is_empty():
+				for other: Array in more: last = _cut(other[0], other[1], DuelMem.LOC_GRAVE, -0.12 * other[2])
+			_visual.wait_for(_ticks(last, _cutter().FREE))
 		"ring":
 			if work.get("kind", "") != "ring": return 0
 			var info := _info(p, z, object)
@@ -221,7 +233,7 @@ func _retire(work: Dictionary) -> void:
 	match str(work["kind"]):
 		"drone": work["t"] = maxf(float(work["t"]), Trade.Drone.LEAVES)
 		"coils":
-			work["lay"] = Rule.Coils.FREE
+			work["lay"] = work["free"]
 			if work["rig"] != null: work["rig"].stays = true
 		"plates": pass
 		"printer":
@@ -275,9 +287,30 @@ func _waits(work: Dictionary, real: float) -> void:
 	if work["kind"] == "drone" and work["rig"] != null: work["rig"].calm = move_toward(work["rig"].calm, 0.25 if work["idle"] > 0.4 else 1.0, real * 2.5)
 
 
-func _raise_cage(at: Vector2, start := 0.0) -> Dictionary:
+## La maquina que destruye con esta carta. Todas tienen HOLD, FREE y ENDS.
+func _cutter() -> GDScript:
+	match str(CUTTERS.get(int(_it["card"]), "")):
+		"satellite": return Erase.Satellite
+		"knives": return Erase.Knives
+		"acid": return Erase.Acid
+		"jaws": return Arms.Jaws
+	return Break.Cage
+
+
+## Señala una casilla; `roll` es como esta puesta la carta. `start` negativo: sale mas tarde, con otras.
+func _raise_cage(at: Vector2, roll: float, start := 0.0) -> Dictionary:
 	var from: Vector2 = _it["at"]
-	return _raise("cage", func() -> RefCounted: return Break.Cage.new(families.forge, at, from), Break.Cage.HOLD, Break.Cage.ENDS, [[0.05, "card_move"], [0.26, "equip"], [0.70, "attack"], [1.30, "card_normal_brake"]], start)
+	var which: String = CUTTERS.get(int(_it["card"]), "cage")
+	var forge: Forge = families.forge
+	var make := func() -> RefCounted:
+		match which:
+			"satellite": return Erase.Satellite.new(forge, at, from, roll, start < 0.0)
+			"knives": return Erase.Knives.new(forge, at, from, roll)
+			"acid": return Erase.Acid.new(forge, at, from, roll, families._ground())
+			"jaws": return Arms.Jaws.new(forge, at)
+		return Break.Cage.new(forge, at, from)
+	# El cepo cierra a lo ancho de la carta: gira con ella.
+	return _raise("cage", make, _cutter().HOLD, _cutter().ENDS, CUTTER_CUES[which], start, 1.0, [at, roll] if which == "jaws" else [])
 
 
 func _raise_drone(at: Vector2) -> Dictionary:
@@ -321,8 +354,13 @@ func _cut(p: int, z: int, goes: int, start := 0.0) -> Dictionary:
 	var object: Dictionary = _visual.table.field[p][z]
 	var info := _info(p, z, object, goes)
 	var work := _aimed(p, z)
-	if work.get("kind", "") != "cage": work = _raise_cage(info["at"], start)
-	_dress(work, func(rig: RefCounted) -> void: rig.take(info["texture"], info["roll"], info["tomb"]))
+	if work.get("kind", "") != "cage": work = _raise_cage(info["at"], info["roll"], start)
+	_dress(work, func(rig: RefCounted) -> void:
+		if rig is Arms.Jaws:
+			rig.take(info["texture"], (info["tomb"] - info["at"]).rotated(-float(info["roll"])) + info["at"])
+			return
+		if "lost" in rig: rig.lost = goes == DuelMem.LOC_BANISH
+		rig.take(info["texture"], info["roll"], info["tomb"]))
 	_go_on(work, 0.0)
 	_spend(p, z, object)
 	_visual.table.revision += 1
@@ -378,13 +416,18 @@ func _negate(event: Dictionary, p: int, z: int) -> int:
 	if not entry.is_empty():
 		for work: Dictionary in _works:
 			if is_same(work["owner"], entry): _let_go(work)
-	return _claim(event, _ticks(_fry(p, z, object), Rule.Coils.HOLD))
+	var work := _fry(p, z, object)
+	return _claim(event, _ticks(work, work["hold"]))
 
 
 func _fry(p: int, z: int, object: Dictionary) -> Dictionary:
 	var info := _info(p, z, object)
 	var from: Vector2 = _it.get("at", info["at"])
-	var work := _raise("coils", func() -> RefCounted: return Rule.Coils.new(families.forge, info["at"], info["texture"], info["roll"], info["tomb"], from), Rule.Coils.HOLD, Rule.Coils.ENDS, [[0.05, "card_move"], [0.36, "attack"], [1.04, "card_attacked_brake"]])
+	var walled := int(_it.get("card", -1)) in WALLED
+	var type: GDScript = Guard.Firewall if walled else Rule.Coils
+	var cues := [[0.05, "card_move"], [0.30, "equip"], [0.64, "attack"], [1.14, "card_attacked_brake"]] if walled else [[0.05, "card_move"], [0.36, "attack"], [1.04, "card_attacked_brake"]]
+	var work := _raise("coils", func() -> RefCounted: return type.new(families.forge, info["at"], info["texture"], info["roll"], info["tomb"], from), type.HOLD, type.ENDS, cues)
+	work["free"] = type.FREE
 	work["cell"] = [p, z]
 	_hold(work, object)
 	# El rotulo de la cadena taparia la carta.
@@ -399,7 +442,7 @@ func _fool() -> void:
 		var other: Dictionary = _live[i]
 		if other["p"] == _it["p"] or not is_same(_visual.table.field[other["p"]][other["z"]], other["object"]): continue
 		var work := _fry(other["p"], other["z"], other["object"])
-		_visual.wait_for(_ticks(work, Rule.Coils.FREE))
+		_visual.wait_for(_ticks(work, work["free"]))
 		_let_go(work)
 		return
 
