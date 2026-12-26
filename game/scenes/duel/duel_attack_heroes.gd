@@ -7,7 +7,8 @@ extends "res://scenes/duel/duel_attack_elements.gd"
 ## La figura se recorta de la ilustracion de la carta instalada con su contorno (`OUTLINES`).
 
 ## internal_id de CardDB -> estrella
-const HEROES := {34: "mag", 21: "cal", 0: "dra", 37: "gai", 38: "cur", 36: "cha", 704: "tri", 40: "cel", 57: "kur"}
+const HEROES := {34: "mag", 21: "cal", 0: "dra", 37: "gai", 38: "cur", 36: "cha", 704: "tri", 40: "cel", 57: "kur",
+	2000: "dra", 2034: "mag", 1901: "kur"}   # las del juego de Kaiba, con otra ilustracion
 const HERO_TONES := {"mag": Color(0.75, 0.3, 1.0), "cal": Color(1.0, 0.92, 0.55), "dra": Color(0.45, 0.75, 1.0), "gai": Color(0.55, 0.68, 1.0),
 	"cur": Color(1.0, 0.47, 0.15), "cha": Color(1.0, 0.82, 0.45), "tri": Color(1.0, 0.35, 0.25), "cel": Color(0.45, 1.0, 0.68), "kur": Color(1.0, 0.75, 0.45)}
 ## Donde espera la figura antes del golpe, desde su sitio ante el rival (en tamaños de figura /167)
@@ -24,7 +25,7 @@ const HERO_END := [1.05, 0.6]           # segundos del golpe: completo y corto
 const LANCE := Vector2(-0.79, 0.61)     # las lanzas de Gaia, como en su ilustracion
 const LANCE_TONE := Color(0.62, 0.74, 1.0)
 const CELT_TONES := [Color(0.4, 1.0, 0.65, 0.4), Color(0.8, 1.0, 0.88, 0.9), Color.WHITE]
-const STAFF_TIP := Vector2(0.957, 0.452)    # punta del baculo de Dark Magician en su ilustracion
+const STAFF_TIP := {34: Vector2(0.957, 0.452), 2034: Vector2(0.757, 0.757)}   # el orbe del baculo de Dark Magician, en cada ilustracion
 ## Dark Magician ataca a distancia: espera junto a su propia carta (respecto a `_perch`, y su
 ## tamaño) y lanza una esfera negra en linea recta (Pen 201).
 const MAGE_SIDE := Vector2(-128, 22)
@@ -63,6 +64,16 @@ const CELTIC := [
 const KURIBOH := [
 	[0.854, 0.113, 0.786, 0.084, 0.733, 0.047, 0.699, 0.052, 0.653, 0.072, 0.609, 0.079, 0.605, 0.066, 0.644, 0.021, 0.644, 0.011, 0.547, 0.011, 0.545, 0.047, 0.500, 0.072, 0.484, 0.072, 0.406, 0.040, 0.369, 0.018, 0.333, 0.019, 0.333, 0.028, 0.367, 0.066, 0.369, 0.086, 0.249, 0.089, 0.146, 0.161, 0.102, 0.207, 0.102, 0.214, 0.150, 0.207, 0.152, 0.219, 0.069, 0.291, 0.010, 0.438, 0.010, 0.452, 0.017, 0.452, 0.044, 0.425, 0.056, 0.426, 0.032, 0.507, 0.032, 0.561, 0.046, 0.686, 0.053, 0.686, 0.062, 0.643, 0.074, 0.642, 0.069, 0.710, 0.097, 0.700, 0.107, 0.737, 0.115, 0.744, 0.146, 0.746, 0.178, 0.802, 0.187, 0.801, 0.198, 0.755, 0.210, 0.753, 0.238, 0.797, 0.284, 0.843, 0.286, 0.857, 0.270, 0.861, 0.258, 0.871, 0.258, 0.884, 0.231, 0.922, 0.229, 0.941, 0.265, 0.934, 0.263, 0.958, 0.275, 0.960, 0.311, 0.939, 0.323, 0.939, 0.319, 0.967, 0.351, 0.958, 0.399, 0.958, 0.420, 0.937, 0.452, 0.919, 0.468, 0.919, 0.471, 0.936, 0.480, 0.936, 0.500, 0.902, 0.519, 0.881, 0.530, 0.881, 0.531, 0.912, 0.549, 0.912, 0.556, 0.919, 0.581, 0.924, 0.613, 0.949, 0.644, 0.951, 0.701, 0.975, 0.699, 0.953, 0.752, 0.960, 0.754, 0.939, 0.770, 0.944, 0.787, 0.941, 0.787, 0.927, 0.764, 0.891, 0.759, 0.871, 0.731, 0.859, 0.733, 0.847, 0.771, 0.825, 0.786, 0.794, 0.800, 0.794, 0.803, 0.828, 0.810, 0.828, 0.870, 0.756, 0.888, 0.756, 0.895, 0.777, 0.902, 0.777, 0.930, 0.714, 0.941, 0.714, 0.948, 0.725, 0.957, 0.724, 0.959, 0.654, 0.953, 0.609, 0.943, 0.596, 0.941, 0.546, 0.955, 0.544, 0.996, 0.589, 1.000, 0.589, 1.000, 0.500, 0.980, 0.438, 0.952, 0.397, 0.932, 0.354, 0.920, 0.342, 0.915, 0.322, 0.930, 0.320, 0.985, 0.360, 0.992, 0.360, 0.992, 0.342, 0.936, 0.250, 0.824, 0.166, 0.826, 0.154, 0.899, 0.158, 0.899, 0.151],
 ]
+const MAGICIAN_KAIBA := [
+	[0.051, 0.181, 0.064, 0.210, 0.079, 0.227, 0.081, 0.250, 0.047, 0.270, 0.047, 0.277, 0.073, 0.283, 0.106, 0.312, 0.142, 0.323, 0.146, 0.327, 0.147, 0.379, 0.153, 0.383, 0.142, 0.437, 0.122, 0.451, 0.116, 0.465, 0.060, 0.461, 0.060, 0.468, 0.077, 0.477, 0.091, 0.477, 0.116, 0.504, 0.116, 0.526, 0.127, 0.536, 0.139, 0.589, 0.146, 0.596, 0.159, 0.596, 0.163, 0.602, 0.195, 0.602, 0.197, 0.582, 0.210, 0.577, 0.212, 0.557, 0.223, 0.546, 0.235, 0.546, 0.246, 0.554, 0.269, 0.551, 0.305, 0.570, 0.321, 0.585, 0.321, 0.596, 0.256, 0.662, 0.261, 0.711, 0.253, 0.730, 0.324, 0.751, 0.324, 0.855, 0.341, 0.850, 0.348, 0.843, 0.377, 0.844, 0.392, 0.876, 0.397, 0.919, 0.424, 0.952, 0.432, 0.952, 0.441, 0.959, 0.497, 0.961, 0.528, 0.934, 0.540, 0.934, 0.550, 0.944, 0.550, 0.951, 0.557, 0.958, 0.564, 0.958, 0.579, 0.928, 0.582, 0.898, 0.573, 0.893, 0.573, 0.866, 0.579, 0.860, 0.609, 0.860, 0.635, 0.867, 0.650, 0.893, 0.656, 0.893, 0.657, 0.806, 0.669, 0.806, 0.729, 0.844, 0.739, 0.844, 0.779, 0.863, 0.807, 0.865, 0.837, 0.875, 0.880, 0.878, 0.901, 0.885, 1.000, 0.886, 1.000, 0.783, 0.943, 0.777, 0.927, 0.770, 0.908, 0.770, 0.860, 0.757, 0.854, 0.751, 0.835, 0.748, 0.804, 0.715, 0.784, 0.705, 0.776, 0.694, 0.732, 0.695, 0.722, 0.685, 0.690, 0.684, 0.650, 0.664, 0.607, 0.655, 0.607, 0.643, 0.616, 0.635, 0.632, 0.596, 0.696, 0.516, 0.718, 0.497, 0.723, 0.485, 0.718, 0.447, 0.706, 0.429, 0.666, 0.395, 0.666, 0.381, 0.673, 0.379, 0.673, 0.372, 0.656, 0.340, 0.627, 0.303, 0.627, 0.289, 0.635, 0.276, 0.620, 0.259, 0.523, 0.203, 0.418, 0.210, 0.407, 0.198, 0.405, 0.158, 0.415, 0.125, 0.422, 0.118, 0.422, 0.108, 0.412, 0.098, 0.412, 0.089, 0.400, 0.068, 0.398, 0.036, 0.391, 0.026, 0.381, 0.026, 0.369, 0.014, 0.351, 0.013, 0.222, 0.014, 0.190, 0.034, 0.187, 0.138, 0.183, 0.141, 0.182, 0.174, 0.159, 0.174, 0.143, 0.168, 0.089, 0.168],
+	[0.226, 0.373, 0.246, 0.379, 0.240, 0.428, 0.209, 0.454, 0.215, 0.465, 0.375, 0.451, 0.375, 0.485, 0.361, 0.554, 0.293, 0.531, 0.215, 0.493, 0.186, 0.460, 0.195, 0.414],
+	[0.504, 0.399, 0.533, 0.405, 0.622, 0.454, 0.602, 0.503, 0.567, 0.563, 0.539, 0.563, 0.533, 0.471],
+]
+const KURIBOH_KAIBA := [
+	[0.781, 0.320, 0.762, 0.306, 0.719, 0.292, 0.719, 0.280, 0.732, 0.271, 0.731, 0.264, 0.675, 0.254, 0.606, 0.158, 0.602, 0.161, 0.612, 0.200, 0.610, 0.217, 0.597, 0.217, 0.574, 0.205, 0.527, 0.172, 0.511, 0.172, 0.425, 0.190, 0.331, 0.218, 0.326, 0.224, 0.361, 0.231, 0.362, 0.244, 0.316, 0.259, 0.273, 0.280, 0.261, 0.302, 0.239, 0.362, 0.212, 0.386, 0.192, 0.396, 0.218, 0.404, 0.219, 0.416, 0.182, 0.431, 0.203, 0.458, 0.203, 0.474, 0.170, 0.493, 0.206, 0.530, 0.205, 0.544, 0.187, 0.566, 0.162, 0.582, 0.162, 0.603, 0.150, 0.616, 0.111, 0.625, 0.110, 0.632, 0.129, 0.652, 0.153, 0.662, 0.153, 0.674, 0.146, 0.682, 0.150, 0.688, 0.176, 0.695, 0.192, 0.705, 0.193, 0.730, 0.238, 0.721, 0.252, 0.707, 0.328, 0.708, 0.329, 0.722, 0.309, 0.738, 0.308, 0.747, 0.339, 0.743, 0.410, 0.747, 0.411, 0.763, 0.400, 0.799, 0.438, 0.797, 0.441, 0.819, 0.484, 0.816, 0.491, 0.836, 0.498, 0.836, 0.531, 0.806, 0.547, 0.801, 0.577, 0.758, 0.593, 0.757, 0.616, 0.740, 0.630, 0.740, 0.642, 0.758, 0.636, 0.822, 0.650, 0.819, 0.672, 0.804, 0.683, 0.804, 0.696, 0.827, 0.703, 0.832, 0.729, 0.797, 0.741, 0.797, 0.751, 0.804, 0.756, 0.800, 0.764, 0.738, 0.762, 0.711, 0.739, 0.666, 0.728, 0.662, 0.731, 0.646, 0.742, 0.646, 0.746, 0.659, 0.755, 0.658, 0.788, 0.579, 0.788, 0.529, 0.809, 0.531, 0.812, 0.527, 0.796, 0.415, 0.796, 0.396, 0.807, 0.395, 0.808, 0.389],
+]
+## Las que cambian de dibujo. El contorno y, si los hay, los huecos entre los brazos.
+const OTHERS := {2034: MAGICIAN_KAIBA, 1901: KURIBOH_KAIBA}
 ## Desde que altura de la ilustracion se funde la figura por abajo
 const FADE_FROM := {"cal": 0.7, "tri": 0.8, "kur": 0.9}
 const OUTLINES := {"mag": MAGICIAN, "cal": SKULL, "dra": WHITE_DRAGON, "gai": FIERCE_KNIGHT, "cur": CURSE, "cha": CHAMPION, "tri": TRI_HORN, "cel": CELTIC, "kur": KURIBOH}
@@ -111,24 +122,48 @@ func _ending() -> float:
 ## Figura en franjas; se funde un poco por abajo, donde la corta la ilustracion.
 func _bands(kind: String) -> Array:
 	if not OUTLINES.has(kind): return super(kind)
-	if not _soft.has(kind):
+	var card := int(_it.get("card", -1))
+	var key: Variant = card if OTHERS.has(card) else kind
+	if not _soft.has(key):
 		var out := []
-		var shape := PackedVector2Array()
-		var flat: Array = OUTLINES[kind][0]
-		for i in range(0, flat.size(), 2): shape.append(Vector2(flat[i], flat[i + 1]))
+		var shapes := _carved(OTHERS.get(card, OUTLINES[kind]))
 		var cuts := [0.0]
 		var melt: float = FADE_FROM.get(kind, 0.86)
 		for i in 7: cuts.append(lerpf(melt, 1.0, i / 6.0))
 		for i in cuts.size() - 1:
 			var band := PackedVector2Array([Vector2(-1, cuts[i]), Vector2(2, cuts[i]), Vector2(2, cuts[i + 1]), Vector2(-1, cuts[i + 1])])
-			for part: PackedVector2Array in Geometry2D.intersect_polygons(shape, band):
-				var faces := Geometry2D.triangulate_polygon(part)
-				if faces.is_empty(): continue
-				var force := PackedFloat32Array()
-				for spot in part: force.append(1.0 - smoothstep(melt, 1.0, spot.y))
-				out.append([part, faces, force])
-		_soft[kind] = out
-	return _soft[kind]
+			for shape: PackedVector2Array in shapes:
+				for part: PackedVector2Array in Geometry2D.intersect_polygons(shape, band):
+					var faces := Geometry2D.triangulate_polygon(part)
+					if faces.is_empty(): continue
+					var force := PackedFloat32Array()
+					for spot in part: force.append(1.0 - smoothstep(melt, 1.0, spot.y))
+					out.append([part, faces, force])
+		_soft[key] = out
+	return _soft[key]
+
+
+## Contorno sin sus huecos: se parte por el centro de cada hueco para que ningun trozo lo rodee.
+static func _carved(outline: Array) -> Array:
+	var paths := outline.map(func(flat: Array) -> PackedVector2Array:
+		var path := PackedVector2Array()
+		for i in range(0, flat.size(), 2): path.append(Vector2(flat[i], flat[i + 1]))
+		return path)
+	var out := [paths[0]]
+	for hole: PackedVector2Array in paths.slice(1):
+		var middle := 0.0
+		for spot in hole: middle += spot.x / hole.size()
+		var next := []
+		for side: Array in [[-1.0, middle], [middle, 2.0]]:
+			var half := PackedVector2Array([Vector2(side[0], -1), Vector2(side[1], -1), Vector2(side[1], 2), Vector2(side[0], 2)])
+			for piece: PackedVector2Array in out:
+				for part: PackedVector2Array in Geometry2D.intersect_polygons(piece, half): next.append_array(Geometry2D.clip_polygons(part, hole))
+		out = next
+	return out
+
+
+func _staff_tip() -> Vector2:
+	return STAFF_TIP.get(int(_it.get("card", 34)), STAFF_TIP[34])
 
 
 # --- la figura ---------------------------------------------------------------------------------
@@ -207,7 +242,7 @@ func _ready_at() -> Vector2:
 	if kind == "mag":
 		# En el directo, de frente: bajo el cristal, con la punta del baculo en su vertical.
 		var size: float = float(stand[1]) * SCALE[kind]
-		return Vector2(_it["prey"]) + Vector2(-(STAFF_TIP.x - 0.5) * size, MAGE_BELOW[_it["p"]])
+		return Vector2(_it["prey"]) + Vector2(-(_staff_tip().x - 0.5) * size, MAGE_BELOW[_it["p"]])
 	var ready: Vector2 = stand[0] + READY[kind] * float(stand[1]) / 167.0
 	if kind == "cha": ready.y = maxf(ready.y, 40.0)
 	# En un ataque directo a la mesa (Kaiba) la figura es mas grande: que no la corte el borde.
@@ -352,7 +387,7 @@ func _draw_ether() -> void:
 ## La esfera de Dark Magician: de la punta del baculo a la carta, en linea recta.
 func _orb_at(u: float) -> Vector2:
 	var k := ease(smoothstep(0.0, HIT_AT["mag"], u), 1.4)
-	return _source(STAFF_TIP).lerp(_it["hit"], k)
+	return _source(_staff_tip()).lerp(_it["hit"], k)
 
 
 ## Esfera negra: nucleo oscuro (cara) o borde magenta, halo y remolinos (brillo).
@@ -456,7 +491,7 @@ func _hero_fly_face() -> void:
 		"gai", "tri": _dust(Vector2(pose["at"]) + Vector2(0, 40) * near, Vector2(60, 26) * near, f, 16, 22.0 * near, Color(DIRT, 0.5))
 		"cal": _storm(_it["prey"], near, smoothstep(0.3, 1.0, f) * 0.8)
 		"cha": _dust(_it["prey"], Vector2(70, 26) * near, smoothstep(0.5, 1.0, f), 12, 20.0 * near, Color(0.6, 0.7, 0.55, 0.4))
-		"mag": _dark_orb(_on_figure(pose, STAFF_TIP), 0.045 * float(pose["size"]) * smoothstep(0.35, 1.0, f), smoothstep(0.35, 1.0, f), true)
+		"mag": _dark_orb(_on_figure(pose, _staff_tip()), 0.045 * float(pose["size"]) * smoothstep(0.35, 1.0, f), smoothstep(0.35, 1.0, f), true)
 
 
 func _hero_fly_shine() -> void:
@@ -469,7 +504,7 @@ func _hero_fly_shine() -> void:
 			# Carga la esfera en la punta del baculo, sobre su circulo de runas.
 			var charge := smoothstep(0.35, 1.0, f)
 			var size: float = pose["size"]
-			_dark_orb(_on_figure(pose, STAFF_TIP), 0.045 * size * charge, charge, false)
+			_dark_orb(_on_figure(pose, _staff_tip()), 0.045 * size * charge, charge, false)
 			_draw_rune_ring_shine(Vector2(pose["at"]) + Vector2(0, 0.42) * size, 0.42 * size * smoothstep(0.2, 0.7, f), 0.7 * smoothstep(0.2, 0.7, f), _time * 2.0)
 		"dra":
 			var mouth := _on_figure(pose, MOUTH)
