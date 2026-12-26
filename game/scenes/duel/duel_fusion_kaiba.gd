@@ -1,8 +1,8 @@
 extends "res://scenes/duel/duel_fusion_fx.gd"
 ## Fusion en el juego de Kaiba (Pen de Kaiba, K13): los materiales se conectan a un reactor
 ## hexagonal, sus datos caen en espiral al nucleo, este estalla con la silueta del monstruo y la
-## carta se completa. Espera en el nucleo hasta que se elige su postura. Los avisos y los tramos
-## son los de duel_fusion_fx.gd.
+## carta se completa. Espera en el nucleo hasta que se elige su postura. Mientras se deshacen, los
+## materiales se reimprimen en el cementerio. Los avisos y los tramos son los de duel_fusion_fx.gd.
 
 const Digital := preload("res://scenes/duel/duel_digital.gd")
 const QUICK := 1.7                 # version corta
@@ -11,9 +11,13 @@ const REACH := 112.0
 const SMALL := 76.0                # ancho de los materiales y de la carta final
 const LARGE := 172.0
 const BIRTH := Vector2(525, 296)
+const PARTING := MELT * 0.55       # tic en que los materiales empiezan a deshacerse
+const PRINTED := 70.0              # tic en que el primero esta entero en el cementerio
+const NEXT := 5.0                  # y tics hasta el siguiente
 
 var counted := false                # el visor de materiales (duel_fusion_visor.gd) ya lleva la cuenta
 var brief := false
+var light: Node2D                  # duel_grave_kaiba.gd; sin el ataque moderno no hay
 var _holo: Node2D
 
 
@@ -38,7 +42,43 @@ func _tick() -> float:
 
 
 func _notice(what: String, p: int, object: Dictionary, count: int) -> int:
+	if what == "move": _to_grave(object)
 	return ceili(super(what, p, object, count) / (_pace() if what in ["fuse", "land"] else 1.0))
+
+
+func _take(p: int, object: Dictionary) -> void:
+	var before := _orbit.size()
+	super(p, object)
+	if _orbit.size() > before: _orbit.back()["card"] = int(object["card"])
+
+
+## El motor ya mete el material en el cementerio (`event`), pero aun se ve entero en el reactor: su
+## copia no sale hacia alli hasta que se deshace. Si otra carta lo saca del juego, no hay copia.
+func _to_grave(event: Dictionary) -> void:
+	if light == null or _orbit.is_empty() or not _orbit.back().has("card") or _orbit.back().has("trip"): return
+	var goal: Array = event.get("dst", [])
+	if goal.size() < 2 or int(goal[1]) != DuelMem.LOC_GRAVE: return
+	_orbit.back()["trip"] = light.send(int(goal[0]), _orbit.back()["card"], _orbit.back()["from"], LOST, Vector2.ZERO, 0 if brief else 1)
+
+
+## El rival presenta a su Dragon Definitivo antes de fundirlo, y a 2x su voz ocupa el doble de tics:
+## mientras habla, ni los materiales ni sus copias se dan por perdidos.
+func _watch() -> void:
+	super()
+	if _state != "spin" or _visual.active.get("mode", "") != "portrait_native": return
+	_clock = minf(_clock, 1.0)
+	for card: Dictionary in _orbit:
+		if card.has("trip"): card["trip"]["wait"] = card["trip"]["age"] + LOST
+
+
+## Con todos en su puesto ya se sabe de donde salen y cuando: acaban de imprimirse segun se deshacen.
+func _fuse(event: Dictionary) -> void:
+	super(event)
+	for i in _orbit.size():
+		var trip: Dictionary = _orbit[i].get("trip", {})
+		if trip.is_empty(): continue
+		trip["at"] = _post(i)
+		trip["wait"] = trip["age"] + (PRINTED + NEXT * i) / NativeClock.HZ / _pace() - light.length(trip)
 
 
 func _mark(p: int, object: Dictionary) -> Dictionary:
@@ -64,7 +104,7 @@ func _orbit_quad(i: int, _back := 0.0) -> PackedVector2Array:
 
 ## Cuanto se ha deshecho ya cada material, 0-1.
 func _drained() -> float:
-	return clampf((_tick() - MELT * 0.55) / (BLANK - MELT * 0.55), 0.0, 1.0) if _state == "fuse" else 0.0
+	return clampf((_tick() - PARTING) / (BLANK - PARTING), 0.0, 1.0) if _state == "fuse" else 0.0
 
 
 func _final_quad() -> PackedVector2Array:

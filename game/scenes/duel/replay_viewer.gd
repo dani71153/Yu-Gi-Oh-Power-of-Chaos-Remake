@@ -244,6 +244,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_fusion_fx.stage = [[_card_stats, 0.35]]
 				add_child(_fusion_fx)
 			if "brief" in _fusion_fx: _fusion_fx.brief = LauncherSettings.fusion_style == "short"
+			if "light" in _fusion_fx: _fusion_fx.light = _attack_fx.light if _attack_fx != null else null
 			_fusion_fx.setup(_visual)
 		_visual.spell_style = LauncherSettings.spell_style
 		if _visual.spell_style != "original":

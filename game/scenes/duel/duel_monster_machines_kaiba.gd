@@ -37,6 +37,7 @@ const JIGEN := 731
 const JUGGLER := 416
 const SCORPION := 393
 const CYBER := 1106
+const WORM := 561
 const ZOMBIE := 2                  # tipo de monstruo en las tablas del motor
 const SHIELDS := {370: Color(1.0, 0.72, 0.12), 371: Color(0.25, 1.0, 0.45), 372: Color(0.20, 0.55, 1.0), 609: Color(1.0, 0.86, 0.25), 1332: Color(0.70, 0.35, 1.0), 1044: Color(1.0, 0.35, 0.60)}
 const CALL := [10, 5]              # tics en que se señala al monstruo, version entera y corta
@@ -206,11 +207,15 @@ func _move(event: Dictionary, p: int) -> int:
 		"shuffle":
 			# La carta que vuelve la mueve el motor: el tambor baraja encima del mazo.
 			if to == DuelMem.LOC_DECK and _of_kind("drum").is_empty(): _spin(p, [], DuelMem.LOC_DECK)
-		"shredder": if from in [DuelMem.LOC_DECK, DuelMem.LOC_HAND] and to == DuelMem.LOC_GRAVE: return _claim(event, _shred(event, src))
+		"shredder": if from == (DuelMem.LOC_DECK if _it["card"] == WORM else DuelMem.LOC_HAND) and to == DuelMem.LOC_GRAVE: return _claim(event, _shred(event, src))
 		"turntable": if kind == "zone_move": return _cross(event)
 		"core":
-			if from == DuelMem.LOC_HAND and to == DuelMem.LOC_GRAVE: return _claim(event, _empty_hands(src))
-			if kind == "draw" and not _of_kind("core").is_empty(): return _deal(event, p)
+			var core := _of_kind("core")
+			# Un descarte de despues del reparto, o con Cyber Jar, es de otra carta (Thunder Dragon).
+			if from == DuelMem.LOC_HAND and to == DuelMem.LOC_GRAVE: return _claim(event, _empty_hands()) if _it["card"] != CYBER and not core.has("last") else 0
+			if kind == "draw":
+				if not core.is_empty(): return _deal(event, p)
+				_it = {}           # no habia manos que tragar
 		"mines": if from == DuelMem.LOC_HAND and p == int(_it["p"]): return _guard_life(event, p, int(src[2]))
 	return 0
 
@@ -605,7 +610,7 @@ func _swallow() -> void:
 
 
 ## Morphing Jar: con la primera carta se van las dos manos.
-func _empty_hands(_src: Array) -> int:
+func _empty_hands() -> int:
 	if not _of_kind("core").is_empty(): return 1
 	var cards := []
 	for p in 2:
@@ -756,6 +761,13 @@ func unseal(event: Dictionary, full: bool) -> int:
 func _settle() -> void:
 	for work: Dictionary in _works: _let_go(work)
 	_it = {}
+
+
+## El nucleo y la trituradora solo trabajan una vez: al irse, su monstruo ya acabo, y lo que se descarte
+## o se rompa luego no es suyo.
+func _end(work: Dictionary) -> void:
+	super(work)
+	if work["kind"] in ["core", "shredder"] and is_same(work["owner"], _it): _it = {}
 
 
 func _retire(work: Dictionary) -> void:

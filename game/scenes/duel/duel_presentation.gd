@@ -1243,6 +1243,7 @@ func _modern_fusion(d: Dictionary) -> void:
 	var p := int(d.get("p", 0)) & 1
 	if d["mode"] == "move" and _material_out:
 		_material_out = false
+		on_fusion.call("move", p, d, 0)
 		_by_layer(d, 2)
 	elif d["mode"] == "fusion":
 		d["fusion_tag"] = {}
@@ -1870,7 +1871,8 @@ func _begin_objects() -> void:
 		var loc := int(active["loc"])
 		var center := pile_object_position(card_p, loc, 0 if loc == DuelMem.LOC_DECK else 1)
 		active["center"] = center
-		active["hide"] = [center] if loc != DuelMem.LOC_BANISH else []
+		# Si lo señala una capa moderna, la carta del monton sigue a la vista.
+		active["hide"] = [center] if loc != DuelMem.LOC_BANISH and not active.get("by_layer", false) else []
 	if game in ["yugi", "kaiba"]:
 		match mode:
 			"shuffle": ClassicPile.start(table.piles[active["p"]][DuelMem.LOC_DECK], 5)

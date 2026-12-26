@@ -44,9 +44,9 @@ func busy() -> bool:
 
 
 ## Una carta rota en `quad` (pantalla) va al cementerio de `owner` tras `wait` segundos. La luz sale
-## a `off` de su centro; `length` fuerza la version corta (0) o la entera (1).
-func send(owner: int, card: int, quad: PackedVector2Array, wait: float, off := Vector2.ZERO, length := -1) -> void:
-	if _visual == null or card < 0 or quad.size() != 4: return
+## a `off` de su centro; `length` fuerza la version corta (0) o la entera (1). Devuelve el viaje.
+func send(owner: int, card: int, quad: PackedVector2Array, wait: float, off := Vector2.ZERO, length := -1) -> Dictionary:
+	if _visual == null or card < 0 or quad.size() != 4: return {}
 	owner &= 1
 	if veil[owner].is_empty():
 		var grave: Dictionary = _visual.table.piles[owner][DuelMem.LOC_GRAVE]
@@ -57,9 +57,11 @@ func send(owner: int, card: int, quad: PackedVector2Array, wait: float, off := V
 	elif full and style == "auto": _whole += 1
 	# Con cuantas cartas estara ya en el cementerio de verdad.
 	var count: int = veil[owner]["count"] + 1 + _trips.filter(func(trip: Dictionary) -> bool: return trip["p"] == owner).size()
-	_trips.append({"p": owner, "card": card, "quad": quad, "at": _middle(quad) + off, "wait": wait, "age": 0.0,
-		"full": full, "seed": randi(), "count": count})
+	var trip := {"p": owner, "card": card, "quad": quad, "at": _middle(quad) + off, "wait": wait, "age": 0.0,
+		"full": full, "seed": randi(), "count": count}
+	_trips.append(trip)
 	_refresh()
+	return trip
 
 
 func _process(delta: float) -> void:
@@ -87,14 +89,18 @@ func _plan(trip: Dictionary) -> Dictionary:
 
 
 func _total(trip: Dictionary) -> float:
+	return length(trip) + _plan(trip)["flash"]
+
+
+## Segundos desde que sale la luz hasta que la carta esta entera.
+func length(trip: Dictionary) -> float:
 	var plan := _plan(trip)
-	return plan["gather"] + plan["fly"] + plan["trace"] + plan["fill"] + plan["flash"]
+	return plan["gather"] + plan["fly"] + plan["trace"] + plan["fill"]
 
 
 ## Ya se ve la carta entera en el cementerio: el velo sobra.
 func _filled(trip: Dictionary) -> bool:
-	var plan := _plan(trip)
-	return trip["age"] - trip["wait"] >= plan["gather"] + plan["fly"] + plan["trace"] + plan["fill"]
+	return trip["age"] - trip["wait"] >= length(trip)
 
 
 ## Carta en la cima del cementerio, en pantalla.
