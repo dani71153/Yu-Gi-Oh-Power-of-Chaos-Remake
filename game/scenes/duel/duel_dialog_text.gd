@@ -8,6 +8,11 @@ const MARKS := {
 	"kaiba": ["#ffffff", "#7dd1ff", "#ff7ddd", "#ff00ff", "#00ff00", "#ffff00", "#3560dc", "#000000", "#808080"],
 	"joey": ["#ffffff", "#8cffd8", "#fa8fe2", "#ff00ff", "#00ff00", "#ffff00", "#3560dc", "#000000", "#808080"],
 }
+## Frase 0xf9 (mirar el Deck rival): el original cruzó la española y la italiana.
+const CROSSED := {
+	"spa": ["Puoi guardare il deck del tuo avversario.", "Puedes mirar las cartas del Deck de tu oponente."],
+	"ita": ["Puedes mirar las cartas del Deck de tu oponente.", "Puoi guardare il deck del tuo avversario."],
+}
 
 
 static func kaiba_turn_prompt(game: String, d: Dictionary) -> bool:
@@ -19,6 +24,8 @@ static func format(dialogs: Array, d: Dictionary, keep_marks := false, game := "
 	# Kaiba, captura 5984 de kaiba-total. Conservar el contexto en el motor.
 	if kaiba_turn_prompt(game, d): d = {"msg": 0xcc}
 	var raw := _compose(dialogs, d)
+	var crossed: Array = CROSSED.get(Assets.text_language(), []) if game == "kaiba" else []
+	if not crossed.is_empty(): raw = raw.replace(crossed[0], crossed[1])
 	var pages: PackedStringArray = []
 	for page in raw.split("<HR>", false):
 		page = page.replace("<BR>", "\n").replace("\r", "")

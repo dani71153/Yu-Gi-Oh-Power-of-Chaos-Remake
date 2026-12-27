@@ -7,12 +7,12 @@ const Digital := preload("res://scenes/duel/duel_digital.gd")
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Board := preload("res://scenes/duel/duel_machines_board_kaiba.gd")
 const Life := preload("res://scenes/duel/duel_machines_life_kaiba.gd")
-const Floor := preload("res://scenes/duel/duel_machine_floor_kaiba.gd")
+const Lands := preload("res://scenes/duel/duel_machines_land_kaiba.gd")
 const Equip := preload("res://scenes/duel/duel_machines_equip_kaiba.gd")
 const FieldVisual := preload("res://scenes/duel/duel_field_visual.gd")
 const ModernField := preload("res://scenes/duel/duel_modern_field.gd")
 ## Tics y segundos de la version entera de cada maquina (ver SPANS).
-const PACES := {"equip": 66, "field": 66, "held": 70, "arrives": 0.9, "wave": 0.14,
+const PACES := {"equip": 66, "field": 78, "held": 70, "arrives": 0.9, "wave": 0.14,
 	"equipped": 1.45, "trapped": 2.0, "arrows": 1.0, "blow": 1.75, "erase": 1.3, "snap": 1.3, "break": 2.45}
 const CHARGE := 26                 # tics de mas para que el cañon o el reactor se preparen
 const GUARD := 48                  # y para que los escudos hagan su trabajo
@@ -120,18 +120,25 @@ func _build_equip() -> void:
 	_rig = Board.Arms.new(forge, _it["to"], Digital.CYAN, lying, free, _ground(), from)
 
 
-func _build_floor(terrain: int) -> void:
-	if not _stage(0.55): return
+## Cada terreno llega a su manera (Lands.LANDS) y descubre la mesa nueva a su paso.
+func _build_land() -> void:
+	if not _stage(0.48): return
 	var cards := []
 	for p in 2:
 		for z in 10:
 			var object: Dictionary = _visual.table.field[p][z]
 			if int(object.get("card", -1)) < 0 or object.has("moving") or _visual.aloft(object): continue
 			cards.append({"at": DuelGeometry.zone(p, z), "roll": _lying([p, z], object)["roll"], "texture": _card_texture(int(object["card"]), bool(object.get("face", true))), "object": object, "hop": _hop.bind(object)})
-	_rig = Floor.new(forge, _it["at"], _it["tone"], _ground(), FieldVisual.texture_for(_visual.game, terrain), cards)
+	_rig = Lands.make(int(_it["card"]), forge, _it["at"], _it["tone"], cards)
+	field.begin_sweep(_rig.origin())
 
 
-## Una carta despega con su losa o se posa: mientras vuela la dibuja la maquina.
+## Hasta donde se ve la mesa nueva.
+func _radius() -> float:
+	return _rig.reveal() if _rig is Lands.Land else super()
+
+
+## Una carta despega o se posa: mientras vuela la dibuja la maquina.
 func _hop(up: bool, object: Dictionary) -> void:
 	if up:
 		_visual.offered.append(object)
@@ -156,7 +163,7 @@ func notice(event: Dictionary) -> int:
 					ticks = _paced(Equip.TICKS, _it["speed"])
 					event["sounds"] = Equip.CUES[gear].map(func(cue: Array) -> Array: return [int(ticks * float(cue[0])), "%s/voice/internal/%s.wav" % [_visual.game, cue[1]]])
 				_build_equip()
-			"field_change": _build_floor(int(event["terrain"]))
+			"field_change": _build_land()
 	return ticks
 
 
@@ -197,7 +204,7 @@ func _advance(delta: float, real: float) -> void:
 				var gain := _gain(_it["cell"][0], _it["cell"][1])
 				_rig.tell(int(gain[0]) + int(gain[1]), go)
 			_rig.pose(maxf(float(_it["u"]), 0.0), go)
-		"field": _rig.pose(clampf(float(_it["u"]) / 0.12, 0.0, 1.0), _radius() if float(_it["u"]) > float(spans["wave"]) else 0.0, smoothstep(0.86, 1.0, float(_it["u"])))
+		"field": _rig.pose(maxf(float(_it["u"]), 0.0))
 		"rein", "wall", "despell", "untrap": _rig.pose(maxf(go, 0.0))
 		_: _rig.pose(_ready_part(), go)
 
@@ -271,7 +278,8 @@ func _tell_amount() -> void:
 func _tell_field() -> void:
 	for mark: Dictionary in _it.get("arrows", []):
 		if not mark.has("since"):
-			if _radius() < (_it["at"] as Vector2).distance_to(mark["at"]) + 72.0: continue
+			var gone: float = _rig.front - _rig.reaches(mark["at"]) if _rig is Lands.Land else _radius() - (_it["at"] as Vector2).distance_to(mark["at"])
+			if gone < 72.0: continue
 			mark["since"] = float(_it["go"])
 		var age := float(_it["go"]) - float(mark["since"])
 		var alpha := minf(age / 0.08, 1.0) * _fade(age, spans["arrows"], 0.65)

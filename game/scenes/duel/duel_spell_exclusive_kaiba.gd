@@ -13,6 +13,7 @@ const Trade := preload("res://scenes/duel/duel_machines_trade_kaiba.gd")
 const Erase := preload("res://scenes/duel/duel_machines_erase_kaiba.gd")
 const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
 const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
+const Hand := preload("res://scenes/duel/duel_machines_hand_kaiba.gd")
 
 const CARDS := {
 	1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
@@ -54,6 +55,7 @@ const FOOLS := [689, 1073]         # Fake Trap y Fairy's Hand Mirror: el motor n
 const WORD := [1528, 1541, 1542, 1543, 1544]
 const GONE := 0.6                  # lo que se espera a una carta que ya dejo la mesa
 const STUCK := 2.5                 # una carta apagada que el motor no retira: se enciende otra vez
+const GRABBED := [CONFISCATION, DUO, SENTRY, ROBBIN]   # quitan cartas de la mano con la grua; las demas, con la mira
 const PICKED := 1.25               # la carta elegida ya va de camino: el duelo sigue
 const BACK := 2.1                  # barrido que devuelve a la mano: aparecen cuando llegan sus cubos
 const CLOSED := 1.95               # impresora al reves: rodea la carta y espera
@@ -484,14 +486,14 @@ func _carry_equip(event: Dictionary) -> int:
 
 ## El rail recorre la mano del rival. La mia no hace falta descubrirla.
 func _scan_hand() -> void:
-	if int(_it["p"]) == 1 or int(_it["card"]) not in [CONFISCATION, SENTRY, EXCHANGE, DUO]: return
+	if int(_it["p"]) == 1 or int(_it["card"]) not in [CONFISCATION, SENTRY, EXCHANGE]: return
 	var hand: Array = _visual.table.hand[1]
 	if hand.is_empty(): return
 	var spots := []
 	var faces := []
 	for i in hand.size():
 		spots.append(_hand_spot(1, i))
-		if int(_it["card"]) != DUO: faces.append(_card_texture(int(hand[i].get("card", 0)), true))
+		faces.append(_card_texture(int(hand[i].get("card", 0)), true))
 	var middle: Vector2 = _hand_spot(1, 0).lerp(_hand_spot(1, hand.size() - 1), 0.5)
 	var from: Vector2 = _it["at"]
 	var size: float = _hand_look(1, 0)[0]
@@ -514,11 +516,29 @@ func _pick(p: int, loc: int, slot: int, card: int, hold: float, goal := Vector2.
 		if slot < _visual.table.hand[p].size(): object = _visual.table.hand[p][slot]
 	else: spot = DuelCamera.project(DuelGeometry.location(p, loc))
 	if goal == Vector2.INF: goal = DuelGeometry.GRAVE[p]
+	if loc == DuelMem.LOC_HAND and int(_it["card"]) in GRABBED: return _grab(p, slot, object, texture, [spot, size, turn], hold, goal)
 	var work := _raise("pick", func() -> RefCounted:
 		var forge: Forge = families.forge
 		var here := Transform3D(Basis(Vector3.UP, -turn) * Basis.from_scale(Vector3.ONE * size), forge.above(spot, 8.0))
 		var up := spot + Vector2(0, 62.0 if spot.y < 300.0 else -96.0)
 		return Trade.Pick.new(forge, texture, here, Transform3D(Basis.from_scale(Vector3.ONE * maxf(size, 1.24)), forge.above(up, 60.0)), goal), hold, Trade.Pick.ENDS, [[0.02, "cursor"], [0.52, "card_normal_brake"]])
+	work["cell"] = ["hand", p, slot]
+	if not object.is_empty(): _hold(work, object)
+	return work
+
+
+## La grua viene por ella. Si la anterior aun no se ha ido, sigue la misma.
+func _grab(p: int, slot: int, object: Dictionary, texture: Texture2D, look: Array, hold: float, goal: Vector2) -> Dictionary:
+	var before: RefCounted = null
+	for other: Dictionary in _works:
+		if other["kind"] == "crane" and other["rig"] != null and float(other["t"]) > Hand.Crane.HOLD: before = other["rig"]
+	var back: Texture2D = _card_texture(0, false) if p == 1 else null
+	var work := _raise("crane", func() -> RefCounted:
+		var forge: Forge = families.forge
+		var here := Transform3D(Basis(Vector3.UP, -float(look[2])) * Basis.from_scale(Vector3.ONE * float(look[1])), forge.above(look[0], 8.0))
+		var high := 26.0 if p == 1 else 424.0   # donde se ve el puente, en la pantalla
+		return Hand.Crane.new(forge, texture, back, here, forge.above(Vector2(525, high), Hand.Crane.ROOF), forge.above(Vector2(look[0].x, high), Hand.Crane.ROOF).x, 1.0 if p == 1 else -1.0, goal, before),
+		Hand.Crane.HOLD if hold != INF else INF, Hand.Crane.ENDS, [[0.02, "card_move"], [0.18, "cursor"], [0.56, "equip"], [Hand.Crane.DROP, "card_normal_brake"]])
 	work["cell"] = ["hand", p, slot]
 	if not object.is_empty(): _hold(work, object)
 	return work
@@ -539,12 +559,12 @@ func _move_picked(event: Dictionary, p: int) -> int:
 	if work.is_empty(): work = _pick(int(src[0]), int(src[1]), int(src[2]), card, INF, goal, not into_mine)
 	elif work["rig"] != null: work["rig"].send(goal)
 	if _it["card"] == ROBBIN: _it = {}   # hasta el golpe siguiente
-	return _claim(event, _go_on(work, PICKED))
+	return _claim(event, _go_on(work, Hand.Crane.FREE if work["kind"] == "crane" else PICKED))
 
 
 func _picked(p: int, slot: int) -> Dictionary:
 	for work: Dictionary in _works:
-		if work["kind"] == "pick" and not work["freed"] and work["cell"] == ["hand", p, slot]: return work
+		if work["kind"] in ["pick", "crane"] and not work["freed"] and work["cell"] == ["hand", p, slot]: return work
 	return {}
 
 
