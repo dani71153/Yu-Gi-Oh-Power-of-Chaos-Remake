@@ -301,6 +301,7 @@ class Revolver extends Kit:
 	var _lamp: OmniLight3D
 	var _mark: MeshInstance3D
 	var _aim := []
+	var turn := 0.0                    # los tres girados a la vez hacia un lado, como una torreta
 	const SEATS := [Vector3(-31, 30, 4), Vector3(0, 50, -6), Vector3(31, 30, 4)]
 
 
@@ -389,41 +390,54 @@ class Revolver extends Kit:
 			var paint_: ShaderMaterial = _lights[i]
 			paint_.set_shader_parameter("tone", (Color(0.2, 1.0, 0.35) if luck else RED) if told else Color(1.0, 0.62, 0.2))
 			paint_.set_shader_parameter("power", 1.7 if told else 0.5 + 0.4 * sin(t * 40))
-			var kick := (exp(-fire * 11.0) * 12.0 if fire > 0.0 else 0.0) if luck else 0.0
-			var seat: Vector3 = spot() + (SEATS[i] + Vector3(0, lerpf(-90, 0, up), kick)) * S
-			var way := (target + Vector3((i - 1) * 6, 0, 0) * S - seat).normalized()
-			way = way.lerp(Vector3(0, -0.12, -1), 0.55).normalized()
-			var x := way.cross(Vector3.UP).normalized()
-			var b := Basis(x, x.cross(way), -way)
-			_guns[i].transform = Transform3D(b, seat)
-			_guns[i].visible = up > 0.02
-			var spun := clampf((t - 0.30 - i * 0.22) / 0.26, 0.0, 1.0)
-			_drums[i].basis = Basis(Vector3.BACK, (1.0 - pow(1.0 - spun, 3.0)) * TAU * 1.5)
-			var nose: Vector3 = _guns[i].transform * (Vector3(0, 0, -70) * S)
-			_flash[i].position = nose
-			Forge.dial(_flash[i], 1.5 * exp(-maxf(fire, 0.0) * 9.0) if fire > 0.0 and luck else 0.0)
-			stretch(_tracer[i], nose, target)
-			Forge.dial(_tracer[i], 2.6 * swell(fire, 0.0, 0.01, 0.10, 0.18) if luck else 0.0)
-			stretch(_aim[i], nose, target)
-			Forge.dial(_aim[i], 0.9 * swell(t, 0.40, 0.5, 1.30, 1.36) if (not told or luck) else 0.0)
+			var sight := 0.9 * swell(t, 0.40, 0.5, 1.30, 1.36) if (not told or luck) else 0.0
+			place_gun(i, up, fire if luck else -1.0, (t - 0.30 - i * 0.22) / 0.26, sight, target, 0.55)
 		if _card != null:
 			var gone := clampf((t - 1.42) / 0.30, 0.0, 1.0)
 			tune(_card, {"gone": gone, "dim": 1.0})
 			_card.visible = gone < 1.0
 			tune(_bits, {"t": t - 1.42})
 			_bits.visible = t > 1.42
+		blast(fire, target)
+		Forge.dial(_mark, 1.8 * swell(t, 0.3, 0.45, 1.4, 1.6))
+		_leds.set_shader_parameter("power", 1.2)
+		_lamp.light_energy = 0.12 * up + (0.6 * exp(-fire * 5.0) if fire > 0.0 else 0.0)
+
+
+	# Lo de aqui abajo tambien lo usa su ataque (duel_monsters_attack_kaiba.gd).
+
+	## Un revolver en su sitio. `fire`: segundos desde que disparo, negativo si no; `spun`: 0-1, lo que ha
+	## girado el tambor; `sight`: luz de la mira; `ahead`: 0 apunta de lleno al blanco, 1 mira al frente.
+	func place_gun(i: int, up: float, fire: float, spun: float, sight: float, target: Vector3, ahead: float) -> void:
+		var kick := exp(-fire * 11.0) * 12.0 if fire > 0.0 else 0.0
+		var whole := Basis(Vector3.UP, turn)
+		var seat: Vector3 = spot() + whole * (SEATS[i] + Vector3(0, lerpf(-90, 0, up), kick)) * S
+		var way := (target + whole * Vector3((i - 1) * 6, 0, 0) * S - seat).normalized()
+		way = way.lerp(whole * Vector3(0, -0.12, -1), ahead).normalized()
+		var x := way.cross(Vector3.UP).normalized()
+		_guns[i].transform = Transform3D(Basis(x, x.cross(way), -way), seat)
+		_guns[i].visible = up > 0.02
+		_drums[i].basis = Basis(Vector3.BACK, (1.0 - pow(1.0 - clampf(spun, 0.0, 1.0), 3.0)) * TAU * 1.5)
+		var nose: Vector3 = _guns[i].transform * (Vector3(0, 0, -70) * S)
+		_flash[i].position = nose
+		Forge.dial(_flash[i], 1.5 * exp(-fire * 9.0) if fire > 0.0 else 0.0)
+		stretch(_tracer[i], nose, target)
+		Forge.dial(_tracer[i], 2.6 * swell(fire, 0.0, 0.01, 0.10, 0.18))
+		stretch(_aim[i], nose, target)
+		Forge.dial(_aim[i], sight)
+
+
+	## Donde dan las balas: llamas, chispas y el humo de las bocas.
+	func blast(fire: float, target: Vector3, size := 1.0) -> void:
 		for i in _fire.size():
 			var a := i * 2.4
 			var age := clampf((fire - 0.03 - 0.02 * i) / 0.55, 0.0, 1.0)
-			_fire[i].position = target + Vector3(cos(a) * 15, 8 + age * 20, sin(a) * 19) * S
-			_fire[i].scale = Vector3.ONE * (17.0 + 4.0 * (i % 3)) * (0.4 + 0.75 * sqrt(age))
+			_fire[i].position = target + Vector3(cos(a) * 15, 8 + age * 20, sin(a) * 19) * size * S
+			_fire[i].scale = Vector3.ONE * (17.0 + 4.0 * (i % 3)) * (0.4 + 0.75 * sqrt(age)) * size
 			tune(_fire[i], {"age": age})
 			_fire[i].visible = age > 0.0 and age < 1.0
 		tune(_spark, {"t": fire - 0.02})
 		tune(_smoke, {"t": fire - 0.02})
-		Forge.dial(_mark, 1.8 * swell(t, 0.3, 0.45, 1.4, 1.6))
-		_leds.set_shader_parameter("power", 1.2)
-		_lamp.light_energy = 0.12 * up + (0.6 * exp(-fire * 5.0) if fire > 0.0 else 0.0)
 
 
 ## Cañon de railes (Cannon Soldier, Catapult Turtle; Ameba, Minar, Princess of Tsurugi, Giant Germ):

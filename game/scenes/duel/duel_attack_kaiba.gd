@@ -20,6 +20,7 @@ var open_floor := Callable()      # (jugador, sitio, fuerza 0-1): el suelo de la
 var hop: Node2D                   # duel_card_hop.gd, o null
 var _bare := false                # sin golpe propio del monstruo
 var _ripple := {}                 # at, power, age
+var _landed := {}                 # quad, texture: la carta recien posada, que la mesa dibuja al fotograma siguiente
 
 
 func _init() -> void:
@@ -41,6 +42,23 @@ func setup(visual: Node2D, stats: DuelCardStats) -> void:
 
 func reset() -> void:
 	_ripple = {}
+	super()
+	_landed = {}
+
+
+func _process(delta: float) -> void:
+	_landed = {}
+	super(delta)
+	if _mode == "strike" and _led and star.has_method("settle"): _ease_to(REST, DuelGeometry.zone(_p, _zone), delta * star.settle())
+
+
+func _release() -> void:
+	if _mode == "home" and _on_table(): _landed = {"quad": _quad(_pose), "texture": _texture}
+	super()
+
+
+func _draw_face() -> void:
+	if not _landed.is_empty(): Paint.card(_face, _landed["quad"], _landed["texture"])
 	super()
 
 
@@ -120,6 +138,16 @@ func _draw_ripple() -> void:
 
 
 # --- aspecto -----------------------------------------------------------------------------------
+
+## Con maquina propia (duel_attack_machines_kaiba.gd), la carta brilla de su color y la luz la pone ella.
+func _strike(event: Dictionary) -> void:
+	super(event)
+	if _mode != "": _warm = star._tone_of(int(_object["card"])) if star != null and star._rigged() else Digital.CYAN
+
+
+func _gloom() -> float:
+	return 0.0 if star != null and star._rigged() else super()
+
 
 func _aura() -> Color:
 	return _tone(int(_object["card"])) if arrow.style == "beam" else Digital.CYAN

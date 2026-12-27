@@ -189,7 +189,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 				_attack_fx.add_child(_attack_fx.shake)
 				_attack_fx.direct = _layer_of("direct_fx", "direct_kaiba").new()
 				_attack_fx.add_child(_attack_fx.direct)
-				_attack_fx.star = preload("res://scenes/duel/duel_attack_heroes.gd").new()
+				_attack_fx.star = _layer_of("attack_heroes", "attack_machines_kaiba").new()
 				_attack_fx.star.attack = _attack_fx
 				_attack_fx.add_child(_attack_fx.star)
 				_attack_fx.move_child(_attack_fx.star, 0)   # la sombra, tras la carta
@@ -270,6 +270,9 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_spell_fx.tricks.stats = _card_stats
 			_spell_fx.monsters.life = _life
 			_spell_fx.setup(_visual)
+		if game == "kaiba" and _attack_fx != null:
+			_attack_fx.star.dragon_look = LauncherSettings.dragon_look
+			_attack_fx.star.share(_spell_fx if _visual.spell_style != "original" else null)
 	if _eye != null:
 		_eye.visual = _visual
 		_eye.attack = _attack_fx

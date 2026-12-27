@@ -306,6 +306,14 @@ const COPY := {
 		"Duelli di Kaiba, con la telecamera inclinata: l'aspetto di deck, Cimitero e fusioni. Blocco: una pila con altezza reale, con il bordo delle carte davanti. Vassoio: poggia inoltre su un vassoio d'acciaio con luci che la inclina verso di te. Originale: la pila del gioco.",
 		"海馬のデュエル（傾いたカメラ）：デッキ、墓地、融合デッキの見た目です。「ブロック」は本物の高さがあり、手前にカードの側面が見えます。「トレイ」はさらに光る鋼のトレイに載り、こちらへ傾きます。「オリジナル」は元のゲームの山札です。",
 	],
+	"dragon_look": [
+		"Duelos de Kaiba: cómo salen Blue-Eyes Ultimate Dragon y Red-Eyes al atacar. Cuerpo de luz (cubos que se vuelven acero, con alas y cola) o Compuerta (la carta se abre y suben de un hangar).",
+		"Kaiba duels: how Blue-Eyes Ultimate Dragon and Red-Eyes appear when they attack. Body of light (cubes that turn to steel, with wings and tail) or Hatch (the card opens and they rise from a hangar).",
+		"Kaiba-Duelle: so erscheinen Blauäugiger ultimativer Drache und Rotäugiger schwarzer Drache beim Angriff. Lichtkörper (Würfel werden zu Stahl, mit Flügeln und Schweif) oder Luke (die Karte öffnet sich, sie steigen aus einem Hangar).",
+		"Duels de Kaiba : apparition du Dragon Ultime aux Yeux Bleus et du Dragon Noir aux Yeux Rouges quand ils attaquent. Corps de lumière (des cubes deviennent acier, avec ailes et queue) ou Trappe (la carte s'ouvre sur un hangar).",
+		"Duelli di Kaiba: come appaiono Drago Finale Occhi Blu e Drago Nero Occhi Rossi quando attaccano. Corpo di luce (cubi che diventano acciaio, con ali e coda) o Portello (la carta si apre e salgono da un hangar).",
+		"海馬のデュエル：青眼の究極竜と真紅眼の黒竜が攻撃するときの姿。光の体（キューブが鋼になり、翼と尾もつく）、ハッチ（カードが開き、格納庫からせり上がる）。",
+	],
 	"direct_look": [
 		"Duelos de Kaiba, con el ataque Moderno: dónde cae un ataque directo. En la mesa: el golpe del monstruo revienta el suelo de quien lo recibe, y se cierra solo. Mesa y pantalla: además se agrietan los bordes de la pantalla si te pegan a ti. Pantalla rota: se rompe la pantalla en cada golpe. El que acaba el duelo la rompe siempre.",
 		"Kaiba duels, with the Modern attack: where a direct attack lands. On the table: the monster's blow bursts the floor of the player it hits, then the floor closes by itself. Table and screen: the edges of the screen crack too when you are the one hit. Broken screen: every hit shatters the screen. The hit that ends the duel always does.",
@@ -545,6 +553,22 @@ const COPY := {
 		"Animations des duels de Yugi : pioche, attaque, sacrifice et fusion.",
 		"Animazioni dei duelli di Yugi: pescata, attacco, tributo e fusione.",
 		"遊戯のデュエルの演出：ドロー、攻撃、生け贄、融合。",
+	],
+	"tab_effects_kaiba": [
+		"Animaciones de los duelos de Kaiba: robo, magias y trampas, sacrificio y fusión.",
+		"Animations in Kaiba duels: draw, spells and traps, tribute and fusion.",
+		"Animationen in Kaiba-Duellen: Ziehen, Zauber und Fallen, Tribut und Fusion.",
+		"Animations des duels de Kaiba : pioche, magies et pièges, sacrifice et fusion.",
+		"Animazioni dei duelli di Kaiba: pescata, magie e trappole, tributo e fusione.",
+		"海馬のデュエルの演出：ドロー、魔法・罠、生け贄、融合。",
+	],
+	"tab_attack": [
+		"Ataques en los duelos de Kaiba: su animación, la flecha, los golpes propios de los monstruos y el ataque directo.",
+		"Attacks in Kaiba duels: their animation, the arrow, the monsters' own strikes and direct attacks.",
+		"Angriffe in Kaiba-Duellen: Animation, Pfeil, eigene Schläge der Monster und direkte Angriffe.",
+		"Attaques dans les duels de Kaiba : animation, flèche, coups propres aux monstres et attaque directe.",
+		"Attacchi nei duelli di Kaiba: animazione, freccia, colpi propri dei mostri e attacco diretto.",
+		"海馬のデュエルの攻撃：演出、矢印、モンスター固有の攻撃、直接攻撃。",
 	],
 	"tab_table": [
 		"Duelos de Yugi y Kaiba: cómo se ve la mesa. Mano, cámara, campo y sus daños.",

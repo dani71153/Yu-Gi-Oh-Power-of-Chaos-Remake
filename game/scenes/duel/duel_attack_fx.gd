@@ -131,8 +131,7 @@ func _process(delta: float) -> void:
 	_watch()
 	_clock += delta / (direct.pace() if direct != null else 1.0)
 	if _mode != "": _move(delta)
-	var dark := {"strike": 0.22, "hit": 0.22}.get(_mode, 0.0) as float
-	_dark = move_toward(_dark, dark, delta * 1.6)
+	_dark = move_toward(_dark, _gloom() if _mode in ["strike", "hit"] else 0.0, delta * 1.6)
 	_glow = move_toward(_glow, 0.0 if _mode in ["", "home"] else 1.0, delta * 6.0)
 	_age(delta)
 	if not _late.is_empty():
@@ -143,6 +142,11 @@ func _process(delta: float) -> void:
 			_impact_direct.callv(args)
 	if direct != null: direct.card = _in_front()
 	if busy() or _drawn: _refresh()
+
+
+## Lo que se oscurece la mesa durante el golpe.
+func _gloom() -> float:
+	return 0.22
 
 
 func _watch() -> void:
