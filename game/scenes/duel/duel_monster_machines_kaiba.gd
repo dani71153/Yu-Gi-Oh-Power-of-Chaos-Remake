@@ -10,6 +10,7 @@ const Cards := preload("res://scenes/duel/duel_monsters_cards_kaiba.gd")
 const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
 const Core := preload("res://scenes/duel/duel_monsters_core_kaiba.gd")
 const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
+const Lab := preload("res://scenes/duel/duel_monsters_lab_kaiba.gd")
 
 const HEAD := 20                   # Exodia the Forbidden One
 const PIECES := [20, 18, 16, 17, 19]   # en el orden de las esquinas de la camara, desde arriba
@@ -31,6 +32,9 @@ const MONSTERS := {
 ## Los que reparten fuerza mientras esten en la mesa: [atributo que sube, atributo que baja].
 const AURAS := {627: ["dark", "light"], 523: ["water", "fire"], 608: ["wind", "earth"], 491: ["light", "dark"], 526: ["earth", "wind"], 597: ["fire", "water"]}
 const LONERS := [515, 367, 234, 553, 11, 98]   # y los que solo se la dan a si mismos
+const FILED := [47, 573, 424, 1109, 1122]   # las que buscan en el deck con la torre de datos; las demas, con el tambor
+const CLONED := [1114, 1115]       # las que llaman a sus copias: tubos de clonacion en vez de hangar
+const THUNDER := 424
 const GERM := 1114
 const CASTLE := 82
 const WIZARD := 15
@@ -334,7 +338,30 @@ func _search(event: Dictionary, p: int, from: int) -> int:
 	var texture := _card_texture(int(event.get("card", 0)), shown)
 	var goal: Vector2 = event["to_pos"]
 	if DuelGeometry.in_hand_area(goal): goal = DuelCamera.unproject(goal)
+	if int(_it["card"]) in FILED and from == DuelMem.LOC_DECK: return _file(p, texture, goal)
 	return _ticks(_spin(p, [texture, goal], from), Cards.Carousel.FREE)
+
+
+## La torre de datos la encuentra en un cajon. La segunda de Thunder Dragon sale de la misma torre.
+func _file(p: int, texture: Texture2D, goal: Vector2) -> int:
+	var turned := _side(p)
+	var back := Assets.texture(BACK_TEXTURE)
+	var work := _of_kind("archive")
+	var start := Lab.Archive.OUT
+	var more := work.is_empty() and int(_it["card"]) == THUNDER
+	if not work.is_empty() and float(work["t"]) <= float(work["last"]) + Lab.Archive.CLOSES: start = float(work["t"]) + Lab.Archive.AGAIN
+	else:
+		var fronts := _some_of(p, DuelMem.LOC_DECK)
+		var pile := _seen_from(turned, DuelGeometry.location(p, DuelMem.LOC_DECK))
+		work = _raise("archive", func() -> RefCounted: return Lab.Archive.new(families.forge, Vector2(640, 392), fronts, back, pile), INF, INF, [[0.05, "card_move"], [0.34, "equip"], [0.52, "cursor"]], 0.0, 1.0, turned)
+	work["last"] = start
+	work["ends"] = start + Lab.Archive.LASTS
+	# Thunder Dragon: abierta mientras el motor pregunta si quieres la otra.
+	work["hold"] = start + Lab.Archive.CLOSES if more else INF
+	work["freed"] = not more
+	work["cues"].append([start, "card_move"])
+	_dress(work, func(rig: RefCounted) -> void: rig.take(texture, back, _seen_from(turned, goal), start))
+	return _ticks(work, start + Lab.Archive.FLIGHT)
 
 
 ## Las cartas que se descartan entran una detras de otra en la trituradora.
@@ -362,6 +389,12 @@ func _call_other(event: Dictionary, p: int) -> int:
 	var flags := int(event.get("flags", 2))
 	var turned := _side(p)
 	var texture := _card_texture(int(event.get("card", 0)), flags & 2 != 0)
+	if int(_it["card"]) in CLONED:
+		# El cable sale del que cayo: su casilla o el cementerio, que esta en la misma fila.
+		var source := _seen_from(turned, _it["at"])
+		if absf(source.y - DuelGeometry.zone(0, z).y) > 20.0: source = DuelGeometry.zone(0, z)
+		var vat := _raise("vat", func() -> RefCounted: return Lab.Vat.new(families.forge, DuelGeometry.zone(0, z), source, texture, flags & 1 != 0), INF, Lab.Vat.ENDS, [[0.05, "card_move"], [0.32, "equip"], [1.10, "card_open"], [1.42, "card_move"]], 0.0, 1.0, turned)
+		return _claim(event, _ticks(vat, Lab.Vat.FREE))
 	var work := _raise("hangar", func() -> RefCounted: return Cards.Hangar.new(families.forge, DuelGeometry.zone(0, z), texture, families._ground(), _tone(int(_it["card"])), flags & 1 != 0), INF, Cards.Hangar.ENDS, [[0.05, "equip"], [0.40, "card_move"], [1.50, "card_open"]], 0.0, 1.0, turned)
 	return _claim(event, _ticks(work, Cards.Hangar.FREE))
 
@@ -774,6 +807,7 @@ func _end(work: Dictionary) -> void:
 
 
 func _retire(work: Dictionary) -> void:
+	if work["kind"] == "archive": return   # se cierra sola: la carta ya esta en la mano
 	if work["kind"] == "core":
 		work["ends"] = work["t"] + 0.4
 		if work["rig"] != null: work["rig"].send(work["t"], [])
@@ -808,6 +842,11 @@ func _waits(work: Dictionary, real: float) -> void:
 	var active: Dictionary = _visual.active
 	match str(work["kind"]):
 		"bomb": if work.has("armed") and float(work["t"]) >= Arms.Bomb.ARMED: _let_go(work)
+		"archive":
+			# Mientras enseña la carta o pregunta por la otra, abierta; si baraja, ya no hay mas.
+			var calm: bool = active.is_empty() and _visual.pending.is_empty() and not _asked()
+			work["quiet"] = float(work.get("quiet", 0.0)) + real if calm else 0.0
+			if work["idle"] > 0.0 and (work["quiet"] > LULL[0] or active.get("kind", "") == "shuffle"): _let_go(work)
 		"vault": if float(work["t"]) >= Core.Vault.FED and not work.has("slowed"):
 			work["slowed"] = true
 			work["speed"] = Core.Vault.SLOW * float(work["speed"])
@@ -822,7 +861,7 @@ func _waits(work: Dictionary, real: float) -> void:
 			if work.has("last"):
 				if _asked() or float(work["quiet"]) > LULL[int(_it.get("card", -1) == CYBER)]: _send_dealt()
 			elif ready and (_asked() or float(work["quiet"]) > STUCK): _let_go(work)
-	if work["idle"] > STUCK and work["kind"] != "core" and active.is_empty() and _visual.pending.is_empty(): _let_go(work)
+	if work["idle"] > STUCK and work["kind"] not in ["core", "archive"] and active.is_empty() and _visual.pending.is_empty(): _let_go(work)
 
 
 # --- luces y cifras 2D -------------------------------------------------------------------------

@@ -14,6 +14,7 @@ const Erase := preload("res://scenes/duel/duel_machines_erase_kaiba.gd")
 const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
 const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
 const Hand := preload("res://scenes/duel/duel_machines_hand_kaiba.gd")
+const Law := preload("res://scenes/duel/duel_machines_law_kaiba.gd")
 
 const CARDS := {
 	1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
@@ -47,6 +48,7 @@ const WINDSTORM := 1177
 const CURSE := 1064
 const LIGHT := 349
 const DECREE := 1033
+const LAWS := [1154, 1033, 1180]   # prohiben cartas: prensa de sello en vez de antena
 const TOLL := 1066
 const ENERGY := 1078
 const SERVANT := 1063
@@ -643,6 +645,7 @@ func _clamp() -> void:
 func _broadcast() -> void:
 	var card: int = _it["card"]
 	var spots := []
+	var banned := []
 	if card in [TOLL, SERVANT, CHORUS]:
 		var sides := [1 - int(_it["p"])] if card == SERVANT else [0, 1]
 		for one: Array in _monsters(sides, func(o: Dictionary) -> bool: return card != CHORUS or (bool(o.get("face", true)) and bool(o.get("defense", false)))): spots.append(DuelGeometry.zone(one[0], one[1]))
@@ -654,7 +657,18 @@ func _broadcast() -> void:
 				if int(object.get("card", -1)) < 0 or is_same(object, _it["object"]): continue
 				if bool(object.get("face", true)) and (_visual._duel_ref.cards.type_of(_visual._duel_ref.cards.index_of(int(object["card"]))) == 21) != trap: continue
 				spots.append(DuelGeometry.zone(p, z))
+				banned.append(_info(p, z, object))
 	var place: Vector2 = _it["at"]
+	if card in LAWS:
+		# Los martillos caen primero junto a la carta.
+		banned.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return place.distance_to(a["at"]) < place.distance_to(b["at"]))
+		var many := banned.size()
+		var hits := range(mini(many, 4)).map(func(i: int) -> Array: return [Law.Press.HIT + Law.Press.LAG * i, "card_attacked_brake"])
+		var press := _raise("press", func() -> RefCounted: return Law.Press.new(families.forge, banned, place), INF, Law.Press.ends_at(many), [[0.05, "card_move"], [0.24, "equip"]] + hits)
+		if many > 0: press["shake"] = Law.Press.HIT
+		_visual.wait_for(_ticks(press, Law.Press.free_at(many)))
+		_it = {}
+		return
 	var work := _raise("tower", func() -> RefCounted: return Rule.Tower.new(families.forge, spots, place), INF, Rule.Tower.ENDS, [[0.05, "card_move"], [0.30, "equip"], [0.62, "chain"]] + ([[1.0, "equip"]] if not spots.is_empty() else []))
 	_visual.wait_for(_ticks(work, Rule.Tower.FREE))
 	_it = {}
