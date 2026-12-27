@@ -52,6 +52,7 @@ const DROP := 0.4                  # lo que tardan los LP en bajar
 const COUNTER := 32                # tics que necesita el contador de la casilla
 const STUCK := 3.0                 # una maquina que el motor no usa se retira
 const LULL := [0.35, 0.6]          # segundos sin avisos para dar por acabado el reparto; Cyber Jar descubre el mazo entre carta y carta
+const FEW := 3                     # cartas distintas que bastan para que un tambor no parezca vacio
 const PAUSE := 0xf1                # orden del motor que solo cuenta tics
 const FLIP := 0.40                 # segundos que tarda el motor en descubrir la carta del mazo
 const SEEN := 0.30                 # y los que se deja ver la que acaba de salir del nucleo
@@ -315,6 +316,9 @@ func _some_of(p: int, loc: int) -> Array:
 		var lists := {DuelMem.LOC_DECK: [DuelMem.P_DECK_N, DuelMem.P_DECK], DuelMem.LOC_GRAVE: [DuelMem.P_GRAVE_N, DuelMem.P_GRAVE]}
 		for slot in duel.m.u8(DuelMem.pl(p) + int(lists[loc][0])): out.append(duel.cards.id_of(duel.m.u16(DuelMem.pl(p) + int(lists[loc][1]) + slot * 4) & 0xfff))
 		out.shuffle()
+		# Primero las que ya estan en memoria, y de las otras las justas: cada una se lee del disco.
+		var near := out.filter(func(card: int) -> bool: return Assets.in_memory(CardDB.picture_of(card)))
+		out = near if near.size() >= FEW else near + out.filter(func(card: int) -> bool: return card not in near).slice(0, FEW - near.size())
 		out = out.slice(0, Cards.Carousel.MANY).map(func(card: int) -> Texture2D: return CardDB.card_texture(card))
 	if out.is_empty(): out.append(Assets.texture(BACK_TEXTURE))
 	return out

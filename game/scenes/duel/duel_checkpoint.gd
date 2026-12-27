@@ -45,6 +45,8 @@ static func save(scene: Node, initial := false) -> Error:
 			"commands": duel.engine.recorded, "file_commands": duel.file_recorded,
 			"state": _capture(duel, JOEY_STATE), "engine_state": _capture(duel.engine, JOEY_ENGINE_STATE),
 		}
+	# Kaiba no espera al disco: uno externo dormido congelaba el duelo varios segundos.
+	if scene.game == "kaiba": return Store.write_later(Paths.save_dir, value)
 	return Store.write(Paths.save_dir, value)
 
 

@@ -197,6 +197,8 @@ func _ready() -> void:
 		_duel = null
 		_show_resume_error()
 		return
+	if game == "kaiba" and not is_instance_valid(Game._mobile_pointer):
+		preload("res://scenes/duel/duel_warmup_kaiba.gd").start(_duel, _replay_decks)
 	_ph_p = _duel.options & 1
 	# Hoja con la que se comprueba el raton: pha_s_dr en Yugi, ph_b_dr (indice 0) en Kaiba.
 	var mask_tex := Assets.texture("kaiba/duel/phase/ph_b_dr.png" if game == "kaiba" else "%s/duel/phase/pha_s_dr.png" % game)
@@ -343,6 +345,8 @@ func _notification(what: int) -> void:
 		_drag_cancel()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_save_checkpoint(true)
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
+		Checkpoint.Store.settle()
 
 
 func _save_checkpoint(retry_failed := false) -> void:

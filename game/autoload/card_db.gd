@@ -76,10 +76,14 @@ func is_usable(internal_id: int, game: String) -> bool:
 
 
 func card_texture(internal_id: int, mini := false) -> Texture2D:
+	return Assets.texture(picture_of(internal_id, mini))
+
+
+func picture_of(internal_id: int, mini := false) -> String:
 	var card := by_id(internal_id)
 	if card.is_empty() or card["image"] == null:
-		return Assets.texture("common/card/card_ura.png")
-	return Assets.texture(("common/mini/" if mini else "common/card/") + str(card["image"]))
+		return "common/card/card_ura.png"
+	return ("common/mini/" if mini else "common/card/") + str(card["image"])
 
 
 func group_of(card: Dictionary) -> Group:

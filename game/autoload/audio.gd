@@ -1,6 +1,8 @@
 extends Node
 ## Musica y efectos del original (WAV PCM en data/<juego>/voice/{stream,internal}).
 
+const AssetWarmer = preload("res://core/asset_warmer.gd")
+
 var _music := AudioStreamPlayer.new()
 var _sfx: Array[AudioStreamPlayer] = []
 ## Las voces KaNN comparten un interlocutor. Las llamadas directas del motor no
@@ -15,6 +17,9 @@ var _music_rel_path := ""
 var _music_loop := true
 
 const SFX_CHANNELS := 6
+## Kaiba: el duelo espera a que acaben las voces. Si Windows pierde el altavoz, el sonido no avanza
+## nunca: pasado este margen (ms) sobre lo que dura, se da por oido.
+const OVERDUE := 2500
 const LAUNCHER_MUSIC_BUS := &"Launcher Music"
 ## Niveles del volumen de opciones (0..15) a 0..127: DAT_005adb40.
 const LEVELS := [0, 35, 65, 85, 95, 104, 107, 110, 113, 115, 117, 119, 121, 123, 125, 127]
@@ -145,6 +150,9 @@ func play_sfx(rel_path: String) -> void:
 			p.set_meta("native_audio_class", 2 if "/voice/stream/" in rel_path else 1)
 			p.stream = _load(path)
 			p.volume_db = _db(rel_path)
+			p.remove_meta("ends")
+			if p.stream != null and rel_path.to_lower().begins_with("kaiba/"):
+				p.set_meta("ends", Time.get_ticks_msec() + int(p.stream.get_length() * 1000.0) + OVERDUE)
 			p.play()
 			return
 
@@ -175,6 +183,7 @@ func _advance_speech() -> void:
 	_speech.set_meta("native_audio_class", 1)
 	_speech.stream = next.stream
 	_speech.volume_db = _db(next.rel_path)
+	_speech.set_meta("ends", Time.get_ticks_msec() + int(next.stream.get_length() * 1000.0) + OVERDUE)
 	_speech.play()
 
 
@@ -183,6 +192,9 @@ func sfx_finished(rel_path: String) -> bool:
 	if voice_disabled(rel_path): return true
 	if level == 0: return true
 	var path := Assets.resolve(rel_path)
+	if _overdue(_speech):
+		_speech.stop()
+		_advance_speech()
 	if game_clock:
 		return Debug._frame >= int(_game_ends.get(path, 0))
 	for queued in _speech_queue:
@@ -190,8 +202,12 @@ func sfx_finished(rel_path: String) -> bool:
 	var stream: AudioStream = _cache.get(path)
 	if stream == null: return true
 	for player in _sfx:
-		if player.stream == stream and player.playing: return false
+		if player.stream == stream and player.playing and not _overdue(player): return false
 	return true
+
+
+func _overdue(player: AudioStreamPlayer) -> bool:
+	return player.playing and player.has_meta("ends") and Time.get_ticks_msec() > int(player.get_meta("ends"))
 
 
 ## Nivel de opciones 0..15 (DAT_00a10124 >> 4). Con 0 el original apaga el sonido (0x583d40).
@@ -258,31 +274,10 @@ func _db(rel_path: String) -> float:
 
 
 func _load(path: String) -> AudioStream:
-	if not _cache.has(path):
-		if path.get_extension().to_lower() == "ogg":
-			var ogg := AudioStreamOggVorbis.load_from_file(path)
-			if ogg != null:
-				ogg.loop = false
-			_cache[path] = ogg
-			return ogg
-		# install.wav tiene smpl sin bucles (numSampleLoops=0). El lector de Godot4.7
-		# lo trata como bucle0..0: playing=true pero no avanza ni se oye. Los originales
-		# controlan los bucles desde sus tablas/DirectSound, no desde smpl.
-		var data := FileAccess.get_file_as_bytes(path)
-		if data.size() >= 12 and data.slice(0, 4).get_string_from_ascii() == "RIFF":
-			var pcm := data.slice(0, 12)
-			var offset := 12
-			while offset + 8 <= data.size():
-				var length := int(data.decode_u32(offset + 4))
-				var end := offset + 8 + length + (length & 1)
-				if end > data.size(): break
-				if data.slice(offset, offset + 4).get_string_from_ascii() != "smpl":
-					pcm.append_array(data.slice(offset, end))
-				offset = end
-			pcm.encode_u32(4, pcm.size() - 8)
-			_cache[path] = AudioStreamWAV.load_from_buffer(pcm)
-		else:
-			_cache[path] = AudioStreamWAV.load_from_file(path)
-		if _cache[path] != null:
-			_cache[path].loop_mode = AudioStreamWAV.LOOP_DISABLED
+	if not _cache.has(path): _cache[path] = AssetWarmer.sound(path)
 	return _cache[path]
+
+
+## Sonido leido en segundo plano por Assets.warm.
+func adopt(path: String, stream: AudioStream) -> void:
+	if not _cache.has(path): _cache[path] = stream

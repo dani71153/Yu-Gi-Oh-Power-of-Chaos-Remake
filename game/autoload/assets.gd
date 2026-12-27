@@ -23,7 +23,9 @@ func port_label(index: int) -> String:
 
 
 const MAX_HD_TEXTURES := 120
+const WARM_USEC := 2500   # por fotograma, para lo leido en segundo plano
 const AssetPacks = preload("res://core/asset_packs.gd")
+const AssetWarmer = preload("res://core/asset_warmer.gd")
 
 var lang := "s"
 var _index := {}        # ruta relativa en minusculas -> ruta absoluta
@@ -32,6 +34,8 @@ var _original_pixels := {} # ruta del original -> Image
 var _replaced := {}     # ruta absoluta de un pack con logical_size -> ruta del recurso al que sustituye
 var _textures := {}     # ruta absoluta -> Texture2D
 var _hd_lru: Array[String] = [] # cola LRU para texturas HD de packs (>256 px) para acotar RAM en Android
+var hd_room := MAX_HD_TEXTURES # cupo de la cola; warm lo amplia
+var _warmer: AssetWarmer
 var _layouts := {}      # ruta absoluta -> Layout
 var _missing := {}      # Un aviso por recurso ausente, aunque se solicite cada fotograma.
 var _voice_packs := {}
@@ -42,6 +46,8 @@ func _ready() -> void:
 
 
 func reindex() -> void:
+	cool()
+	hd_room = MAX_HD_TEXTURES
 	_index.clear()
 	_pack_paths.clear()
 	_replaced.clear()
@@ -170,38 +176,94 @@ func texture(rel_path: String) -> Texture2D:
 			push_warning("Recurso no encontrado: %s" % rel_path)
 		return null
 	if not _textures.has(path):
-		var image := Image.load_from_file(path)
-		if image == null:
+		var made := AssetWarmer.read_picture(path, _pack_paths.has(path), _replaced.get(path, ""))
+		if made.is_empty():
 			push_error("No se pudo cargar %s" % path)
 			return null
-		# Detecta en C++ si el recurso usa color clave binario (alfa 0/255) para aplicar
-		# reconstrucción vectorial de bordes solo donde corresponde (nunca en alfa suave 8-bit).
-		var is_keyed := image.detect_alpha() == Image.ALPHA_BIT
-		# Equivale a la opcion de importacion fix_alpha_border: evita que el color clave que
-		# queda bajo los pixeles transparentes "sangre" al escalar con filtrado.
-		image.fix_alpha_edges()
-		var is_hd := _pack_paths.has(path) and (image.get_width() > 256 or image.get_height() > 256)
-		if is_hd and not image.has_mipmaps():
-			image.generate_mipmaps()
-		var tex := ImageTexture.create_from_image(image)
-		# El juego coloca y recorta estas imagenes con las medidas del original al que sustituyen.
-		if _replaced.has(path):
-			var original := Image.load_from_file(_replaced[path])
-			if original != null:
-				tex.set_size_override(original.get_size())
-				if image.get_width() > original.get_width(): tex.set_meta("enlarged", _replaced[path])
-		if is_keyed:
-			tex.set_meta("keyed_alpha", true)
-		_textures[path] = tex
-		if is_hd:
-			_hd_lru.append(path)
-			while _hd_lru.size() > MAX_HD_TEXTURES:
-				var oldest: String = _hd_lru.pop_front()
-				_textures.erase(oldest)
+		_keep(path, made)
 	elif _hd_lru.has(path):
 		_hd_lru.erase(path)
 		_hd_lru.append(path)
 	return _textures[path]
+
+
+func _keep(path: String, made: Dictionary) -> void:
+	var tex := ImageTexture.create_from_image(made["image"])
+	if made["size"] != Vector2i.ZERO:
+		tex.set_size_override(made["size"])
+		if made["enlarged"]: tex.set_meta("enlarged", _replaced[path])
+	if made["keyed"]:
+		tex.set_meta("keyed_alpha", true)
+	_textures[path] = tex
+	if made["hd"]:
+		_hd_lru.append(path)
+		while _hd_lru.size() > hd_room:
+			var oldest: String = _hd_lru.pop_front()
+			_textures.erase(oldest)
+
+
+## Rutas relativas, en minusculas, de todo lo instalado.
+func names() -> Array:
+	return _index.keys()
+
+
+## Ya esta en memoria: pedirla no toca el disco.
+func in_memory(rel_path: String) -> bool:
+	return _textures.has(resolve(rel_path))
+
+
+## Lee en segundo plano, en este orden, las imagenes y los sonidos que faltan en memoria. El cupo de
+## imagenes HD crece para que quepan todas y siga quedando el normal para las demas.
+func warm(pictures: Array, sounds: Array = []) -> void:
+	var jobs: Array[Dictionary] = []
+	var asked := {}
+	var from_packs := 0
+	for rel: String in pictures:
+		var path := resolve(rel)
+		if path == "" or asked.has(path): continue
+		asked[path] = true
+		from_packs += int(_pack_paths.has(path))
+		if not _textures.has(path):
+			jobs.append({"kind": "picture", "path": path, "pack": _pack_paths.has(path), "original": _replaced.get(path, "")})
+	hd_room = MAX_HD_TEXTURES + from_packs
+	var others := _hd_lru.filter(func(path: String) -> bool: return not asked.has(path))
+	for path: String in others.slice(0, maxi(0, others.size() - MAX_HD_TEXTURES)):   # las de duelos anteriores
+		_hd_lru.erase(path)
+		_textures.erase(path)
+	for rel: String in sounds:
+		var path := resolve(rel)
+		if path == "" or Audio._cache.has(path) or asked.has(path): continue
+		asked[path] = true
+		jobs.append({"kind": "sound", "path": path})
+	if jobs.is_empty(): return
+	if _warmer == null: _warmer = AssetWarmer.new()
+	_warmer.add(jobs)
+	set_process(true)
+
+
+## Recoge lo leido poco a poco: subir cada imagen a la grafica tambien cuesta.
+func _process(_delta: float) -> void:
+	if _warmer == null:
+		set_process(false)
+		return
+	var start := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < WARM_USEC:
+		var made: Dictionary = _warmer.take()
+		if made.is_empty():
+			if _warmer.finished(): cool()
+			return
+		if made.has("stream"): Audio.adopt(made["path"], made["stream"])
+		elif not _textures.has(made["path"]): _keep(made["path"], made)
+
+
+## Deja de leer en segundo plano. Lo que ya esta en memoria se queda.
+func cool() -> void:
+	if _warmer != null: _warmer.close()
+	_warmer = null
+
+
+func _exit_tree() -> void:
+	cool()
 
 
 ## Pixeles con las medidas que usa el juego (mascaras del raton): si un pack amplia la imagen, los

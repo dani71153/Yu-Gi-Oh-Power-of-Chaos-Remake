@@ -9,7 +9,16 @@ static func _path(directory: String) -> String:
 	return directory.path_join("duel-in-progress.bin")
 
 
+## Escritura en segundo plano (write_later): solo la ultima pendiente importa.
+static var _lock := Mutex.new()
+static var _waiting := {}      # {directory, value} por escribir
+static var _writing := false
+static var _task := -1
+static var _late := OK         # como acabo la ultima
+
+
 static func exists(directory: String) -> bool:
+	settle()
 	return FileAccess.file_exists(_path(directory))
 
 
@@ -19,6 +28,7 @@ static func read(directory: String) -> Dictionary:
 
 ## Permite validar una descarga antes de sustituir el duelo en curso.
 static func read_path(path: String) -> Dictionary:
+	settle()
 	if not FileAccess.file_exists(path):
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -66,6 +76,49 @@ static func write_match_stage(directory: String, game: String, stage: String, ma
 
 
 static func write(directory: String, value: Dictionary) -> Error:
+	settle()
+	return _write(directory, value)
+
+
+## Como write, sin esperar al disco: comprime y escribe un hilo aparte. Si aun escribe la anterior,
+## esta espera su turno y sustituye a la que hubiera en cola. Devuelve como acabo la ultima.
+static func write_later(directory: String, value: Dictionary) -> Error:
+	var job := {"directory": directory, "value": value.duplicate(true)}   # el duelo sigue cambiando lo suyo
+	_lock.lock()
+	_waiting = job
+	var begin := not _writing
+	_writing = true
+	var late := _late
+	_lock.unlock()
+	if begin:
+		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+		_task = WorkerThreadPool.add_task(_write_waiting)
+	return late
+
+
+## Espera a que no quede nada por escribir. Sin escrituras en segundo plano no hace nada.
+static func settle() -> Error:
+	if _task < 0: return OK
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	return _late
+
+
+static func _write_waiting() -> void:
+	while true:
+		_lock.lock()
+		var job := _waiting
+		_waiting = {}
+		_writing = not job.is_empty()
+		_lock.unlock()
+		if job.is_empty(): return
+		var err := _write(job["directory"], job["value"])
+		_lock.lock()
+		_late = err
+		_lock.unlock()
+
+
+static func _write(directory: String, value: Dictionary) -> Error:
 	var path := _path(directory)
 	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if err != OK:
@@ -93,6 +146,7 @@ static func write(directory: String, value: Dictionary) -> Error:
 
 
 static func clear(directory: String) -> Error:
+	settle()
 	var path := _path(directory)
 	return DirAccess.remove_absolute(path) if FileAccess.file_exists(path) else OK
 
