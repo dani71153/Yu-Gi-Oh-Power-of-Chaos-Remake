@@ -132,7 +132,8 @@ esquina superior; el selector redundante del panel se ha retirado.
   como siempre y solo cambia el golpe; Automático saca la figura la primera vez en cada duelo.
 - **Campeones** (`champion_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cuando el
   ataque a la vista de una carta supera al original (un equipo, un campo), en vez de su arma sale en
-  persona el campeón de su familia, o el propio Dark Magician o Skull Knight. Se giran (el de por
+  persona el campeón de su familia, o el propio Dark Magician o Skull Knight. Mystic Horseman tiene
+  figura propia y ataca siempre en persona, supere o no a su original. Se giran (el de por
   defecto: aparece mirándote y se vuelve hacia la carta que ataca), Te miran (se queda de cara a ti) o
   No (la carta usa siempre su arma). Qué arma y qué campeón lleva cada carta está en
   `duel_strikes_cards_kaiba.gd`.

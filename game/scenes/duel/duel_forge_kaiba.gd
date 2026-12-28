@@ -401,6 +401,28 @@ func dismiss() -> void:
 	if alone: _shut()
 
 
+## Monta un efecto sin que se vea y lo dibuja en esos momentos: sus materiales se compilan ahora y no en mitad de
+## un ataque.
+func rehearse(make: Callable, times: Array) -> void:
+	if _on or root != null or DisplayServer.get_name() == "headless": return
+	var stage := Node3D.new()
+	_view.add_child(stage)
+	root = stage
+	_aim()          # hay ataques que preguntan donde esta la camara
+	_show(false)
+	var middle := camera.frustum_offset * 3.0 / camera.near if camera.projection == Camera3D.PROJECTION_FRUSTUM else Vector2.ZERO
+	stage.transform = camera.transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3(middle.x, middle.y, -3))
+	var rig: RefCounted = make.call()
+	root = null
+	for t: float in times:
+		if _on: break
+		rig.struck = true
+		rig.pose(t)
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+	stage.queue_free()
+
+
 func _staying() -> bool:
 	return root != null and is_instance_valid(guest) and guest.get_parent() == root
 

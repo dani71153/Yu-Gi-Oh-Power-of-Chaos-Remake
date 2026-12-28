@@ -1,7 +1,8 @@
 extends "res://scenes/duel/duel_attack_heroes.gd"
 ## Ataques en 3D en el juego de Kaiba (Pen de Kaiba, K27, 14 a 16, K30, K32, K33 y K34). Es la capa que se crea
 ## alli (replay_viewer.gd). Que ataque lleva cada carta lo dice duel_strikes_cards_kaiba.gd: su arma o, si su ataque
-## supera al original y `champion_look` lo permite, el campeon de su familia en persona.
+## supera al original y `champion_look` lo permite, el campeon de su familia en persona. Las que tienen figura
+## esculpida (Book.SELF) atacan siempre ellas mismas.
 ##
 ## La carta se queda en su casilla y la maquina sale de ella durante la embestida ("strike"), cuando el
 ## resultado ya es firme: llega a su hora HIT justo con "battle_result". La version corta es la misma, al
@@ -10,6 +11,7 @@ extends "res://scenes/duel/duel_attack_heroes.gd"
 
 const Book := preload("res://scenes/duel/duel_strikes_cards_kaiba.gd")
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
+const Sculpts := preload("res://scenes/duel/duel_sculpts_kaiba.gd")
 const RIGS := Book.RIGS
 const FULL_BOOST := 1000.0           # puntos ganados con los que el circulo del campeon sale entero
 const SPEEDS := [1.0, 2.0]           # completo y corto
@@ -19,6 +21,9 @@ const IN_GLASS := 60.0               # altura del golpe que rompe la pantalla
 var crew := Crew.new()
 var dragon_look := "light"          # LauncherSettings.DRAGON_LOOKS
 var champion_look := "turn"         # LauncherSettings.CHAMPION_LOOKS
+var _cast := []                     # ataques que faltan por ensayar: [tipo, carta]
+var _dealt := false                 # ya se ha mirado que cartas hay en los mazos
+var _looked := -1                   # revision de la mesa que ya se ha mirado
 var _risen := {}                   # internal_id de quien ataca -> puntos ganados sobre su ataque original
 
 
@@ -89,6 +94,8 @@ func share(spells: Node2D) -> void:
 func reset() -> void:
 	crew.reset()
 	_risen = {}
+	_cast = []
+	_dealt = false
 	super()
 
 
@@ -96,11 +103,62 @@ func busy() -> bool:
 	return super() or crew.busy()
 
 
+func _exit_tree() -> void:
+	Sculpts.forget()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if crew.families != null and _visual != null and _visual._duel_ref != null: _rehearse()
+
+
+## Las figuras esculpidas de los dos mazos se leen en un hilo al empezar el duelo y su ataque se monta una vez sin
+## que se vea. Asi la primera vez que atacan no hay que esperar ni a leerlas ni a compilar sus materiales. Tambien
+## se miran las cartas que salen al campo: un duelo reanudado o de prueba las pone sin pasar por el mazo.
+func _rehearse() -> void:
+	if champion_look == "off" or style == "off": return
+	if not _dealt:
+		var cards := _cards_of(_visual._duel_ref)
+		if cards.is_empty(): return
+		_dealt = true
+		_looked = -1
+		var kinds := {}
+		for card: int in cards: kinds[Book.person(card, false)] = card
+		kinds.erase("")
+		Sculpts.ready_for(kinds.keys().map(func(kind: String) -> String: return RIGS[kind].MODEL))
+		for kind: String in kinds: _cast.append([kind, kinds[kind]])
+	elif _looked != _visual.table.revision:
+		_looked = _visual.table.revision
+		for side: Array in _visual.table.field:
+			for z in 5:
+				var card := int(side[z].get("card", -1))
+				var kind: String = Book.person(card, false) if card >= 0 else ""
+				if kind == "" or Sculpts.knows(RIGS[kind].MODEL): continue
+				Sculpts.warm(RIGS[kind].MODEL)
+				_cast.append([kind, card])
+	elif not _cast.is_empty() and Sculpts.loaded(RIGS[_cast[0][0]].MODEL) and not crew.families.forge.active():
+		var next: Array = _cast.pop_front()
+		crew.families.forge.rehearse(func() -> RefCounted:
+			var rig: RefCounted = RIGS[next[0]].new(crew.families.forge, Vector2(603, 352), Vector2(525, 248), 0.0, false, {"tone": Book.tone(next[0], next[1])})
+			if rig.has_method("take"): rig.take(crew._card_texture(next[1], true), 0.0)
+			return rig,
+			[RIGS[next[0]].HIT * 0.5, RIGS[next[0]].HIT + 0.05, RIGS[next[0]].HIT + 0.3])
+
+
+static func _cards_of(duel: Duel) -> Dictionary:
+	var out := {}
+	for p in 2:
+		for pile: Array in [[DuelMem.P_DECK_N, DuelMem.P_DECK], [DuelMem.P_HAND_N, DuelMem.P_HAND]]:
+			for i in duel.m.u8(DuelMem.pl(p) + pile[0]): out[duel.cards.id_of(duel.m.u16(DuelMem.pl(p) + pile[1] + i * 4) & 0xfff)] = true
+	return out
+
+
 # --- que maquina ataca -------------------------------------------------------------------------
 
 func _rig_of(card: int) -> String:
 	if crew.families == null or card < 0: return ""
-	return Book.champion(card) if champion_look != "off" and int(_risen.get(card, 0)) > 0 else Book.weapon(card)
+	var person := Book.person(card, int(_risen.get(card, 0)) > 0) if champion_look != "off" else ""
+	return person if person != "" else Book.weapon(card)
 
 
 ## Cuanto supera ahora a su ataque original la carta de esa casilla. Se mira al declarar el ataque y al

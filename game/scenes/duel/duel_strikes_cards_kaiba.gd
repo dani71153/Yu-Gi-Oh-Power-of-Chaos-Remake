@@ -26,6 +26,7 @@ const Heights := preload("res://scenes/duel/duel_champions_sky_kaiba.gd")
 const Earth := preload("res://scenes/duel/duel_champions_earth_kaiba.gd")
 const Tempest := preload("res://scenes/duel/duel_champions_storm_kaiba.gd")
 const Core := preload("res://scenes/duel/duel_champions_core_kaiba.gd")
+const Horseman := preload("res://scenes/duel/duel_champions_rider_kaiba.gd")
 
 const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "drill": Rigs.Drill,
 	"sword": Warriors.Sword, "axe": Warriors.Axe, "pikes": Warriors.Pikes, "astro": Mages.Astro, "bow": Mages.Bow, "tome": Mages.Tome,
@@ -39,7 +40,8 @@ const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "dri
 	"flamer": Fire.Flamer, "meteor": Fire.Meteor,
 	"paladin": Light.Paladin, "seraph": Light.Seraph, "triton": Abyss.Triton, "archfiend": Abyss.Archfiend, "moth": Wild.Moth, "rex": Wild.Rex,
 	"overlord": Heights.Overlord, "phoenix": Heights.Phoenix, "ent": Earth.Ent, "colossus": Earth.Colossus, "raijin": Tempest.Raijin, "lich": Tempest.Lich,
-	"mecha": Core.Mecha, "ifrit": Core.Ifrit}
+	"mecha": Core.Mecha, "ifrit": Core.Ifrit,
+	"rider": Horseman.Rider}
 
 ## Arma -> internal_id de CardDB de quienes la llevan.
 const CARDS := {
@@ -160,7 +162,10 @@ const CHAMPIONS := {1: "overlord", 2: "lich", 3: "archfiend", 4: "ifrit", 5: "tr
 ## Quien sale en persona en vez del campeon de su familia; vacio, conserva su ataque aunque este potenciado.
 const OWN := {"wand": "mage", "reaver": "knight", "white": "", "hydra": "", "ember": "", "guns": ""}
 
-const PERSONS := ["mage", "knight", "paladin", "seraph", "triton", "archfiend", "moth", "rex", "overlord", "phoenix", "ent", "colossus", "raijin", "lich", "mecha", "ifrit"]
+## Monstruos con figura propia, esculpida en Blender (guias/modelos.md): atacan ellos mismos, potenciados o no.
+const SELF := {90: "rider"}
+
+const PERSONS := ["rider", "mage", "knight", "paladin", "seraph", "triton", "archfiend", "moth", "rex", "overlord", "phoenix", "ent", "colossus", "raijin", "lich", "mecha", "ifrit"]
 const PLAIN := ["guns", "drill"]                        # sin vestido
 const BODIED := ["hydra", "ember", "white", "wyrm"]     # cuerpo entero segun LauncherSettings.dragon_look
 
@@ -176,7 +181,8 @@ const TONES := {"hydra": Color(0.45, 0.80, 1.0), "ember": Color(1.0, 0.36, 0.06)
 	"flamer": Color(1.0, 0.40, 0.08), "meteor": Color(1.0, 0.38, 0.06),
 	"paladin": Color(1.0, 0.42, 0.12), "seraph": Color(1.0, 0.80, 0.42), "triton": Color(0.16, 0.60, 1.0), "archfiend": Color(1.0, 0.08, 0.36), "moth": Color(1.0, 0.66, 0.14), "rex": Color(1.0, 0.40, 0.06),
 	"overlord": Color(0.46, 0.30, 1.0), "phoenix": Color(0.10, 1.0, 0.74), "ent": Color(0.42, 1.0, 0.20), "colossus": Color(1.0, 0.70, 0.18), "raijin": Color(0.40, 0.62, 1.0), "lich": Color(0.16, 1.0, 0.56),
-	"mecha": Color(0.18, 0.80, 1.0), "ifrit": Color(1.0, 0.26, 0.03)}
+	"mecha": Color(0.18, 0.80, 1.0), "ifrit": Color(1.0, 0.26, 0.03),
+	"rider": Color(0.62, 1.0, 0.30)}
 ## Los dragones, cada uno de su color: Ryu-Ran y Baby Dragon; Yamadron, Seiyaryu, Hyozanryu, Mikazukinoyaiba y
 ## Crawling Dragon; Sky Dragon, Blackland Fire Dragon y Parrot Dragon.
 const TINTS := {725: Color(1.0, 0.36, 0.06), 3: Color(1.0, 0.66, 0.16),
@@ -185,7 +191,7 @@ const TINTS := {725: Color(1.0, 0.36, 0.06), 3: Color(1.0, 0.66, 0.16),
 
 ## Segundos desde el golpe a que la carta rota sale volando como luz, en los que tardan en acabar con ella.
 const FREES := {"grasp": 0.30, "undead": 0.90, "lantern": 0.60, "kraken": 0.50, "eye": 0.48, "trap": 0.35, "wand": 0.26, "triton": 0.30, "archfiend": 0.32, "moth": 0.36,
-	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46}
+	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46, "rider": 0.36}
 
 ## La misma carta con otro numero, por la ilustracion del otro juego.
 const TWINS := {0: 2000, 34: 2034, 1210: 2034, 57: 1901, 2387: 387, 2389: 389}
@@ -200,6 +206,12 @@ static func weapon(card: int) -> String:
 	var known: int = TWINS.get(card, card)
 	if _by_card.has(known): return _by_card[known]
 	return TYPES.get(int(CardDB.by_id(card).get("type_id", 0)), "") if card >= 0 else ""
+
+
+## Quien ataca en persona por esa carta: ella misma si tiene figura o, si esta potenciada, su campeon; "" = nadie.
+static func person(card: int, risen: bool) -> String:
+	var own: String = SELF.get(TWINS.get(card, card), "")
+	return own if own != "" or not risen else champion(card)
 
 
 ## Quien ataca por una carta potenciada: su campeon, ella en persona o el arma de siempre.
