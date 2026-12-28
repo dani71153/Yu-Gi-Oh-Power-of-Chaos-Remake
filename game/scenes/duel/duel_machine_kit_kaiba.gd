@@ -359,6 +359,13 @@ static func bow(a: Vector3, b: Vector3, high: float, u: float) -> Vector3:
 	return a.lerp(b, u) + Vector3(0, high * S * sin(u * PI), 0)
 
 
+## Pieza plana de luz, tumbada.
+func pane(wide: float, deep: float, code: String, values: Dictionary, pose_ := Transform3D.IDENTITY, n: Node3D = null) -> MeshInstance3D:
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(wide, deep) * S
+	return f.add(mesh, f.paint(code, values), pose_, n, false)
+
+
 ## Marco de luz tumbado en una casilla.
 func outline(place: Vector2, color: Color, size := Vector2(35, 46), thick := 1.4) -> MeshInstance3D:
 	return f.add(f.frame(Forge.octagon(size.x, size.y, 11), Forge.octagon(size.x - thick, size.y - thick, 11 - thick * 0.3), 0.2, 1.0, 0.1), f.ray_paint(color), Transform3D(Basis.IDENTITY, Forge.place(place.x, place.y)), null, false)

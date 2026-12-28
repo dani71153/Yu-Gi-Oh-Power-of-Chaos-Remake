@@ -90,23 +90,6 @@ static func monster_of(card: int) -> String:
 
 # --- sitios ------------------------------------------------------------------------------------
 
-## Giro con el que se monta la maquina de un jugador: la del rival, media vuelta sobre la mesa.
-func _side(p: int) -> Array:
-	return [HEART, PI] if p == 1 else []
-
-
-## Un sitio de la mesa visto desde una maquina girada.
-static func _seen_from(turned: Array, at: Vector2) -> Vector2:
-	return at if turned.is_empty() else (at - turned[0]).rotated(-float(turned[1])) + turned[0]
-
-
-## Lo mismo con un punto en el aire.
-static func _air_from(turned: Array, at: Vector3) -> Vector3:
-	if turned.is_empty(): return at
-	var pivot := Forge.place(turned[0].x, turned[0].y)
-	return Basis(Vector3.UP, float(turned[1])) * (at - pivot) + pivot
-
-
 ## Carta de la mano, en el aire.
 func _in_hand(p: int, slot: int) -> Vector3:
 	return families.forge.above(_hand_spot(p, slot), 12.0) if families.forge.active() else Vector3.ZERO

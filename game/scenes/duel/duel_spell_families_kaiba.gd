@@ -9,6 +9,7 @@ const Board := preload("res://scenes/duel/duel_machines_board_kaiba.gd")
 const Life := preload("res://scenes/duel/duel_machines_life_kaiba.gd")
 const Lands := preload("res://scenes/duel/duel_machines_land_kaiba.gd")
 const Equip := preload("res://scenes/duel/duel_machines_equip_kaiba.gd")
+const Relics := preload("res://scenes/duel/duel_magic_equips_kaiba.gd")
 const FieldVisual := preload("res://scenes/duel/duel_field_visual.gd")
 const ModernField := preload("res://scenes/duel/duel_modern_field.gd")
 ## Tics y segundos de la version entera de cada maquina (ver SPANS).
@@ -104,14 +105,17 @@ func _socket() -> Vector2:
 	return Art.LIFE_AT[_it["p"]] + Vector2(size.x + 4.0, size.y * 0.5)
 
 
-## Cada equipo tiene su maquina (Equip.GEARS); los de maquinaria, los dos brazos.
+## Cada equipo tiene su maquina (Relics.make, Equip.GEARS); los de maquinaria, los dos brazos.
 func _build_equip() -> void:
 	var p: int = _it["cell"][0]
 	var z: int = _it["cell"][1]
 	if not _stage(0.38): return
 	var lying := bool(_it["victim"].get("defense", false))
 	var from := Digital.cell(_it["p"], _it["z"])
-	_rig = Equip.make(int(_it["card"]), forge, _it["to"], _it["tone"], lying, from)
+	var victim: Dictionary = _it["victim"]
+	var looks := [_card_texture(int(victim["card"]), bool(victim.get("face", true))), _lying(_it["cell"], victim)["roll"]]
+	_rig = Relics.make(int(_it["card"]), forge, _it["to"], _it["tone"], lying, from, looks)
+	if _rig == null: _rig = Equip.make(int(_it["card"]), forge, _it["to"], _it["tone"], lying, from)
 	if _rig != null: return
 	var free := []
 	for side: int in [-1, 1]:
@@ -158,10 +162,10 @@ func notice(event: Dictionary) -> int:
 				_it["paying"] = event["family_tag"]
 				_it["lp"] = _visual._duel_ref.m.u16(DuelMem.pl(_it["side"]))
 			"move":
-				var gear: String = Equip.GEARS.get(int(_it["card"]), "")
-				if gear != "":
+				var cues: Array = Relics.CUES.get(int(_it["card"]), Equip.CUES.get(Equip.GEARS.get(int(_it["card"]), ""), []))
+				if not cues.is_empty():
 					ticks = _paced(Equip.TICKS, _it["speed"])
-					event["sounds"] = Equip.CUES[gear].map(func(cue: Array) -> Array: return [int(ticks * float(cue[0])), "%s/voice/internal/%s.wav" % [_visual.game, cue[1]]])
+					event["sounds"] = cues.map(func(cue: Array) -> Array: return [int(ticks * float(cue[0])), "%s/voice/internal/%s.wav" % [_visual.game, cue[1]]])
 				_build_equip()
 			"field_change": _build_land()
 	return ticks

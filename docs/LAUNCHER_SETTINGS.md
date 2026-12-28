@@ -122,14 +122,20 @@ esquina superior; el selector redundante del panel se ha retirado.
   monstruos saltan chispas, lascas y polvo de la mesa, más cuanto mayor es la diferencia.
   El ataque directo llena la pantalla y la rompe como un cristal; si acaba el duelo, a cámara lenta
   (`duel_direct_fx.gd`). En Kaiba lo decide *Ataque directo*.
-- **Pestaña Ataque** (solo Kaiba): reúne Ataque, Flecha de ataque, Ataques de monstruo, Dragones,
-  Ataque directo y Temblor del ataque. En Yugi siguen en Efectos.
+- **Pestaña Ataque** (solo Kaiba): reúne Ataque, Flecha de ataque, Ataques de monstruo, Campeones,
+  Dragones, Ataque directo y Temblor del ataque. En Yugi siguen en Efectos.
 - **Ataques de monstruo** (Yugi y Kaiba; con Ataque en Moderno): Automático, Completo,
   Corto o No. Reaper of the Cards ataca con su figura (`duel_attack_star.gd`) y
   67 monstruos golpean según su familia (`duel_attack_families.gd`): Sombra (los demonios envuelven al rival en el Reino de las Sombras, con el ojo de Udjat; a los zombis los ayudan manos que salen de la tumba),
   Hechizo (lanzadores y hadas), que atacan desde su casilla, y Tajo (guerreros) y Garra (bestias,
   dinosaurios y reptiles), que embisten y se paran ante el rival. En Completo la carta se queda en su casilla y ataca su figura; en Corto la carta embiste
   como siempre y solo cambia el golpe; Automático saca la figura la primera vez en cada duelo.
+- **Campeones** (`champion_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cuando el
+  ataque a la vista de una carta supera al original (un equipo, un campo), en vez de su arma sale en
+  persona el campeón de su familia, o el propio Dark Magician o Skull Knight. Se giran (el de por
+  defecto: aparece mirándote y se vuelve hacia la carta que ataca), Te miran (se queda de cara a ti) o
+  No (la carta usa siempre su arma). Qué arma y qué campeón lleva cada carta está en
+  `duel_strikes_cards_kaiba.gd`.
 - **Dragones** (`dragon_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cómo salen
   Blue-Eyes Ultimate Dragon, Red-Eyes B. Dragon y Red-Eyes Black Metal Dragon al atacar. Cuerpo de luz
   (el de por defecto: cubos de luz que se vuelven acero y forman el dragón entero, con patas, cola y

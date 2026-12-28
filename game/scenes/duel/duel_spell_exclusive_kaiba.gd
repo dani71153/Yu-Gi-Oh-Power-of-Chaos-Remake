@@ -1,8 +1,9 @@
 extends "res://scenes/duel/duel_machine_crew_kaiba.gd"
 ## Las magias y trampas de Kaiba que no estan en estrellas, familias ni sueltas (Pen de Kaiba, K16):
 ## barrer filas, borrar, negar, controlar, la mano, volver del cementerio, posiciones, continuas y
-## Destiny Board. Cada grupo tiene su maquina en duel_machines_break/rule/trade_kaiba.gd; aqui se
-## decide cuando nace, donde espera y cuando sigue; el turno comun es duel_machine_crew_kaiba.gd.
+## Destiny Board. Cada grupo tiene su maquina en duel_machines_break/rule/trade_kaiba.gd, y las cartas con
+## una propia (K31), en duel_magic_*_kaiba.gd; aqui se decide cuando nace, donde espera y cuando sigue; el
+## turno comun es duel_machine_crew_kaiba.gd.
 ##
 ## Las maquinas van con lo que hace el motor, no con lo que dice la carta: si algo se niega o no hay a
 ## quien, no salen o se retiran. Trabajan en el escenario 3D de duel_spell_families_kaiba.gd.
@@ -15,6 +16,12 @@ const Arms := preload("res://scenes/duel/duel_monsters_arms_kaiba.gd")
 const Guard := preload("res://scenes/duel/duel_machines_guard_kaiba.gd")
 const Hand := preload("res://scenes/duel/duel_machines_hand_kaiba.gd")
 const Law := preload("res://scenes/duel/duel_machines_law_kaiba.gd")
+const Sweeps := preload("res://scenes/duel/duel_magic_sweeps_kaiba.gd")
+const Turns := preload("res://scenes/duel/duel_magic_turns_kaiba.gd")
+const Dooms := preload("res://scenes/duel/duel_magic_dooms_kaiba.gd")
+const Decks := preload("res://scenes/duel/duel_magic_decks_kaiba.gd")
+const Laws := preload("res://scenes/duel/duel_magic_laws_kaiba.gd")
+const Copies := preload("res://scenes/duel/duel_magic_copies_kaiba.gd")
 
 const CARDS := {
 	1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
@@ -27,14 +34,17 @@ const CARDS := {
 	1064: "turn", 1177: "turn", 1072: "turn", 349: "turn", 970: "clamp",
 	1154: "signal", 1033: "signal", 1180: "signal", 1066: "signal", 1078: "signal", 1063: "signal", 1069: "signal",
 	1528: "letters", 1541: "letters", 1542: "letters", 1543: "letters", 1544: "letters"}
-## Las que destruyen una carta y no usan la jaula (K26): el satelite, las cuchillas, el acido o el cepo.
-const CUTTERS := {1157: "satellite", 1158: "satellite", 1037: "satellite", 655: "satellite", 1211: "knives", 684: "acid", 681: "jaws"}
+## Las que destruyen una carta y no usan la jaula: el satelite, las cuchillas, el acido o el cepo (K26), y las
+## que tienen lo suyo en duel_magic_dooms_kaiba.gd (K30 y K31).
+const CUTTERS := {1157: "satellite", 1158: "satellite", 1211: "knives", 684: "acid", 681: "jaws", 1037: "exile", 655: "rest", 686: "fan", 1023: "coffin"}
 const CUTTER_CUES := {"cage": [[0.05, "card_move"], [0.26, "equip"], [0.70, "attack"], [1.30, "card_normal_brake"]],
 	"satellite": [[0.05, "card_move"], [0.30, "cursor"], [0.74, "attack"], [0.98, "card_normal_brake"]],
 	"knives": [[0.05, "card_move"], [0.32, "equip"], [0.78, "attack"], [1.14, "card_normal_brake"]],
 	"acid": [[0.02, "cursor"], [0.18, "equip"], [0.56, "card_move"], [1.14, "card_normal_brake"]],
 	"jaws": [[0.05, "card_move"], [0.28, "equip"], [0.80, "card_attacked_brake"]]}
 const WALLED := [1028, 1029, 1030, 1031]   # las que anulan pagando un coste: cortafuegos en vez de bobinas
+const STORM := 1061
+const TRUNADE := 1080
 const DUSTER := 671
 const DESTINY := 1067
 const EXTERMINATION := 1158
@@ -44,7 +54,14 @@ const DUO := 1071
 const SENTRY := 1077
 const EXCHANGE := 1205
 const ROBBIN := 1045
+const PAINFUL := 1081
+const UPSTART := 1065
+const GHOUL := 1011
+const SHALLOW := 1159
+const EGOTIST := 317
+const HARPIE := 61
 const WINDSTORM := 1177
+const DARKNESS := 1072
 const CURSE := 1064
 const LIGHT := 349
 const DECREE := 1033
@@ -54,6 +71,10 @@ const ENERGY := 1078
 const SERVANT := 1063
 const CHORUS := 1069
 const FOOLS := [689, 1073]         # Fake Trap y Fairy's Hand Mirror: el motor no avisa de que anulan
+## Lista de cartas que enseña el motor: cuantas, cuales y si estan marcadas.
+const LIST_MANY := 0xa11924
+const LIST_CARDS := 0xa11624
+const LIST_MARKS := 0xa11825
 const WORD := [1528, 1541, 1542, 1543, 1544]
 const GONE := 0.6                  # lo que se espera a una carta que ya dejo la mesa
 const STUCK := 2.5                 # una carta apagada que el motor no retira: se enciende otra vez
@@ -134,7 +155,8 @@ func _aim(event: Dictionary, p: int) -> int:
 	if _it.is_empty(): return 0
 	var z := int(event["zone"])
 	if event.get("hand", false):
-		if _it["kind"] == "hand": _pick(p, DuelMem.LOC_HAND, z, int(_visual.table.hand[p][z].get("card", -1)), Trade.Pick.HOLD)
+		if _it["card"] == EXCHANGE: _it.get_or_add("picks", {})[p] = z
+		elif _it["kind"] == "hand": _pick(p, DuelMem.LOC_HAND, z, int(_visual.table.hand[p][z].get("card", -1)), Trade.Pick.HOLD)
 		return 0
 	if z > 10: return 0
 	var at := DuelGeometry.zone(p, z)
@@ -181,7 +203,13 @@ func _move(event: Dictionary, p: int) -> int:
 		"steal", "tailor":
 			if kind == "cmd84": return _carry_equip(event)
 			if kind == "zone_move": return _carry(event)
-		"hand": return _move_picked(event, p)
+		"hand":
+			match int(_it["card"]):
+				EXCHANGE: if _it.get("picks", {}).size() == 2: return _swap(event)
+				PAINFUL: return _comb(event, p)
+				UPSTART: return _dispense(event, p) if kind == "draw" else 0
+				GHOUL: return _dig(event, p)
+			return _move_picked(event, p)
 		"print":
 			if kind == "cmd84":
 				_it = {}
@@ -298,6 +326,10 @@ func _cutter() -> GDScript:
 		"knives": return Erase.Knives
 		"acid": return Erase.Acid
 		"jaws": return Arms.Jaws
+		"exile": return Dooms.Exile
+		"rest": return Dooms.Rest
+		"fan": return Dooms.Goblin
+		"coffin": return Dooms.Coffin
 	return Break.Cage
 
 
@@ -305,6 +337,7 @@ func _cutter() -> GDScript:
 func _raise_cage(at: Vector2, roll: float, start := 0.0) -> Dictionary:
 	var from: Vector2 = _it["at"]
 	var which: String = CUTTERS.get(int(_it["card"]), "cage")
+	var type := _cutter()
 	var forge: Forge = families.forge
 	var make := func() -> RefCounted:
 		match which:
@@ -312,9 +345,12 @@ func _raise_cage(at: Vector2, roll: float, start := 0.0) -> Dictionary:
 			"knives": return Erase.Knives.new(forge, at, from, roll)
 			"acid": return Erase.Acid.new(forge, at, from, roll, families._ground())
 			"jaws": return Arms.Jaws.new(forge, at)
-		return Break.Cage.new(forge, at, from)
+			"cage": return Break.Cage.new(forge, at, from)
+		return type.new(forge, at, from, roll)
 	# El cepo cierra a lo ancho de la carta: gira con ella.
-	return _raise("cage", make, _cutter().HOLD, _cutter().ENDS, CUTTER_CUES[which], start, 1.0, [at, roll] if which == "jaws" else [])
+	var work := _raise("cage", make, type.HOLD, type.ENDS, CUTTER_CUES[which] if CUTTER_CUES.has(which) else type.CUES, start, 1.0, [at, roll] if which == "jaws" else [])
+	if type == Dooms.Rest: work["shake"] = Dooms.Rest.HIT
+	return work
 
 
 func _raise_drone(at: Vector2) -> Dictionary:
@@ -324,7 +360,16 @@ func _raise_drone(at: Vector2) -> Dictionary:
 
 # --- barrido -----------------------------------------------------------------------------------
 
-## Con la primera carta sale el puente y se las lleva todas. Devuelve los tics de esta.
+## La maquina que barre con esta carta. Todas tienen FREE y ENDS.
+func _sweeper() -> GDScript:
+	match int(_it["card"]):
+		STORM: return Sweeps.Storm
+		DUSTER: return Sweeps.Duster
+		TRUNADE: return Sweeps.Trunade
+	return Break.Bridge
+
+
+## Con la primera carta sale la maquina y se las lleva todas. Devuelve los tics de esta.
 func _sweep(p: int, z: int, broken: bool) -> int:
 	var first: Dictionary = _visual.table.field[p][z]
 	if _spent.any(func(entry: Array) -> bool: return is_same(entry[2], first)): return 2
@@ -339,16 +384,33 @@ func _sweep(p: int, z: int, broken: bool) -> int:
 			cards.append(_info(side, spot, object, DuelMem.LOC_GRAVE if broken else DuelMem.LOC_HAND))
 			_spend(side, spot, object)
 	if cards.is_empty(): return 2
-	var from: Vector2 = _it["at"]
-	var cues := [[0.05, "equip"]]
-	var rows := {}
-	for one: Dictionary in cards: rows[one["at"].y] = true
-	for y: float in rows: cues.append([0.42 + (y - 30.0 - Break.Bridge.FROM) / 380.0, "card_normal_brake" if broken else "card_move"])
-	var work := _raise("bridge", func() -> RefCounted: return Break.Bridge.new(families.forge, Digital.CYAN, cards, from), INF, Break.Bridge.ENDS, cues)
+	var type := _sweeper()
+	# El plumero barre siempre la fila de enfrente.
+	var turned := _side(int(_it["p"])) if card == DUSTER else []
+	for one: Dictionary in cards: _seat_of(turned, one)["back"] = Assets.texture(BACK_TEXTURE)
+	var from := _seen_from(turned, _it["at"])
+	var cues: Array
+	if type != Break.Bridge: cues = type.CUES
+	else:
+		cues = [[0.05, "equip"]]
+		var rows := {}
+		for one: Dictionary in cards: rows[one["at"].y] = true
+		for y: float in rows: cues.append([0.42 + (y - 30.0 - Break.Bridge.FROM) / 380.0, "card_normal_brake" if broken else "card_move"])
+	var work := _raise("bridge", func() -> RefCounted: return type.new(families.forge, Digital.CYAN, cards, from), INF, type.ENDS, cues, 0.0, 1.0, turned)
 	_visual.table.revision += 1
-	# El motor aun las retira de una en una: mientras, el puente acaba.
-	var whole := _ticks(work, Break.Bridge.FREE if broken else BACK)
-	return maxi(whole - int(STEP * (cards.size() - 1)), int(whole * 0.6))
+	# El motor aun las retira de una en una: mientras, la maquina acaba.
+	var whole := _ticks(work, BACK if type == Break.Bridge and not broken else type.FREE)
+	# Las que vuelven a la mano aparecen en ella al llegar; las rotas, cuando el motor quiera.
+	return maxi(whole - int(STEP * (cards.size() - 1) * (1.0 if broken else 0.5)), int(whole * 0.6))
+
+
+## Los datos de una carta (_info) vistos desde una maquina girada; los cambia y los devuelve.
+func _seat_of(turned: Array, one: Dictionary) -> Dictionary:
+	if turned.is_empty(): return one
+	one["at"] = _seen_from(turned, one["at"])
+	one["tomb"] = _seen_from(turned, one["tomb"])
+	one["roll"] = float(one["roll"]) - float(turned[1])
+	return one
 
 
 # --- borrado -----------------------------------------------------------------------------------
@@ -570,6 +632,86 @@ func _picked(p: int, slot: int) -> Dictionary:
 	return {}
 
 
+## Un sitio de la mano, en el aire, cuando tenga `many` cartas. Con el escenario ya abierto (dentro de _raise).
+func _hand_place(p: int, i: int, many: int) -> Vector3:
+	if not families.forge.active(): return Vector3.ZERO
+	var at: Vector2 = _visual.hand(p, i, many)
+	return families.forge.above(DuelCamera.project_rival_hand(at) if p == 1 else at, 12.0)
+
+
+## Exchange: la torre se lleva una carta de cada mano y las deja cambiadas. La otra ya va con esta.
+func _swap(event: Dictionary) -> int:
+	if _it.has("swapped"): return _claim(event, 1)
+	_it["swapped"] = true
+	var held := []
+	for p in 2:
+		var slot: int = _it["picks"][p]
+		if slot >= _visual.table.hand[p].size(): return 0
+		held.append(_visual.table.hand[p][slot])
+	var from: Vector2 = _it["at"]
+	var work := _raise("swap", func() -> RefCounted:
+		var trips := [0, 1].map(func(p: int) -> Array:
+			var many: int = _visual.table.hand[1 - p].size()
+			# Lo que elige el rival se enseña al dejar su mano.
+			return [CardDB.card_texture(int(held[p].get("card", 0))), _hand_place(p, _it["picks"][p], _visual.table.hand[p].size()), _hand_place(1 - p, many - 1, many)])
+		return Decks.Exchange.new(families.forge, trips[0], trips[1], from), INF, Decks.Exchange.ENDS, Decks.Exchange.CUES)
+	for object: Dictionary in held: _hold(work, object)
+	work["lay"] = Decks.Exchange.LAID
+	return _claim(event, _ticks(work, Decks.Exchange.FREE))
+
+
+## Painful Choice: con la primera carta que se mueve, que es la elegida, sale el peine con las cinco.
+func _comb(event: Dictionary, p: int) -> int:
+	if not event.has("src") or int(event["src"][1]) != DuelMem.LOC_DECK: return 0
+	if _it.has("comb"): return _claim(event, 1)
+	var five := _shown_five()
+	var chosen := five.find(int(event.get("card", 0)))
+	if chosen < 0 or not event.has("dst") or int(event["dst"][1]) != DuelMem.LOC_HAND: return _move_picked(event, p)
+	_it["comb"] = true
+	var many: int = _visual.table.hand[p].size() + 1
+	var from: Vector2 = _it["at"]
+	var work := _raise("comb", func() -> RefCounted: return Decks.Painful.new(families.forge, five.map(func(card: int) -> Texture2D: return CardDB.card_texture(card)), chosen, _hand_place(p, many - 1, many), DuelGeometry.GRAVE[p], from), INF, Decks.Painful.ENDS, Decks.Painful.CUES)
+	return _claim(event, _ticks(work, Decks.Painful.FREE))
+
+
+## Las cinco cartas del mazo que se enseñaron: las que quedan en la lista del motor, o las marcadas en ella.
+func _shown_five() -> Array:
+	var duel = _visual._duel_ref
+	var many: int = duel.m.u16(LIST_MANY)
+	var all := []
+	var marked := []
+	for i in mini(many, 80):
+		var card: int = duel.f401a70(duel.m.u32(LIST_CARDS + i * 4) & 0xfff)
+		all.append(card)
+		if duel.m.u8(LIST_MARKS + i * 2) != 0: marked.append(card)
+	return all if all.size() == 5 else marked if marked.size() == 5 else []
+
+
+## Upstart Goblin: el dispensador se pone sobre el mazo de quien la usa; la pila de vida va al otro.
+func _dispense(event: Dictionary, p: int) -> int:
+	if _it.has("dealt"): return 0
+	_it["dealt"] = true
+	event.erase("draw_fx")         # sin el robo de siempre: la carta sale del dispensador
+	var turned := _side(p)
+	var many: int = _visual.table.hand[p].size() + 1
+	var from := _seen_from(turned, _it["at"])
+	var work := _raise("dealer", func() -> RefCounted:
+		var life: Vector3 = families.forge.above(_capsule(1 - p), 12.0)
+		return Decks.Upstart.new(families.forge, _card_texture(int(event.get("card", 0)), p == 0), Assets.texture(BACK_TEXTURE), _air_from(turned, _hand_place(p, many - 1, many)), _air_from(turned, life), from),
+		INF, Decks.Upstart.ENDS, Decks.Upstart.CUES, 0.0, 1.0, turned)
+	return _claim(event, _ticks(work, Decks.Upstart.FREE))
+
+
+## Gravedigger Ghoul: la excavadora saca del cementerio la carta que se elimina.
+func _dig(event: Dictionary, p: int) -> int:
+	if not event.has("src") or int(event["src"][1]) != DuelMem.LOC_GRAVE: return 0
+	var turned := _side(1 - p)     # se ve con el cementerio a la izquierda: el mio, girada
+	var tomb := _seen_from(turned, DuelGeometry.GRAVE[p])
+	var from := _seen_from(turned, _it["at"])
+	var work := _raise("digger", func() -> RefCounted: return Decks.Ghoul.new(families.forge, CardDB.card_texture(int(event.get("card", 0))), Assets.texture(BACK_TEXTURE), tomb, families._ground(), from), INF, Decks.Ghoul.ENDS, Decks.Ghoul.CUES, 0.0, 1.0, turned)
+	return _claim(event, _ticks(work, Decks.Ghoul.FREE))
+
+
 # --- impresora ---------------------------------------------------------------------------------
 
 func _print(event: Dictionary, p: int) -> int:
@@ -581,8 +723,23 @@ func _print(event: Dictionary, p: int) -> int:
 	if source == DuelMem.LOC_HAND: tomb = DuelCamera.unproject(Vector2(525, 585 if p == 0 else 15))
 	var texture := _card_texture(int(event.get("card", 0)), flags & 2 != 0)
 	var from: Vector2 = _it["at"]
-	var work := _raise("printer", func() -> RefCounted: return Trade.Printer.new(families.forge, DuelGeometry.zone(p, z), texture, (PI if p == 1 else 0.0) + (PI / 2.0 if flags & 1 else 0.0), tomb, from), INF, Trade.Printer.ENDS, [[0.05, "equip"], [1.76, "card_move"]])
-	return _claim(event, _ticks(work, Trade.Printer.FREE))
+	var place := DuelGeometry.zone(p, z)
+	var roll := (PI if p == 1 else 0.0) + (PI / 2.0 if flags & 1 else 0.0)
+	var mirror := _harpie(p)
+	var type: GDScript = Copies.Shallow if _it["card"] == SHALLOW else Copies.Egotist if _it["card"] == EGOTIST and mirror != Vector2.INF else Trade.Printer
+	var make := func() -> RefCounted:
+		match type:
+			Copies.Shallow: return Copies.Shallow.new(families.forge, place, texture, roll, tomb, from, families._ground())
+			Copies.Egotist: return Copies.Egotist.new(families.forge, place, texture, roll, mirror, CardDB.card_texture(HARPIE), from)
+		return Trade.Printer.new(families.forge, place, texture, roll, tomb, from)
+	var work := _raise("printer", make, INF, type.ENDS, type.CUES if type != Trade.Printer else [[0.05, "equip"], [1.76, "card_move"]])
+	return _claim(event, _ticks(work, type.FREE))
+
+
+## Casilla de la Harpie Lady que se mira en los espejos.
+func _harpie(p: int) -> Vector2:
+	for one: Array in _monsters([p], func(o: Dictionary) -> bool: return int(o["card"]) == HARPIE and bool(o.get("face", true))): return DuelGeometry.zone(p, one[1])
+	return Vector2.INF
 
 
 # --- posiciones --------------------------------------------------------------------------------
@@ -608,7 +765,16 @@ func _turn(event: Dictionary, p: int, z: int) -> int:
 	_it["left"] = cells.size() - 1
 	_it["plates"] = _raise_plates(cells, flipped, not flipped)
 	if _it["left"] == 0: _go_on(_it["plates"], 0.0)
-	return _claim(event, _ticks(_it["plates"], Rule.Plates.HOLD))
+	return _claim(event, _ticks(_it["plates"], _turner().HOLD))
+
+
+## La maquina que cambia las posiciones con esta carta. Todas tienen HOLD, FREE y ENDS.
+func _turner() -> GDScript:
+	match int(_it["card"]):
+		WINDSTORM: return Turns.Etaqua
+		DARKNESS: return Turns.Darkness
+		LIGHT: return Turns.Light
+	return Rule.Plates
 
 
 func _raise_plates(cells: Array, flipped: bool, turned: bool) -> Dictionary:
@@ -621,10 +787,14 @@ func _raise_plates(cells: Array, flipped: bool, turned: bool) -> Dictionary:
 		cards.append(info)
 	# De derecha a izquierda: cada plato engrana con el que ya esta.
 	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"].x > b["at"].x if a["at"].y == b["at"].y else a["at"].y < b["at"].y)
-	var from: Vector2 = _it["at"]
-	var source := Color(1.0, 0.25, 0.6) if int(_it["card"]) == WINDSTORM else Digital.CYAN
-	var work := _raise("plates", func() -> RefCounted: return Rule.Plates.new(families.forge, cards, from, source), Rule.Plates.HOLD, Rule.Plates.ENDS, [[0.05, "card_move"], [0.36, "equip"], [0.55, "attack"] if turned or flipped else [0.55, "chain"]])
-	work["lay"] = Rule.Plates.FREE
+	var type := _turner()
+	# El reflector alumbra desde el lado de quien la usa.
+	var side := _side(int(_it["p"])) if type == Turns.Light else []
+	for info: Dictionary in cards: _seat_of(side, info)
+	var from := _seen_from(side, _it["at"])
+	var work := _raise("plates", func() -> RefCounted: return type.new(families.forge, cards, from, Digital.CYAN), type.HOLD, type.ENDS,
+		type.CUES if type != Rule.Plates else [[0.05, "card_move"], [0.36, "equip"], [0.55, "attack"] if turned or flipped else [0.55, "chain"]], 0.0, 1.0, side)
+	work["lay"] = type.FREE
 	for cell: Array in cells: _hold(work, cell[2])
 	return work
 
@@ -669,8 +839,9 @@ func _broadcast() -> void:
 		_visual.wait_for(_ticks(press, Law.Press.free_at(many)))
 		_it = {}
 		return
-	var work := _raise("tower", func() -> RefCounted: return Rule.Tower.new(families.forge, spots, place), INF, Rule.Tower.ENDS, [[0.05, "card_move"], [0.30, "equip"], [0.62, "chain"]] + ([[1.0, "equip"]] if not spots.is_empty() else []))
-	_visual.wait_for(_ticks(work, Rule.Tower.FREE))
+	var type: GDScript = Laws.Toll if card == TOLL else Laws.Chorus if card == CHORUS else Rule.Tower
+	var work := _raise("tower", func() -> RefCounted: return type.new(families.forge, spots, place), INF, type.ENDS, type.CUES if type != Rule.Tower else [[0.05, "card_move"], [0.30, "equip"], [0.62, "chain"]] + ([[1.0, "equip"]] if not spots.is_empty() else []))
+	_visual.wait_for(_ticks(work, type.FREE))
 	_it = {}
 
 

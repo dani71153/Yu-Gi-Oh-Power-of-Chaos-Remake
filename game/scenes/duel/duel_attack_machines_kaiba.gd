@@ -1,27 +1,25 @@
 extends "res://scenes/duel/duel_attack_heroes.gd"
-## Ataques con maquina 3D en el juego de Kaiba (Pen de Kaiba, K27, 14 a 16). Es la capa que se crea alli
-## (replay_viewer.gd): Blue-Eyes Ultimate Dragon, Red-Eyes, Barrel Dragon y los monstruos maquina atacan con una de
-## duel_monsters_attack_kaiba.gd; los demas, como en duel_attack_heroes.gd.
+## Ataques en 3D en el juego de Kaiba (Pen de Kaiba, K27, 14 a 16, K30, K32, K33 y K34). Es la capa que se crea
+## alli (replay_viewer.gd). Que ataque lleva cada carta lo dice duel_strikes_cards_kaiba.gd: su arma o, si su ataque
+## supera al original y `champion_look` lo permite, el campeon de su familia en persona.
 ##
 ## La carta se queda en su casilla y la maquina sale de ella durante la embestida ("strike"), cuando el
 ## resultado ya es firme: llega a su hora HIT justo con "battle_result". La version corta es la misma, al
 ## doble. Usan el escenario 3D de las magias: con las magias originales, estos monstruos atacan con el
-## golpe de su familia.
+## golpe de su familia (duel_attack_heroes.gd).
 
-const Rigs := preload("res://scenes/duel/duel_monsters_attack_kaiba.gd")
+const Book := preload("res://scenes/duel/duel_strikes_cards_kaiba.gd")
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
-const MACHINE := 7                   # type_id de CardDB
-## internal_id de CardDB -> maquina. Red-Eyes Black Metal Dragon tambien es un Red-Eyes.
-const RIGGED := {379: "hydra", 81: "ember", 741: "ember", 742: "guns"}
-const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "drill": Rigs.Drill}
-const RIG_TONES := {"hydra": Color(0.45, 0.80, 1.0), "ember": Color(1.0, 0.36, 0.06), "guns": Color(1.0, 0.30, 0.14), "drill": Color(1.0, 0.70, 0.15)}
-const BODIED := ["hydra", "ember"]    # llevan cuerpo entero (duel_dragon_bodies_kaiba.gd)
+const RIGS := Book.RIGS
+const FULL_BOOST := 1000.0           # puntos ganados con los que el circulo del campeon sale entero
 const SPEEDS := [1.0, 2.0]           # completo y corto
 const SHIELD := [0.34, 30.0]         # sitio del escudo entre la defensa y quien ataca, y su altura
 const IN_GLASS := 60.0               # altura del golpe que rompe la pantalla
 
 var crew := Crew.new()
 var dragon_look := "light"          # LauncherSettings.DRAGON_LOOKS
+var champion_look := "turn"         # LauncherSettings.CHAMPION_LOOKS
+var _risen := {}                   # internal_id de quien ataca -> puntos ganados sobre su ataque original
 
 
 ## La maquina que ataca, en el escenario 3D de las magias.
@@ -42,6 +40,11 @@ class Crew extends "res://scenes/duel/duel_machine_crew_kaiba.gd":
 		_it = {"speed": speed}
 		_raise(kind, make, RIGS[kind].HIT, RIGS[kind].ENDS, [], 0.0, 1.0, turned)["quit"] = 0.0
 		_it = {}
+
+
+	## La carta del rival la rompe el propio ataque.
+	func takes() -> bool:
+		return not _works.is_empty() and _works.back()["rig"] != null and _works.back()["rig"].has_method("take")
 
 
 	## Llega el resultado: `stays` si el atacante sigue en pie.
@@ -85,6 +88,7 @@ func share(spells: Node2D) -> void:
 
 func reset() -> void:
 	crew.reset()
+	_risen = {}
 	super()
 
 
@@ -96,8 +100,14 @@ func busy() -> bool:
 
 func _rig_of(card: int) -> String:
 	if crew.families == null or card < 0: return ""
-	if RIGGED.has(card): return RIGGED[card]
-	return "drill" if int(CardDB.by_id(card).get("type_id", 0)) == MACHINE else ""
+	return Book.champion(card) if champion_look != "off" and int(_risen.get(card, 0)) > 0 else Book.weapon(card)
+
+
+## Cuanto supera ahora a su ataque original la carta de esa casilla. Se mira al declarar el ataque y al
+## embestir, por si una trampa la cambia; despues su casilla puede quedar vacia.
+func measure(p: int, z: int, card: int) -> void:
+	var power: int = attack._power(p, z, false)
+	if power >= 0 and card >= 0: _risen = {card: power - int(CardDB.by_id(card).get("atk", 0))}
 
 
 func _kind_of(card: int) -> String:
@@ -107,7 +117,7 @@ func _kind_of(card: int) -> String:
 
 func _tone_of(card: int) -> Color:
 	var rig := _rig_of(card)
-	return RIG_TONES[rig] if rig != "" else super(card)
+	return Book.tone(rig, card) if rig != "" else super(card)
 
 
 func leads(card: int) -> bool:
@@ -144,6 +154,16 @@ func hit_delay() -> float:
 	return RIGS[_it["kind"]].BREAKS / float(_it["speed"]) if _rigged() else super()
 
 
+## La carta del rival la rompe la maquina, y no los cubos de siempre.
+func takes() -> bool:
+	return _rigged() and crew.takes()
+
+
+## Segundos desde el golpe a que la carta rota sale hacia el cementerio como luz.
+func frees() -> float:
+	return float(Book.FREES.get(_it["kind"], float(RIGS[_it["kind"]].BREAKS) + 0.30)) / float(_it["speed"])
+
+
 func glass_tone() -> Color:
 	return Color(_it["tone"]) if _rigged() else super()
 
@@ -152,7 +172,7 @@ func glass_tone() -> Color:
 
 ## Prisa extra con que la carta que ataca vuelve a la mesa: con la compuerta es ella la que se abre.
 func settle() -> float:
-	return 18.0 * float(_it["speed"]) if _rigged() and dragon_look == "gate" and _it["kind"] in BODIED else 0.0
+	return 18.0 * float(_it["speed"]) if _rigged() and dragon_look == "gate" and _it["kind"] in Book.BODIED else 0.0
 
 
 ## Mientras se apunta no asoma nada: la maquina sale con el resultado firme.
@@ -171,10 +191,13 @@ func fly(p: int, z: int, card: int, prey: Vector2, near: float, direct: bool) ->
 	var goal: Vector2 = attack._goal
 	var held: bool = attack._target >= 0 and not _falls(p) and not _falls(1 - p)
 	if held: goal = goal.lerp(home, SHIELD[0])
-	# Las del rival se montan giradas media vuelta: todo se le dice como si atacara desde abajo.
-	var turned := [crew.HEART, PI] if p == 1 else []
+	# Las del rival se montan giradas media vuelta: todo se le dice como si atacara desde abajo. Los que salen
+	# en persona, no: siempre van derechos.
+	var turned := [crew.HEART, PI] if p == 1 and rig not in Book.PERSONS else []
 	var from := _facing_up(turned, home)
-	var dress := [{"look": dragon_look, "art": crew._card_texture(card, true)}] if rig in BODIED else []
+	var dress := [] if rig in Book.PLAIN else [{"look": dragon_look, "art": crew._card_texture(card, true), "tone": _tone_of(card),
+		"boost": clampf(float(_risen.get(card, 0)) / FULL_BOOST, 0.1, 1.0), "aim": 1.0 if champion_look == "turn" else 0.0}]
+	var victim := _victim(p, turned)
 	crew.launch(rig, func() -> RefCounted:
 		var at := goal
 		var high: float = SHIELD[1] if held else 0.0
@@ -182,8 +205,18 @@ func fly(p: int, z: int, card: int, prey: Vector2, near: float, direct: bool) ->
 			var air: Vector3 = crew.families.forge.above(GLASS_AT[1 - p], IN_GLASS) / Forge.S
 			at = Vector2(air.x + Forge.CENTER_X, air.z)
 			high = air.y
-		return RIGS[rig].callv("new", [crew.families.forge, from, _facing_up(turned, at), high, held] + dress),
+		var made: RefCounted = RIGS[rig].callv("new", [crew.families.forge, from, _facing_up(turned, at), high, held] + dress)
+		if not victim.is_empty() and made.has_method("take"): made.take(victim["art"], victim["roll"])
+		return made,
 		speed, turned)
+
+
+## La carta que va a caer con este golpe: su dibujo y como esta puesta, vista desde donde se monta la maquina.
+func _victim(p: int, turned: Array) -> Dictionary:
+	if attack._target < 0 or not _falls(1 - p): return {}
+	var foe: Dictionary = _visual.table.field[1 - p][attack._target]
+	if int(foe.get("card", -1)) < 0: return {}
+	return {"art": crew._card_texture(int(foe["card"]), true), "roll": float(crew._rest(1 - p, attack._target, foe)["roll"]) - (0.0 if turned.is_empty() else float(turned[1]))}
 
 
 static func _facing_up(turned: Array, at: Vector2) -> Vector2:

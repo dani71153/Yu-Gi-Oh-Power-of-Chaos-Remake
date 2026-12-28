@@ -71,6 +71,10 @@ var direct_look := "table"
 ## Duelo de Kaiba: cuerpo de los dragones que atacan en 3D (duel_dragon_bodies_kaiba.gd).
 const DRAGON_LOOKS := ["light", "gate"]
 var dragon_look := "light"
+## Campeones de Kaiba: quien sale en persona a atacar por una carta potenciada aparece mirando al jugador y se gira
+## hacia la carta que ataca, se queda mirandole, o no sale y la carta usa su arma de siempre.
+const CHAMPION_LOOKS := ["turn", "face", "off"]
+var champion_look := "turn"
 ## Duelo de Kaiba con la camara inclinada: mazo, cementerio y fusion como un bloque, en una bandeja de
 ## acero (duel_pile_kaiba.gd) o con la pila original.
 const DECK_LOOKS := ["block", "tray", "original"]
@@ -240,6 +244,8 @@ func reload_preferences() -> void:
 	if direct_look not in DIRECT_LOOKS: direct_look = "table"
 	dragon_look = str(config.get_value("launcher", "dragon_look", "light"))
 	if dragon_look not in DRAGON_LOOKS: dragon_look = "light"
+	champion_look = str(config.get_value("launcher", "champion_look", "turn"))
+	if champion_look not in CHAMPION_LOOKS: champion_look = "turn"
 	deck_look = str(config.get_value("launcher", "deck_look", "block"))
 	if deck_look not in DECK_LOOKS: deck_look = "block"
 	table_width = str(config.get_value("launcher", "table_width", "full"))
@@ -393,6 +399,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "monster_attacks", monster_attacks)
 	config.set_value("launcher", "direct_look", direct_look)
 	config.set_value("launcher", "dragon_look", dragon_look)
+	config.set_value("launcher", "champion_look", champion_look)
 	config.set_value("launcher", "deck_look", deck_look)
 	config.set_value("launcher", "table_width", table_width)
 	config.set_value("launcher", "shake", shake)

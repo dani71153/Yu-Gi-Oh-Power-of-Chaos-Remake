@@ -71,8 +71,22 @@ func on_floor() -> bool:
 
 
 func _declare(event: Dictionary) -> void:
+	_measure(event)
 	super(event)
 	if on_floor(): _goal = FLOOR[_defender]
+
+
+## Quien ataca, con cuanto: una carta potenciada saca a su campeon (duel_attack_machines_kaiba.gd).
+func _measure(event: Dictionary) -> void:
+	if star == null or not star.has_method("measure"): return
+	var p := int(event["p"])
+	var z := int(event["source_zone"])
+	star.measure(p, z, int(_visual.table.field[p][z].get("card", -1)))
+
+
+func _star_ticks(event: Dictionary) -> int:
+	_measure(event)
+	return super(event)
 
 
 static func _might(damage: int) -> float:
@@ -157,8 +171,12 @@ func _ember(left: float) -> Color:
 	return Digital.CYAN.lerp(Digital.ICE, left)
 
 
-## Con golpe propio la carta tambien acaba en cubos, cuando ese golpe llega.
+## Con golpe propio la carta tambien acaba en cubos, cuando ese golpe llega; si la rompe la maquina, aqui solo
+## se ve entera hasta entonces.
 func _sever(lying: PackedVector2Array, foe: Dictionary, _fallen: bool, push: Vector2) -> void:
+	if star.has_method("takes") and star.takes():
+		if star.hit_delay() > 0.0: _breaks.append({"quad": lying, "texture": CardDB.card_texture(int(foe["card"])), "dir": push, "age": -star.hit_delay(), "seed": 0, "taken": true})
+		return _gone(_defender, _target, foe, lying, star.frees())
 	_shatter(lying, foe, push, _defender, _target)
 	_breaks.back()["age"] = -maxf(star.hit_delay(), 0.12)
 
@@ -184,7 +202,7 @@ func _draw_break(piece: Dictionary) -> void:
 	var quad: PackedVector2Array = piece["quad"]
 	var k := float(piece["age"]) / BREAK
 	if k < 0.0: Paint.card(_face, quad, piece["texture"])
-	else: Digital.crumble(_face, quad, piece["texture"], 0.02 + 0.98 * k, piece["seed"], Vector2.INF, Digital.CYAN, piece["dir"])
+	elif not piece.has("taken"): Digital.crumble(_face, quad, piece["texture"], 0.02 + 0.98 * k, piece["seed"], Vector2.INF, Digital.CYAN, piece["dir"])
 
 
 ## En vez de polvo, la cuadricula del suelo se levanta desde el choque.

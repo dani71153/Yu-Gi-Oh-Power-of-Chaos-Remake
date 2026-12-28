@@ -272,6 +272,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_spell_fx.setup(_visual)
 		if game == "kaiba" and _attack_fx != null:
 			_attack_fx.star.dragon_look = LauncherSettings.dragon_look
+			_attack_fx.star.champion_look = LauncherSettings.champion_look
 			_attack_fx.star.share(_spell_fx if _visual.spell_style != "original" else null)
 	if _eye != null:
 		_eye.visual = _visual
