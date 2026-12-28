@@ -1,8 +1,8 @@
 extends "res://scenes/duel/duel_attack_heroes.gd"
 ## Ataques en 3D en el juego de Kaiba (Pen de Kaiba, K27, 14 a 16, K30, K32, K33 y K34). Es la capa que se crea
 ## alli (replay_viewer.gd). Que ataque lleva cada carta lo dice duel_strikes_cards_kaiba.gd: su arma o, si su ataque
-## supera al original y `champion_look` lo permite, el campeon de su familia en persona. Las que tienen figura
-## esculpida (Book.SELF) atacan siempre ellas mismas.
+## supera al original y `champion_look` lo permite, el campeon de su familia en persona. Las que tienen ataque
+## propio (Book.SELF) atacan siempre ellas mismas.
 ##
 ## La carta se queda en su casilla y la maquina sale de ella durante la embestida ("strike"), cuando el
 ## resultado ya es firme: llega a su hora HIT justo con "battle_result". La version corta es la misma, al
@@ -23,6 +23,8 @@ var dragon_look := "light"          # LauncherSettings.DRAGON_LOOKS
 var champion_look := "turn"         # LauncherSettings.CHAMPION_LOOKS
 var _cast := []                     # ataques que faltan por ensayar: [tipo, carta]
 var _dealt := false                 # ya se ha mirado que cartas hay en los mazos
+var _known := {}                    # tipos ya ensayados o apuntados en `_cast`
+var _trying := false                # hay un ensayo a medias: van de uno en uno
 var _looked := -1                   # revision de la mesa que ya se ha mirado
 var _risen := {}                   # internal_id de quien ataca -> puntos ganados sobre su ataque original
 
@@ -95,6 +97,8 @@ func reset() -> void:
 	crew.reset()
 	_risen = {}
 	_cast = []
+	_known = {}
+	_trying = false
 	_dealt = false
 	super()
 
@@ -112,11 +116,11 @@ func _process(delta: float) -> void:
 	if crew.families != null and _visual != null and _visual._duel_ref != null: _rehearse()
 
 
-## Las figuras esculpidas de los dos mazos se leen en un hilo al empezar el duelo y su ataque se monta una vez sin
-## que se vea. Asi la primera vez que atacan no hay que esperar ni a leerlas ni a compilar sus materiales. Tambien
+## Los ataques propios de los dos mazos se montan una vez sin que se vean al empezar el duelo; si su figura es de
+## Blender (MODEL), antes se lee en un hilo. Asi la primera vez no hay que esperar ni a compilar materiales. Tambien
 ## se miran las cartas que salen al campo: un duelo reanudado o de prueba las pone sin pasar por el mazo.
 func _rehearse() -> void:
-	if champion_look == "off" or style == "off": return
+	if champion_look == "off" or style == "off" or _trying: return
 	if not _dealt:
 		var cards := _cards_of(_visual._duel_ref)
 		if cards.is_empty(): return
@@ -125,24 +129,36 @@ func _rehearse() -> void:
 		var kinds := {}
 		for card: int in cards: kinds[Book.person(card, false)] = card
 		kinds.erase("")
-		Sculpts.ready_for(kinds.keys().map(func(kind: String) -> String: return RIGS[kind].MODEL))
-		for kind: String in kinds: _cast.append([kind, kinds[kind]])
+		Sculpts.ready_for(kinds.keys().map(func(kind: String) -> String: return RIGS[kind].MODEL).filter(func(name: String) -> bool: return name != ""))
+		for kind: String in kinds: _enlist(kind, kinds[kind])
 	elif _looked != _visual.table.revision:
 		_looked = _visual.table.revision
 		for side: Array in _visual.table.field:
 			for z in 5:
 				var card := int(side[z].get("card", -1))
 				var kind: String = Book.person(card, false) if card >= 0 else ""
-				if kind == "" or Sculpts.knows(RIGS[kind].MODEL): continue
-				Sculpts.warm(RIGS[kind].MODEL)
-				_cast.append([kind, card])
-	elif not _cast.is_empty() and Sculpts.loaded(RIGS[_cast[0][0]].MODEL) and not crew.families.forge.active():
+				if kind != "": _enlist(kind, card)
+	elif not _cast.is_empty() and _is_read(_cast[0][0]) and not crew.families.forge.active():
 		var next: Array = _cast.pop_front()
-		crew.families.forge.rehearse(func() -> RefCounted:
+		_trying = true
+		await crew.families.forge.rehearse(func() -> RefCounted:
 			var rig: RefCounted = RIGS[next[0]].new(crew.families.forge, Vector2(603, 352), Vector2(525, 248), 0.0, false, {"tone": Book.tone(next[0], next[1])})
 			if rig.has_method("take"): rig.take(crew._card_texture(next[1], true), 0.0)
 			return rig,
 			[RIGS[next[0]].HIT * 0.5, RIGS[next[0]].HIT + 0.05, RIGS[next[0]].HIT + 0.3])
+		_trying = false
+
+
+## Apunta un ataque propio para ensayarlo; si su figura es de Blender, empieza a leerla.
+func _enlist(kind: String, card: int) -> void:
+	if _known.has(kind): return
+	_known[kind] = true
+	if RIGS[kind].MODEL != "": Sculpts.warm(RIGS[kind].MODEL)
+	_cast.append([kind, card])
+
+
+func _is_read(kind: String) -> bool:
+	return RIGS[kind].MODEL == "" or Sculpts.loaded(RIGS[kind].MODEL)
 
 
 static func _cards_of(duel: Duel) -> Dictionary:
