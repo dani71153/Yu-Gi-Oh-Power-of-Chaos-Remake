@@ -29,6 +29,9 @@ const Core := preload("res://scenes/duel/duel_champions_core_kaiba.gd")
 const Horseman := preload("res://scenes/duel/duel_champions_rider_kaiba.gd")
 const Brutes := preload("res://scenes/duel/duel_champions_brutes_kaiba.gd")
 const Arcane := preload("res://scenes/duel/duel_champions_arcane_kaiba.gd")
+const Fighters := preload("res://scenes/duel/duel_champions_warriors_kaiba.gd")
+const Winged := preload("res://scenes/duel/duel_champions_winged_kaiba.gd")
+const Titans := preload("res://scenes/duel/duel_champions_titans_kaiba.gd")
 
 const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "drill": Rigs.Drill,
 	"sword": Warriors.Sword, "axe": Warriors.Axe, "pikes": Warriors.Pikes, "astro": Mages.Astro, "bow": Mages.Bow, "tome": Mages.Tome,
@@ -43,7 +46,8 @@ const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "dri
 	"paladin": Light.Paladin, "seraph": Light.Seraph, "triton": Abyss.Triton, "archfiend": Abyss.Archfiend, "moth": Wild.Moth, "rex": Wild.Rex,
 	"overlord": Heights.Overlord, "phoenix": Heights.Phoenix, "ent": Earth.Ent, "colossus": Earth.Colossus, "raijin": Tempest.Raijin, "lich": Tempest.Lich,
 	"mecha": Core.Mecha, "ifrit": Core.Ifrit,
-	"rider": Horseman.Rider, "raider": Brutes.Raider, "genie": Brutes.Genie, "ox": Brutes.Ox, "gate": Arcane.Gate, "maw": Arcane.Maw, "cosmos": Arcane.Cosmos}
+	"rider": Horseman.Rider, "raider": Brutes.Raider, "genie": Brutes.Genie, "ox": Brutes.Ox, "gate": Arcane.Gate, "maw": Arcane.Maw, "cosmos": Arcane.Cosmos,
+	"judge": Fighters.Judge, "rabid": Fighters.Rabid, "greatmoth": Winged.Wing, "sisters": Winged.Sisters, "launcher": Titans.Spider, "zoa": Titans.Zoa, "metalzoa": Titans.Metal, "coil": Titans.Coil}
 
 ## Arma -> internal_id de CardDB de quienes la llevan.
 const CARDS := {
@@ -165,10 +169,13 @@ const CHAMPIONS := {1: "overlord", 2: "lich", 3: "archfiend", 4: "ifrit", 5: "tr
 const OWN := {"wand": "mage", "reaver": "knight", "white": "", "hydra": "", "ember": "", "guns": ""}
 
 ## Monstruos con ataque propio: atacan ellos mismos, potenciados o no. Mystic Horseman, con su figura de Blender
-## (guias/modelos.md); Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished y Cosmo Queen, torneados (Pen K36).
-const SELF := {90: "rider", 837: "raider", 378: "genie", 25: "ox", 373: "gate", 730: "maw", 707: "cosmos"}
+## (guias/modelos.md); los demas, torneados: Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished y Cosmo Queen
+## (Pen K36); Judge Man, Rabid Horseman, Great Moth, Harpie Lady Sisters, Launcher Spider, Zoa, Metalzoa y Serpent Night
+## Dragon (Pen K37).
+const SELF := {90: "rider", 837: "raider", 378: "genie", 25: "ox", 373: "gate", 730: "maw", 707: "cosmos",
+	32: "judge", 91: "rabid", 56: "greatmoth", 62: "sisters", 389: "launcher", 390: "zoa", 391: "metalzoa", 705: "coil"}
 
-const PERSONS := ["rider", "raider", "genie", "ox", "gate", "maw", "cosmos", "mage", "knight", "paladin", "seraph", "triton", "archfiend", "moth", "rex", "overlord", "phoenix", "ent", "colossus", "raijin", "lich", "mecha", "ifrit"]
+const PERSONS := ["rider", "raider", "genie", "ox", "gate", "maw", "cosmos", "judge", "rabid", "greatmoth", "sisters", "launcher", "zoa", "metalzoa", "coil", "mage", "knight", "paladin", "seraph", "triton", "archfiend", "moth", "rex", "overlord", "phoenix", "ent", "colossus", "raijin", "lich", "mecha", "ifrit"]
 const PLAIN := ["guns", "drill"]                        # sin vestido
 const BODIED := ["hydra", "ember", "white", "wyrm"]     # cuerpo entero segun LauncherSettings.dragon_look
 
@@ -186,7 +193,8 @@ const TONES := {"hydra": Color(0.45, 0.80, 1.0), "ember": Color(1.0, 0.36, 0.06)
 	"overlord": Color(0.46, 0.30, 1.0), "phoenix": Color(0.10, 1.0, 0.74), "ent": Color(0.42, 1.0, 0.20), "colossus": Color(1.0, 0.70, 0.18), "raijin": Color(0.40, 0.62, 1.0), "lich": Color(0.16, 1.0, 0.56),
 	"mecha": Color(0.18, 0.80, 1.0), "ifrit": Color(1.0, 0.26, 0.03),
 	"rider": Color(0.62, 1.0, 0.30), "raider": Color(0.70, 0.28, 1.0), "genie": Color(0.20, 1.0, 0.42), "ox": Color(1.0, 0.20, 0.07), "gate": Color(1.0, 0.62, 0.10),
-	"maw": Color(0.36, 0.30, 1.0), "cosmos": Color(0.42, 0.45, 1.0)}
+	"maw": Color(0.36, 0.30, 1.0), "cosmos": Color(0.42, 0.45, 1.0), "judge": Color(0.28, 0.46, 1.0), "rabid": Color(1.0, 0.34, 0.08), "greatmoth": Color(0.62, 1.0, 0.12), "sisters": Color(0.24, 0.80, 1.0),
+	"launcher": Color(1.0, 0.34, 0.08), "zoa": Color(1.0, 0.30, 0.06), "metalzoa": Color(0.52, 0.28, 1.0), "coil": Color(0.36, 0.34, 1.0)}
 ## Los dragones, cada uno de su color: Ryu-Ran y Baby Dragon; Yamadron, Seiyaryu, Hyozanryu, Mikazukinoyaiba y
 ## Crawling Dragon; Sky Dragon, Blackland Fire Dragon y Parrot Dragon.
 const TINTS := {725: Color(1.0, 0.36, 0.06), 3: Color(1.0, 0.66, 0.16),
@@ -195,7 +203,7 @@ const TINTS := {725: Color(1.0, 0.36, 0.06), 3: Color(1.0, 0.66, 0.16),
 
 ## Segundos desde el golpe a que la carta rota sale volando como luz, en los que tardan en acabar con ella.
 const FREES := {"grasp": 0.30, "undead": 0.90, "lantern": 0.60, "kraken": 0.50, "eye": 0.48, "trap": 0.35, "wand": 0.26, "triton": 0.30, "archfiend": 0.32, "moth": 0.36,
-	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46, "rider": 0.36, "ox": 0.50, "maw": 0.42}
+	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46, "rider": 0.36, "ox": 0.50, "maw": 0.42, "rabid": 0.36, "greatmoth": 0.60}
 
 ## La misma carta con otro numero, por la ilustracion del otro juego.
 const TWINS := {0: 2000, 34: 2034, 1210: 2034, 57: 1901, 2387: 387, 2389: 389}

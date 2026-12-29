@@ -133,8 +133,9 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Campeones** (`champion_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cuando el
   ataque a la vista de una carta supera al original (un equipo, un campo), en vez de su arma sale en
   persona el campeón de su familia, o el propio Dark Magician o Skull Knight. Mystic Horseman,
-  Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished y Cosmo Queen tienen ataque propio y
-  atacan siempre en persona, superen o no a su original. Se giran (el de por
+  Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished, Cosmo Queen, Judge Man, Rabid Horseman,
+  Great Moth, Harpie Lady Sisters, Launcher Spider, Zoa, Metalzoa y Serpent Night Dragon tienen ataque
+  propio y atacan siempre en persona, superen o no a su original. Se giran (el de por
   defecto: aparece mirándote y se vuelve hacia la carta que ataca), Te miran (se queda de cara a ti) o
   No (la carta usa siempre su arma). Qué arma y qué campeón lleva cada carta está en
   `duel_strikes_cards_kaiba.gd`.
