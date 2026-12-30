@@ -49,7 +49,7 @@ OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".im
 OWN_ASSETS |= {f"game/assets/damage/kaiba_{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ("broken_0", "broken_1", "gash", "under", "lights", "fan", "fans")}
 # Modelled in Blender from Blender's CC0 human base mesh and CC0 Poly Haven textures, exported the same way.
-OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".import") for name in ("mystic_horseman", "rabid_horseman")
+OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".import") for name in ("mystic_horseman", "rabid_horseman", "battle_ox")
                for part in (".glb", "_color.webp", "_relief.jpg")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",

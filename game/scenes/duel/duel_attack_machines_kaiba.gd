@@ -6,7 +6,7 @@ extends "res://scenes/duel/duel_attack_heroes.gd"
 ##
 ## La carta se queda en su casilla y la maquina sale de ella durante la embestida ("strike"), cuando el
 ## resultado ya es firme: llega a su hora HIT justo con "battle_result". La version corta es la misma, al
-## doble. Usan el escenario 3D de las magias: con las magias originales, estos monstruos atacan con el
+## doble, o con el ritmo que diga su BRIEF. Usan el escenario 3D de las magias: con las magias originales, estos monstruos atacan con el
 ## golpe de su familia (duel_attack_heroes.gd).
 
 const Book := preload("res://scenes/duel/duel_strikes_cards_kaiba.gd")
@@ -14,7 +14,7 @@ const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Sculpts := preload("res://scenes/duel/duel_sculpts_kaiba.gd")
 const RIGS := Book.RIGS
 const FULL_BOOST := 1000.0           # puntos ganados con los que el circulo del campeon sale entero
-const SPEEDS := [1.0, 2.0]           # completo y corto
+const SPEEDS := [1.0, 2.0]           # completo y corto; en corto, el que tenga BRIEF lleva su propio ritmo
 const SHIELD := [0.34, 30.0]         # sitio del escudo entre la defensa y quien ataca, y su altura
 const IN_GLASS := 60.0               # altura del golpe que rompe la pantalla
 
@@ -40,13 +40,18 @@ class Crew extends "res://scenes/duel/duel_machine_crew_kaiba.gd":
 		if _visual == null: return
 		if _lost(): _drop_all()
 		var real: float = NativeClock.ticks(delta) / NativeClock.HZ / (attack.direct.pace() if attack != null and attack.direct != null else 1.0)
-		for work: Dictionary in _works.duplicate(): _advance(work, real)
+		for work: Dictionary in _works.duplicate():
+			if work.has("brief") and float(work["speed"]) != RUSH: work["speed"] = Book.pace(work["brief"], float(work["t"]))
+			_advance(work, real)
 
 
 	func launch(kind: String, make: Callable, speed: float, turned: Array) -> void:
 		for work: Dictionary in _works.duplicate(): _end(work)
 		_it = {"speed": speed}
-		_raise(kind, make, RIGS[kind].HIT, RIGS[kind].ENDS, [], 0.0, 1.0, turned)["quit"] = 0.0
+		var work := _raise(kind, make, RIGS[kind].HIT, RIGS[kind].ENDS, [], 0.0, 1.0, turned)
+		work["quit"] = 0.0
+		var brief := Book.brief_of(kind, speed == SPEEDS[1])
+		if not brief.is_empty(): work["brief"] = brief
 		_it = {}
 
 
@@ -224,7 +229,7 @@ func _speed_of(card: int) -> float:
 func ticks(card: int, target: int) -> int:
 	var rig := _rig_of(card)
 	if rig == "": return super(card, target)
-	return ceili(RIGS[rig].HIT * NativeClock.HZ / _speed_of(card)) if style != "off" else 0
+	return ceili(Book.lasts(rig, 0.0, RIGS[rig].HIT, _speed_of(card)) * NativeClock.HZ) if style != "off" else 0
 
 
 func _rigged() -> bool:
@@ -232,7 +237,13 @@ func _rigged() -> bool:
 
 
 func hit_delay() -> float:
-	return RIGS[_it["kind"]].BREAKS / float(_it["speed"]) if _rigged() else super()
+	return _after(RIGS[_it["kind"]].BREAKS) if _rigged() else super()
+
+
+## Segundos de verdad desde el golpe hasta que han pasado `late` del ataque.
+func _after(late: float) -> float:
+	var hit: float = RIGS[_it["kind"]].HIT
+	return Book.lasts(_it["kind"], hit, hit + late, float(_it["speed"]))
 
 
 ## La carta del rival la rompe la maquina, y no los cubos de siempre.
@@ -242,7 +253,7 @@ func takes() -> bool:
 
 ## Segundos desde el golpe a que la carta rota sale hacia el cementerio como luz.
 func frees() -> float:
-	return float(Book.FREES.get(_it["kind"], float(RIGS[_it["kind"]].BREAKS) + 0.30)) / float(_it["speed"])
+	return _after(float(Book.FREES.get(_it["kind"], float(RIGS[_it["kind"]].BREAKS) + 0.30)))
 
 
 func glass_tone() -> Color:

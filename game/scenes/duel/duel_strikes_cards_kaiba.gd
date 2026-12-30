@@ -52,7 +52,7 @@ const RIGS := {"hydra": Rigs.Hydra, "ember": Rigs.Ember, "guns": Rigs.Guns, "dri
 	"paladin": Light.Paladin, "seraph": Light.Seraph, "triton": Abyss.Triton, "archfiend": Abyss.Archfiend, "moth": Wild.Moth, "rex": Wild.Rex,
 	"overlord": Heights.Overlord, "phoenix": Heights.Phoenix, "ent": Earth.Ent, "colossus": Earth.Colossus, "raijin": Tempest.Raijin, "lich": Tempest.Lich,
 	"mecha": Core.Mecha, "ifrit": Core.Ifrit,
-	"rider": Horseman.Rider, "raider": Brutes.Raider, "genie": Brutes.Genie, "ox": Brutes.Ox, "gate": Arcane.Gate, "maw": Arcane.Maw, "cosmos": Arcane.Cosmos,
+	"rider": Horseman.Rider, "raider": Brutes.Raider, "genie": Brutes.Genie, "ox": Horseman.Ox, "gate": Arcane.Gate, "maw": Arcane.Maw, "cosmos": Arcane.Cosmos,
 	"judge": Fighters.Judge, "rabid": Horseman.Rabid, "greatmoth": Winged.Wing, "sisters": Winged.Sisters, "launcher": Titans.Spider, "zoa": Titans.Zoa, "metalzoa": Titans.Metal, "coil": Titans.Coil}
 
 ## Arma -> internal_id de CardDB de quienes la llevan.
@@ -202,8 +202,8 @@ const CHAMPIONS := {1: "overlord", 2: "lich", 3: "archfiend", 4: "ifrit", 5: "tr
 ## Quien sale en persona en vez del campeon de su familia; vacio, conserva su ataque aunque este potenciado.
 const OWN := {"wand": "mage", "reaver": "knight", "white": "", "hydra": "", "ember": "", "guns": ""}
 
-## Monstruos con ataque propio: atacan ellos mismos, potenciados o no. Mystic Horseman y Rabid Horseman, con su figura
-## de Blender (guias/modelos.md); los demas, torneados: Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished y Cosmo Queen
+## Monstruos con ataque propio: atacan ellos mismos, potenciados o no. Mystic Horseman, Rabid Horseman y Battle Ox, con su figura
+## de Blender (guias/modelos.md); los demas, torneados: Vorse Raider, La Jinn, Gate Guardian, Relinquished y Cosmo Queen
 ## (Pen K36); Judge Man, Great Moth, Harpie Lady Sisters, Launcher Spider, Zoa, Metalzoa y Serpent Night
 ## Dragon (Pen K37).
 const SELF := {90: "rider", 837: "raider", 378: "genie", 25: "ox", 373: "gate", 730: "maw", 707: "cosmos",
@@ -240,7 +240,7 @@ const TINTS := {725: Color(1.0, 0.36, 0.06),
 
 ## Segundos desde el golpe a que la carta rota sale volando como luz, en los que tardan en acabar con ella.
 const FREES := {"grasp": 0.30, "undead": 0.90, "lantern": 0.60, "kraken": 0.50, "eye": 0.48, "trap": 0.35, "wand": 0.26, "triton": 0.30, "archfiend": 0.32, "moth": 0.36,
-	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46, "rider": 0.36, "ox": 0.50, "maw": 0.42, "rabid": 0.36, "greatmoth": 0.60, "raptor": 0.42}
+	"rex": 0.36, "ent": 0.34, "lich": 0.44, "mecha": 0.32, "ifrit": 0.46, "rider": 0.36, "ox": 0.62, "maw": 0.42, "rabid": 0.36, "greatmoth": 0.60, "raptor": 0.42}
 
 ## La misma carta con otro numero, por la ilustracion del otro juego.
 const TWINS := {0: 2000, 34: 2034, 1210: 2034, 57: 1901, 2387: 387, 2389: 389}
@@ -272,3 +272,28 @@ static func champion(card: int) -> String:
 
 static func tone(kind: String, card: int) -> Color:
 	return TINTS[card] if TINTS.has(card) and kind not in PERSONS else TONES[kind]
+
+
+## Ritmo de la version corta de un ataque: [hasta que segundo, a que velocidad]. Vacio: todo al doble.
+static func brief_of(rig: String, short: bool) -> Array:
+	return RIGS[rig].get_script_constant_map().get("BRIEF", []) if short else []
+
+
+static func pace(brief: Array, t: float) -> float:
+	for part: Array in brief:
+		if t < float(part[0]): return part[1]
+	return brief[-1][1]
+
+
+## Lo que tarda de verdad en ir del segundo `a` al `b` del ataque.
+static func lasts(rig: String, a: float, b: float, speed: float) -> float:
+	var brief := brief_of(rig, speed > 1.0)
+	if brief.is_empty(): return (b - a) / speed
+	var total := 0.0
+	for part: Array in brief:
+		if a >= b: break
+		var to := minf(float(part[0]), b)
+		if to > a:
+			total += (to - a) / float(part[1])
+			a = to
+	return total + maxf(b - a, 0.0) / float(brief[-1][1])

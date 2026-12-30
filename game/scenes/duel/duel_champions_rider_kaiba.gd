@@ -1,7 +1,8 @@
 extends RefCounted
-## Los dos jinetes en persona, con figura de Blender (guias/modelos.md). Mystic Horseman (Pen de Kaiba, K37) escarba,
+## Los que tienen figura de Blender (guias/modelos.md). Mystic Horseman (Pen de Kaiba, K37) escarba,
 ## coge carrerilla, carga al galope de perfil, se alza y cae sobre la carta con los cascos y el hacha doble por delante.
-## Rabid Horseman resopla como un toro, se alza como en su carta, salta y cae clavando la media luna.
+## Rabid Horseman resopla como un toro, se alza como en su carta, salta y cae clavando la media luna. Battle Ox (Pen K36)
+## embiste a la carrera, lanza la carta de una cornada y la parte de un hachazo.
 
 const Body := preload("res://scenes/duel/duel_champions_kit_kaiba.gd")
 const Base := preload("res://scenes/duel/duel_strikes_kit_kaiba.gd")
@@ -13,14 +14,14 @@ const S := Forge.S
 ## Lo comun de las figuras de Blender: colgarla, posarla en un sitio y saber donde caen sus puntos.
 class Sculpted extends Body.Champion:
 	const METRE := 60.0                  # unidades de la mesa por metro del modelo
-	const FLOOR := 0.222                # suelo del modelo
+	const FLOOR := 0.222                # suelo del modelo de los centauros
 	var _figure := {}
 
 
-	func _carve(model: String) -> void:
+	func _carve(model: String, ground := FLOOR) -> void:
 		aim = 0.0                          # el rumbo lo lleva cada una
 		_body = f.hub()
-		var stand := f.hub(Vector3(0, -FLOOR * METRE, 0) * S, _body)
+		var stand := f.hub(Vector3(0, -ground * METRE, 0) * S, _body)
 		stand.scale = Vector3.ONE * METRE * S
 		_figure = Sculpts.body(f, model, stand)
 
@@ -36,6 +37,13 @@ class Sculpted extends Body.Champion:
 		var eye := f.camera.transform.origin
 		var goal := _end + Vector3(0, 0, 0.72) * (p.y - _end.y) if f.camera.projection == Camera3D.PROJECTION_ORTHOGONAL else _end.lerp(eye, (p.y - _end.y) / (eye.y - _end.y))
 		return Vector2(goal.x - p.x, goal.z - p.z) / S
+
+
+	## Lo que hay que subirla para que esos puntos [hueso, dentro] no queden bajo la mesa, que los taparia.
+	func _sunk(points: Array) -> float:
+		var low := INF
+		for p: Array in points: low = minf(low, Sculpts.spot_of(_figure, p[0], p[1], _body).y)
+		return maxf(5.0 - low / S, 0.0)
 
 
 	## Punto de la figura, llevado por la vista de la camara hasta la altura de `level`.
@@ -313,3 +321,171 @@ class Rabid extends Sculpted:
 		for k in 2:
 			_set_at(HIT, Vector3(_stop.x, _stop.y, 6), Basis(Vector3.UP, _turn_to), HIT + 0.94, ENDS)
 			_stop += _gap("arma", BLADE)
+
+
+## Battle Ox: agacha los cuernos, escarba y embiste a la carrera; lanza la carta por el aire de una cornada, salta atras
+## alzando el hacha y la parte en dos al caer. Los tiempos van igual en modelos/battle_ox/movimiento.py.
+class Ox extends Sculpted:
+	const HIT := 1.12
+	const ENDS := 2.5
+	const BREAKS := 0.0
+	const MODEL := "battle_ox"
+	const RUNS := 0.60                   # echa a correr
+	const STEP := 0.13                   # cada paso; son cuatro y el ultimo cae en HIT
+	const CHOP := 1.50                   # cae el hacha
+	const HORNS := Vector3(0, 0.388, 0.085)          # entre las puntas de los cuernos, en el hueso de la cabeza
+	const NOSE := Vector3(0, 0.115, 0.239)
+	const EDGE := Vector3(-0.274, 1.0, 0.271)        # mitad del filo, en el hueso del arma
+	const SOLE := Vector3(0, 0.12, 0)
+	const TIPS := [["cabeza", Vector3(-0.40, 0.36, 0.07)], ["cabeza", Vector3(0.40, 0.36, 0.07)], ["cabeza", Vector3(0, 0.40, 0.09)]]
+	const BLADE := [["arma", Vector3(-0.274, 1.0, 0.271)], ["arma", Vector3(-0.05, 1.50, 0.05)], ["arma", Vector3(0, 1.25, 0)]]
+	const SCRAPES := [0.36, 0.50]        # el pie barre el suelo
+	const SNORTS := [0.32, 0.54, 1.68]
+	const LEAVES := 2.28                 # ya se ha ido
+	## Version corta, [hasta, velocidad]: pasa deprisa lo de prepararse y se para en lo que importa. Todo al doble,
+	## el hacha bajaba en dos fotogramas y no se veia el corte.
+	const BRIEF := [[0.30, 2.6], [0.56, 3.4], [1.12, 1.8], [1.42, 1.1], [1.52, 0.8], [1.66, 0.7], [1.95, 1.2], [2.5, 2.0]]
+	var _heading := 1.0
+	var _turn_to := 1.5
+	var _stop := Vector2(0, 38)          # donde da la cornada
+	var _land := Vector2(0, 38)          # donde cae al dar el hachazo
+	var _up := Vector2(6, 6)             # altura en la cornada y en el hachazo
+	var _dust := []                      # [humo, cuando]
+	var _arc: MeshInstance3D
+	var _crack: MeshInstance3D
+	var _rocks: MultiMeshInstance3D
+	var _prey: MeshInstance3D
+	var _roll := 0.0
+	var _rush := []
+	var _cut := []
+	var _butt: MeshInstance3D            # onda de la cornada
+	var _chips: MultiMeshInstance3D
+
+
+	func _init(forge: Forge, card: Vector2, goal: Vector2, lift := 0.0, shield := false, dress := {}) -> void:
+		super(forge, card, goal, lift, shield, dress.get("tone", Color(1.0, 0.20, 0.07)))
+		_summon(dress, 0.86, Color(1.0, 0.30, 0.10), {"reach": 170.0}, Color(0.28, 0.22, 0.18))
+		_carve(MODEL, 0.0)
+		if not _figure.is_empty():          # piel parda y armadura roja
+			_figure["skin"].set_shader_parameter("wake", 1.45)
+			_figure["skin"].set_shader_parameter("warm", Vector3(1.06, 0.92, 0.82))
+			_figure["skin"].set_shader_parameter("enamel", 0.40)
+			_figure["skin"].set_shader_parameter("gloss", 0.45)
+		_plan()
+		var earth := {"tone": Color(0.34, 0.28, 0.23), "ring": 8.0, "until": 0.12, "life": 0.55, "climb": 16.0, "drift": 34.0, "size": 24.0, "power": 0.55}
+		for when: float in SCRAPES: _puff(26, "pieR", when, earth)
+		for k in 4: _puff(24, "pieL" if k % 2 == 0 else "pieR", RUNS + STEP * (k + 1), earth.merged({"life": 0.45, "size": 22.0, "power": 0.45}, true))
+		_puff(50, "pieR", RUNS + 0.04, earth.merged({"ring": 14.0, "until": 0.2, "life": 0.7, "drift": 56.0, "size": 32.0}, true))
+		for when: float in SNORTS:
+			_ride(when)
+			_dust.append([smoke(22, _nose(), {"tone": Color(0.72, 0.62, 0.58), "ring": 3.0, "until": 0.10, "life": 0.50, "climb": 14.0, "drift": 34.0, "size": 20.0, "power": 0.85}), when])
+		if not _figure.is_empty():
+			_arc = _fan(func(u: float) -> Array:
+				_ride(lerpf(CHOP - 0.09, CHOP, u))
+				var hand := Sculpts.spot_of(_figure, "arma", Vector3(0, 0.10, 0), _body)
+				return [hand, (Sculpts.spot_of(_figure, "arma", EDGE, _body) - hand).normalized()], 24.0, 53.0, tone.lerp(Color.WHITE, 0.25))
+		_crack = _floor(Vector2(200, 200), Base.CRACKS, {"tone": tone})
+		_rocks = _chunks(f.box(6.0, 5.0, 5.0, 1.2), 64, {"size": 0.95, "spin": 9.0, "deep": Color(0.10, 0.11, 0.14), "bright": Color(0.55, 0.57, 0.62)})
+		for i in 6: _rush.append(laser(0.5 + 0.25 * (i % 3), tone.lerp(Color.WHITE, 0.25 * (i % 3))))
+		_cut = [laser(4.0, tone), laser(1.3, tone.lerp(Color.WHITE, 0.85))]
+		_butt = f.add(f.ring(20, 1.4), f.ray_paint(tone.lerp(Color.WHITE, 0.4)), Transform3D.IDENTITY, null, false)
+		_chips = sparks(80, _end + Vector3(0, 12, 0) * S, {"until": 0.06, "life": 0.45, "reach": 90.0, "spread": 1.0, "tone": tone, "power": 0.9})
+
+
+	func _puff(many: int, foot: String, when: float, look: Dictionary) -> void:
+		_ride(when)
+		_dust.append([smoke(many, _seen_at(foot, SOLE, Forge.place(at.x, at.y, 4)), look), when])
+
+
+	## La parte por donde pasa el filo: a lo largo de hacia donde mira.
+	func take(art: Texture2D, roll: float) -> void:
+		_prey = f.card(art)
+		_roll = roll
+		tune(_prey, {"still": 1.0, "edge": tone})
+		var ahead := _ahead_()
+		_slice(art, roll, [[atan2(ahead.y, ahead.x) - roll + PI / 2, 0.0]])
+
+
+	func pose(t: float) -> void:
+		var left := _left()
+		power(swell(t, 0.0, 0.2, CHOP + 0.50, ENDS) * _alive())
+		_opening(t, HIT + 0.04)
+		_round(t, CHOP + 0.60)
+		_ride(t)
+		for puff: Array in _dust: tune(puff[0], {"t": t - puff[1]})
+		if not _figure.is_empty(): _figure["skin"].set_shader_parameter("glow", 0.8 + 1.8 * swell(t, 0.22, 0.40, CHOP, CHOP + 0.5))
+		if _arc != null: tune(_arc, {"head": clampf((t - CHOP + 0.09) / 0.10, 0.0, 1.0) + 2.4 * maxf(t - CHOP - 0.01, 0.0), "power": 0.80 * swell(t, CHOP - 0.08, CHOP - 0.05, CHOP + 0.05, CHOP + 0.22) * left})
+		var u := _ran(t)
+		for i in 6:
+			var side := (i - 2.5) * 10.0
+			stretch(_rush[i], _trail(maxf(u - 0.50, 0.0), 12.0 + 11.0 * (i * 3 % 5), side), _trail(maxf(u - 0.12, 0.0), 12.0 + 11.0 * (i * 3 % 5), side))
+			Forge.dial(_rush[i], 0.5 * swell(t, RUNS + 0.12, RUNS + 0.22, HIT - 0.04, HIT + 0.08) * left)
+		var b := t - HIT
+		_butt.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.5, 1.9, sqrt(clampf(b / 0.30, 0.0, 1.0)))), _end + Vector3(0, 9, 0) * S)
+		Forge.dial(_butt, 1.2 * swell(b, 0.0, 0.03, 0.10, 0.30) * _alive())
+		tune(_chips, {"t": b})
+		if _prey != null:                    # da una vuelta entera en el aire y cae justo bajo el hacha
+			var fly := clampf(b / (CHOP - HIT), 0.0, 1.0)
+			var ahead := _ahead_()
+			_prey.visible = struck and fly < 1.0 and not held
+			_prey.transform = Transform3D(Basis(Vector3(ahead.y, 0, -ahead.x), -TAU * fly) * Basis(Vector3.UP, -_roll), Forge.place(_ground.x, _ground.y, 5 + 74 * sin(fly * PI)))
+			tune(_prey, {"dim": 0.95})
+		var c := t - CHOP
+		var low := _end.y <= 0.0            # solo raja la mesa si el golpe es en la mesa
+		tune(_crack, {"age": maxf(c, 0.0), "open": clampf(c / 0.08, 0.0, 1.0) * (1.0 - smoothstep(0.46, 0.80, c)) * _alive() if low else 0.0})
+		tune(_rocks, {"t": c})
+		for i in 2:
+			stretch(_cut[i], _along(-46.0), _along(62.0))
+			Forge.dial(_cut[i], [0.5, 1.0][i] * swell(c, -0.01, 0.02, 0.12, 0.30) * _alive() if low else 0.0)
+		_boom(c, 0.28, 0.0, 44.0, 32.0)
+
+
+	func _nose() -> Vector3:
+		return spot(0, 38, 60) if _figure.is_empty() else Sculpts.spot_of(_figure, "cabeza", NOSE, _body)
+
+
+	## Hacia donde mira al golpear, en la mesa.
+	func _ahead_() -> Vector2: return Vector2(sin(_turn_to), cos(_turn_to))
+
+
+	## Punto de la linea del tajo, a `far` del centro de la carta.
+	func _along(far: float) -> Vector3:
+		var p := _ground + _ahead_() * far
+		return Forge.place(p.x, p.y, 7)
+
+
+	## Parte de la carrera hecha.
+	func _ran(t: float) -> float: return pow(clampf((t - RUNS) / (HIT - RUNS), 0.0, 1.0), 1.12)
+
+
+	func _trail(u: float, height: float, side: float) -> Vector3:
+		var p := Vector2(0, 38).lerp(_stop, u) + (_stop - Vector2(0, 38)).normalized().orthogonal() * side
+		return spot(p.x, p.y, height)
+
+
+	func _ride(t: float) -> void:
+		var from := Vector2(0, 38)
+		var back := (from - _stop).normalized() * 9.0 * swell(t, 0.24, 0.44, RUNS, RUNS + 0.14)        # recula al agacharse
+		var hop := smoothstep(HIT + 0.03, CHOP - 0.10, t)
+		var foot := from.lerp(_stop, _ran(t)).lerp(_land, hop) + back
+		var yaw := lerp_angle(_heading * 0.55, _turn_to, smoothstep(0.14, 0.46, t))
+		_set_at(t, Vector3(foot.x, foot.y, lerpf(lerpf(6.0, _up.x, _ran(t)), _up.y, hop)), Basis(Vector3.UP, yaw), LEAVES, ENDS)
+
+
+	## Rumbo y los dos sitios: donde los cuernos tocan el blanco y donde el filo cae sobre el. Corre en linea recta, y
+	## nunca del todo de frente ni de espaldas a quien mira: asi se entiende la embestida.
+	func _plan() -> void:
+		_heading = signf(_way.x) if absf(_way.x) > 0.2 else (1.0 if at.x > 525.0 else -1.0)
+		_turn_to = _heading * clampf(absf(atan2(_way.x, _way.y)), 1.15, 2.0)
+		if _figure.is_empty(): return
+		for k in 3:
+			_set_at(HIT, Vector3(_stop.x, _stop.y, _up.x), Basis(Vector3.UP, _turn_to), LEAVES, ENDS)
+			_up.x += _sunk(TIPS)
+			_set_at(HIT, Vector3(_stop.x, _stop.y, _up.x), Basis(Vector3.UP, _turn_to), LEAVES, ENDS)
+			_stop += _gap("cabeza", HORNS)
+		_land = _stop
+		for k in 3:
+			_set_at(CHOP, Vector3(_land.x, _land.y, _up.y), Basis(Vector3.UP, _turn_to), LEAVES, ENDS)
+			_up.y += _sunk(BLADE)
+			_set_at(CHOP, Vector3(_land.x, _land.y, _up.y), Basis(Vector3.UP, _turn_to), LEAVES, ENDS)
+			_land += _gap("arma", EDGE)

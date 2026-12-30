@@ -17,6 +17,8 @@ uniform float lift = 1.0;
 uniform float wake = 1.5;           // cuanto se aclara lo oscuro
 uniform vec3 warm = vec3(1.0);     // tinte de la piel y el pelaje
 uniform float glow = 1.0;           // lo que se enciende (azul del vertice): ojos
+uniform float enamel = 1.0;         // lo que queda de la chapa pintada y del acero negro: la mesa los enciende; el cuero, la mitad
+uniform float gloss = 0.0;          // focos de taller reflejados en el metal
 uniform vec3 rim : source_color = vec3(0.55, 0.62, 0.80);
 void fragment() {
 	vec3 r = texture(relief, UV).rgb;
@@ -33,10 +35,18 @@ void fragment() {
 	vec3 c = texture(skin, UV).rgb * mix(vec3(1.0), warm, COLOR.g);
 	float bright = dot(c, vec3(0.3, 0.6, 0.1));
 	ALBEDO = c * lift * mix(mix(wake, 0.60, smoothstep(0.03, 0.42, bright)), mix(1.15, 0.56, smoothstep(0.40, 0.72, bright)), COLOR.r);
+	float top = max(c.r, max(c.g, c.b));
+	float painted = COLOR.r * smoothstep(0.55, 0.80, 1.0 - (c.r + c.g + c.b - top - min(c.r, min(c.g, c.b))) / max(top, 0.001));
+	ALBEDO *= mix(1.0, enamel, max(painted, COLOR.r * smoothstep(0.22, 0.12, top))) * mix(1.0, enamel, 0.6 * (1.0 - COLOR.r) * (1.0 - COLOR.g) * (1.0 - COLOR.b));
 	METALLIC = COLOR.r * 0.80;
 	ROUGHNESS = clamp(r.b, mix(0.12, 0.36, COLOR.r), 1.0);
 	SPECULAR = 0.45;
 	EMISSION = rim * ALBEDO * pow(1.0 - clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0), 3.0) * COLOR.g * 0.8 + c * COLOR.b * glow * 3.0;
+	if (gloss > 0.0) {
+		vec3 v = reflect(-normalize(VIEW), NORMAL);
+		float lamps = smoothstep(0.66, 0.94, dot(v, vec3(-0.44, 0.70, 0.56))) + 0.5 * smoothstep(0.80, 0.98, dot(v, vec3(0.76, 0.20, 0.62)));
+		EMISSION += COLOR.r * gloss * lamps * (0.10 + 0.90 * smoothstep(0.10, 0.40, top)) * mix(c / max(top, 0.05), vec3(1.0, 0.86, 0.80), painted * 0.45);
+	}
 }
 """
 ## Mechones: el color viene en los vertices y las hebras, del largo de la cinta.
