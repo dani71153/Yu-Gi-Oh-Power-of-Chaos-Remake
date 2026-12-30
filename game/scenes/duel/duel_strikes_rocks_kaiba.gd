@@ -311,11 +311,11 @@ class Fist extends Base.Tool:
 	func _init(forge: Forge, card: Vector2, goal: Vector2, lift := 0.0, shield := false, dress := {}) -> void:
 		super(forge, card, goal, lift, shield, dress.get("tone", Color(0.20, 0.86, 1.0)))
 		_leds = f.lamp_paint(tone, 1.2)
-		_upper = f.model(["k33 golem a"], _build_upper, Transform3D.IDENTITY, null, [_leds])
-		_fore = f.model(["k33 golem b"], _build_fore, Transform3D.IDENTITY, null, [_leds])
-		_hand = f.model(["k33 golem c"], _build_hand, Transform3D.IDENTITY, null, [_leds])
-		_elbow = f.model(["k33 golem d"], _build_elbow, Transform3D.IDENTITY, null, [_leds])
-		_stump = f.model(["k33 golem e"], _build_stump, Transform3D.IDENTITY, null, [_leds])
+		_upper = f.model([_mark(), "a"], _build_upper, Transform3D.IDENTITY, null, [_leds])
+		_fore = f.model([_mark(), "b"], _build_fore, Transform3D.IDENTITY, null, [_leds])
+		_hand = f.model([_mark(), "c"], _build_hand, Transform3D.IDENTITY, null, [_leds])
+		_elbow = f.model([_mark(), "d"], _build_elbow, Transform3D.IDENTITY, null, [_leds])
+		_stump = f.model([_mark(), "e"], _build_stump, Transform3D.IDENTITY, null, [_leds])
 		for i in 7: _orbs.append(f.add(_stone(6.0, 5.0, 5.5, 40 + i), _grit(i % 3), Transform3D.IDENTITY))
 		var mesh := PlaneMesh.new()
 		mesh.size = Vector2(150, 150) * S
@@ -333,6 +333,10 @@ class Fist extends Base.Tool:
 
 	func take(art: Texture2D, roll: float) -> void:
 		_slice(art, roll, [[0.3, 2.0], [1.3, -4.0], [2.3, 3.0]])
+
+
+	## Nombre con el que se guardan sus piezas; quien herede de el con otras, el suyo.
+	func _mark() -> String: return "k33 golem"
 
 
 	func _grit(k: int) -> ShaderMaterial: return f.metal([Color(0.50, 0.48, 0.45), Color(0.40, 0.39, 0.38), Color(0.58, 0.55, 0.50)][k], 0.78, 1.0, 0.0)

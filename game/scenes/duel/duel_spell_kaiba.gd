@@ -5,7 +5,7 @@ extends "res://scenes/duel/duel_spell_fx.gd"
 ## Las trampas son siempre una alerta roja: aviso, fallo de señal y marco. Sin cadenas. Con
 ## LauncherSettings.trap_look "cell" (Pen, K14) no pasan por el centro: crecen sobre su casilla.
 ##
-## Dark Hole y Trap Hole se dibujan aqui (Pen, K17); Mirror Force, en duel_turrets_kaiba.gd (K18); las cinco grandes, en
+## Trap Hole se dibuja aqui (Pen, K17); Dark Hole, en duel_magic_hole_kaiba.gd (K41); Mirror Force, en duel_turrets_kaiba.gd (K18); las cinco grandes, en
 ## duel_spell_stars_kaiba.gd; las nueve sueltas, en duel_spell_tricks_kaiba.gd; Stop Defense y Block
 ## Attack, en duel_spell_families_kaiba.gd, con las demas familias. El resto de cartas (barridos,
 ## negaciones, control, mano, continuas...), en duel_spell_exclusive_kaiba.gd (K16). Los monstruos con
@@ -18,7 +18,6 @@ const KaibaFamilies := preload("res://scenes/duel/duel_spell_families_kaiba.gd")
 const KaibaMonsters := preload("res://scenes/duel/duel_monster_machines_kaiba.gd")
 const KaibaExclusive := preload("res://scenes/duel/duel_spell_exclusive_kaiba.gd")
 const Turrets := preload("res://scenes/duel/duel_turrets_kaiba.gd")
-const VOID := Color(0.55, 0.35, 1.0)
 const LONG := 50                   # tics de la entera y de la corta
 const BRIEF := 18
 const IN_CELL := 34                # trampa entera sin salir de su casilla
@@ -37,7 +36,6 @@ var _staying := false              # la que se activa es una trampa que se queda
 var turrets: Node2D                # Mirror Force
 var exclusive: Node2D              # las maquinas de K16
 var _holo: Node2D
-var _swell := 0.0                  # el agujero crece mientras traga
 var _shield := {}                  # {middle, near, age}
 
 
@@ -78,7 +76,7 @@ func setup(visual: Node2D) -> void:
 		crew.style = style
 	exclusive.peers = [monsters]
 	monsters.peers = [exclusive]
-	visual.on_portrait = monsters.before_portrait
+	visual.on_portrait = func() -> int: return maxi(monsters.before_portrait(), exclusive.before_portrait())
 	super(visual)
 
 
@@ -86,7 +84,6 @@ func reset() -> void:
 	_shield = {}
 	turrets.reset()
 	exclusive.reset()
-	_swell = 0.0
 	super()
 
 
@@ -125,7 +122,6 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	_swell = move_toward(_swell, 0.0 if _falling.is_empty() else 1.0, delta * tempo * 3.0) if not _hole.is_empty() else 0.0
 	if not _shield.is_empty():
 		_shield["age"] += NativeClock.ticks(delta) / NativeClock.HZ * tempo / SHIELD
 		if _shield["age"] > 1.0: _shield = {}
@@ -140,6 +136,7 @@ func _activate(event: Dictionary, z: int, trap: bool) -> int:
 	var known := _seen.has(int(event.get("card", -1)))
 	var ticks := super(event, z, trap)
 	if ticks > 0: exclusive.call_up(int(event["card"]), int(event.get("p", 0)) & 1, z, ticks > AGAIN, 1.0 if style == "full" or (style == "auto" and not known) else 2.0)
+	if _effect.get("kind", "") == "hole": _effect = {}   # el suyo lo abre `exclusive`
 	if ticks > 0 and _effect.get("kind", "") == "mirror" and float(_effect["speed"]) <= 1.0: ticks += _paced(DEFENSE)
 	return ticks
 
@@ -481,7 +478,6 @@ func _draw_lines(q: PackedVector2Array, power: float) -> void:
 ## La mesa tarda un fotograma en volver a dibujar la carta soltada: mientras, la tapa esta.
 func _draw_face() -> void:
 	super()
-	if not _hole.is_empty(): _draw_core()
 	if _act.is_empty() or _act["held"] or float(_act["u"]) < 1.0 or float(_act["age"]) > 0.05: return
 	var object: Dictionary = _act["object"]
 	if is_same(_visual.table.field[_act["p"]][_act["z"]], object) and not object.has("moving"): Paint.card(_face, _cell_quad(), _act["texture"])
@@ -489,87 +485,12 @@ func _draw_face() -> void:
 
 func _draw_shine() -> void:
 	super()
-	_draw_hole_shut()
 	for it: Dictionary in _pits: _draw_pit_shine(it)
 	if _shield.is_empty(): return
 	var age: float = _shield["age"]
 	Digital.comb(_shine, _shield["middle"], _shield["near"], age, Digital.ALERT)
 	var hit := _fade(age, 0.45)
 	_blob(_shine, _shield["middle"], Vector2(150, 110) * (0.6 + 0.4 * hit), Color(1.0, 0.8, 0.86, 0.9 * hit))
-
-
-# --- Agujero Oscuro: la rejilla de la mesa se hunde ----------------------------------------------
-
-func _draw_under() -> void:
-	pass
-
-
-## Punto de la mesa, hundido hacia el centro.
-func _sunk(at: Vector2, deep: float) -> Vector2:
-	var far := at.distance_to(CENTER)
-	var k := 1.0 / (1.0 + pow(far / 72.0, 2.0))
-	return _lift(CENTER + (at - CENTER) * (1.0 - 0.35 * k * maxf(1.0 - far / 235.0, 0.0)), -deep * k)
-
-
-func _draw_hole_light() -> void:
-	var open: float = smoothstep(0.0, 1.0, _hole["open"])
-	var reach := 235.0 * open
-	var deep := (30.0 + 40.0 * _swell) * open
-	if reach < 20.0: return
-	_blob(_light, _spot(CENTER), Vector2(520, 400) * open, Color(VOID, 0.22 * open))
-	var tone := Color(VOID, 0.42 * open)
-	for axis in 2:
-		for i in 25:
-			var side := (i - 12) * 18.0
-			var run := PackedVector2Array()
-			for k in 40:
-				var along := (k - 19.5) * 12.0
-				var at := CENTER + (Vector2(side, along) if axis == 0 else Vector2(along, side))
-				var far := at.distance_to(CENTER)
-				var inside := far < reach and far > 24.0 and absf(at.x - CENTER.x) < 196.0 and absf(at.y - CENTER.y) < 212.0
-				if inside: run.append(_sunk(at, deep))
-				if (not inside or k == 39) and run.size() > 1:
-					_light.draw_polyline(run, Color(tone, 0.16 * open), 3.4, true)
-					_light.draw_polyline(run, tone, 0.9, true)
-				if not inside: run.clear()
-
-
-func _draw_swallowed(it: Dictionary) -> void:
-	var age: float = it["age"]
-	var pose: Dictionary = (it["pose"] as Dictionary).duplicate()
-	pose["h"] = 10.0 * smoothstep(0.0, 0.15, age)
-	pose["at"] = (pose["at"] as Vector2).lerp(CENTER, 0.16 * smoothstep(0.0, 0.6, age))
-	Digital.crumble(_face, _quad(pose), it["texture"], age, 60 + int(pose["at"].x), _lift(CENTER, -24.0), VOID)
-
-
-## El hueco negro con su borde: va encima de los cubos que se traga.
-func _draw_core() -> void:
-	var open: float = smoothstep(0.0, 1.0, _hole["open"])
-	var radius := (17.0 + 15.0 * _swell) * open
-	if radius < 1.0: return
-	var at := _lift(CENTER, -20.0 * open)
-	var rim := PackedVector2Array()
-	for i in 49: rim.append(at + Vector2.from_angle(i * TAU / 48.0) * radius * Vector2(1.0, 0.72))
-	_blob(_face, at, Vector2(radius, radius) * 5.0, Color(VOID, 0.6 * open))
-	_rng.seed = 12
-	for ring in 4:
-		var far := radius * (1.12 + 0.2 * ring)
-		for i in 7:
-			var from := _rng.randf() * TAU + _time * (3.4 - 0.6 * ring)
-			var arc := PackedVector2Array()
-			for k in 9: arc.append(at + Vector2.from_angle(from + k * 0.07) * far * Vector2(1.0, 0.72))
-			_face.draw_polyline(arc, Color(VOID.lightened(0.55 if i % 3 > 0 else 0.9), (0.95 - 0.2 * ring) * open), 2.2 - 0.4 * ring, true)
-	_face.draw_colored_polygon(rim.slice(0, 48), Color(0.0, 0.0, 0.015, open))
-	Digital.neon(_face, rim, Color(1, 1, 1, open), 1.4)
-
-
-func _draw_hole_shut() -> void:
-	if _hole.is_empty() or not _hole["closing"]: return
-	var shut := sin(clampf(float(_hole["open"]), 0.0, 1.0) * PI)
-	var at := _spot(CENTER)
-	_shine.draw_line(at - Vector2(190, 0) * shut, at + Vector2(190, 0) * shut, Color(Digital.ICE, shut), 2.0, true)
-	Digital.rays(_shine, at, 40, 18.0, 150.0 * shut, VOID.lightened(0.3), 5, shut)
-	for i in 3: _ring(_shine, CENTER, (60.0 + 38.0 * i) * (1.4 - 0.4 * float(_hole["open"])), Color(VOID, (0.8 - 0.2 * i) * shut), 1.3)
 
 
 # --- Trap Hole: la casilla se abre en dos hojas sobre un pozo de rejilla ------------------------

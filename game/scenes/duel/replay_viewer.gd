@@ -262,6 +262,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			if "look" in _spell_fx:
 				_spell_fx.look = LauncherSettings.spell_look
 				_spell_fx.trap_look = LauncherSettings.trap_look
+				_spell_fx.exclusive.hole_look = LauncherSettings.hole_look
 			_spell_fx.tempo = LauncherSettings.EFFECT_SPEEDS[LauncherSettings.effect_speed]
 			_spell_fx.attack = _attack_fx
 			_spell_fx.families.stats = _card_stats
@@ -273,6 +274,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 		if game == "kaiba" and _attack_fx != null:
 			_attack_fx.star.dragon_look = LauncherSettings.dragon_look
 			_attack_fx.star.champion_look = LauncherSettings.champion_look
+			_attack_fx.star.body_look = LauncherSettings.body_look
 			_attack_fx.star.share(_spell_fx if _visual.spell_style != "original" else null)
 	if _eye != null:
 		_eye.visual = _visual

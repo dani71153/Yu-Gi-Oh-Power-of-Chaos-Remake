@@ -58,6 +58,9 @@ void fragment() {
 	COLOR = vec4(to_srgb(c), 1.0);
 }
 """
+## Con bend(): el codigo del efecto trae `vec2 bent(vec2 at)`, que dice que punto de la mesa (800x600) se ve en cada uno.
+const STRAIGHT := "texture(screen, SCREEN_UV)"
+const BENT := "textureLod(screen, SCREEN_UV + (bent(UV * vec2(800.0, 600.0)) / vec2(800.0, 600.0) - UV) * vec2(dFdx(SCREEN_UV.x) / dFdx(UV.x), dFdy(SCREEN_UV.y) / dFdy(UV.y)), 0.0)"
 ## Lo que pasa de blanco, y su desenfoque en dos pasadas.
 const HOT := "shader_type canvas_item;\nrender_mode blend_disabled;" + LINEAR + """
 uniform sampler2D source : repeat_disable, filter_linear;
@@ -227,6 +230,7 @@ var _sun: DirectionalLight3D       # da en la mesa
 var _back := BackBufferCopy.new()
 var _join := ColorRect.new()
 var _paint := ShaderMaterial.new()
+var _bent := ""                    # el codigo de bend() en curso
 var _glows: Array[SubViewport] = []
 var _holes: Array = []             # {x, y, w, h}
 var _shaders := {}
@@ -379,6 +383,7 @@ func close() -> void:
 	_holes.clear()
 	_cut()
 	charge = 0.0
+	bend("")
 	alone = true
 
 
@@ -419,8 +424,23 @@ func rehearse(make: Callable, times: Array) -> void:
 		rig.struck = true
 		rig.pose(t)
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if _bent != "" and t == times[0]: stage.add_child(_swatch())
 		await RenderingServer.frame_post_draw
 	stage.queue_free()
+	if not _on: bend("")
+
+
+## Un cuadro aparte con el material de la mesa doblada, para compilarlo sin que se vea.
+func _swatch() -> SubViewport:
+	var port := SubViewport.new()
+	port.size = Vector2i(4, 4)
+	port.disable_3d = true
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rect := ColorRect.new()
+	rect.size = Vector2(4, 4)
+	rect.material = _paint.duplicate()
+	port.add_child(rect)
+	return port
 
 
 func _staying() -> bool:
@@ -435,6 +455,7 @@ func _shut() -> void:
 	_holes.clear()
 	_cut()
 	charge = 0.0
+	bend("")
 	_on = false
 	_show(false)
 
@@ -539,6 +560,32 @@ func above(spot: Vector2, height: float) -> Vector3:
 	if camera.projection == Camera3D.PROJECTION_ORTHOGONAL: return foot + Vector3(0, height, 0.72 * height) * S
 	var eye := camera.transform.origin
 	return foot.lerp(eye, height * S / eye.y)
+
+
+## Donde se ve en pantalla (800x600) un punto en las medidas de place().
+func seen(point: Vector3) -> Vector2:
+	return camera.unproject_position(root.transform * point if root != null else point) * 600.0 / _view.size.y
+
+
+## Puntos de pantalla que mide alli una unidad de mesa.
+func scale_at(point: Vector3) -> float:
+	return seen(point).distance_to(seen(point + camera.transform.basis.x.normalized() * S))
+
+
+## Dobla la mesa de verdad, con sus cartas: `code` trae `bent` (ver BENT) y `values`, sus datos. Se llama en cada
+## fotograma; "" la deja lisa. De camara recibe `to_screen`, `to_table` y `eye`, medido desde `middle`.
+func bend(code: String, values := {}, middle := Vector2(525, 300)) -> void:
+	if code != _bent:
+		_bent = code
+		_paint.shader = shader(JOIN if code == "" else JOIN.replace("repeat_disable, filter_nearest", "repeat_disable, filter_linear").replace("void fragment()", code + "void fragment()").replace(STRAIGHT, BENT))
+	if code == "": return
+	var h: Basis = DuelCamera.style["to_screen"] if DuelCamera.enabled() else Basis.IDENTITY
+	var eye := Vector3.ZERO
+	if camera.projection == Camera3D.PROJECTION_FRUSTUM: eye = camera.transform.origin / S - Vector3(middle.x - CENTER_X, 0, middle.y)
+	for key: String in values: _paint.set_shader_parameter(key, values[key])
+	_paint.set_shader_parameter("to_screen", h)
+	_paint.set_shader_parameter("to_table", h.inverse())
+	_paint.set_shader_parameter("eye", eye)
 
 
 # --- huecos de la mesa -------------------------------------------------------------------------

@@ -4,6 +4,7 @@ extends RefCounted
 ## siguen en duel_machines_trade_kaiba.gd y duel_machines_hand_kaiba.gd. Las monta duel_spell_exclusive_kaiba.gd.
 
 const Kit := preload("res://scenes/duel/duel_magic_kit_kaiba.gd")
+const Dealer := preload("res://scenes/duel/duel_magic_dealer_kaiba.gd")
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Digital := preload("res://scenes/duel/duel_digital.gd")
 const S := Forge.S
@@ -320,88 +321,61 @@ void fragment() { vec2 p = UV - 0.5; vec2 q = vec2(p.x + p.y * 0.72, p.x - p.y *
 		_key.light_energy = 0.55 * swell(t, 0.0, 0.2, 1.55, 1.85)
 
 
-## Dispensador sobre mi mazo: los rodillos escupen una carta a la mano y al rival le sale una pila de vida.
-class Upstart extends Kit:
-	const FREE := 0.98                 # la carta ya esta en la mano
-	const ENDS := 1.7
-	const CUES := [[0.05, "equip"], [0.42, "card_move"], [0.62, "cursor"], [1.10, "equip"]]
+## Upstart Goblin: con la caja cerrada sobre el mazo sale el silo de la pila de vida y la boca escupe la carta.
+class Upstart extends Dealer:
+	const LATE := 0.26
+	const FREE := 1.24                 # la carta ya esta en la mano
+	const ENDS := 1.95
+	const CUES := [[0.02, "equip"], [0.24, "card_move"], [0.36, "card_normal_brake"], [0.68, "card_move"], [0.88, "cursor"], [1.36, "equip"]]
 	const LIFE := Color(0.30, 1.0, 0.42)
-	var _body: Node3D
-	var _rolls := []
-	var _leds: ShaderMaterial
 	var _life: ShaderMaterial
+	var _silo: Node3D
 	var _card: Node3D
 	var _tail: MeshInstance3D
 	var _cell: Node3D
 	var _glass: MeshInstance3D
 	var _line: MeshInstance3D
 	var _path := []
-	var _trip := []
 	var _spark: MultiMeshInstance3D
 	var _puff: MultiMeshInstance3D
 	var _halo: MeshInstance3D
 	var _end: MeshInstance3D
-	var _glow: OmniLight3D
 	var _burst: MultiMeshInstance3D
 	var _goal: Vector3
 	var _source: Array
 
 
-	## Se ve desde el lado de quien la usa. `texture`: la carta como la ve el jugador; `hand` y `life`, donde
-	## acaban la carta y la pila, en el aire.
-	func _init(forge: Forge, texture: Texture2D, back: Texture2D, hand: Vector3, life: Vector3, from: Vector2) -> void:
-		super(forge, Vector2(742, 440), Color(1.0, 0.72, 0.18))
+	func _init(forge: Forge, texture: Texture2D, back: Texture2D, hand: Vector3, life: Vector3, from: Vector2, ground: Texture2D) -> void:
+		super(forge, FAR, Color(1.0, 0.72, 0.18))
 		_source = frame_light(from, tone)
 		_goal = hand
-		_leds = f.lamp_paint(tone, 1.1)
+		_box(false, ground)
 		_life = f.lamp_paint(LIFE, 1.3)
-		_body = f.model(["dealer body"], _build_body, Transform3D.IDENTITY, null, [_leds, _life])
-		for i in 2: _rolls.append(f.model(["dealer roll"], _build_roll, Transform3D.IDENTITY, null, [_leds]))
+		_silo = f.model(["dealer silo"], _build_silo, Transform3D.IDENTITY, null, [_leds, _life])
 		_card = flying(texture, back, Vector2(54, 78))
 		bright(_card, 1.0, 0.98)
 		_cell = f.model(["dealer cell"], _build_cell, Transform3D.IDENTITY, null, [_life])
 		_glass = f.add(f.tube(8.6, 8.6, 24, 24), f.paint(GLASS, {"tone": LIFE, "power": 1.6}), Transform3D.IDENTITY, null, false)
-		for k in 40: _trip.append(_hand(k / 39.0))
-		_tail = trail(_trip, 3.0, tone, 0.6)
-		var top := spot(26, -30, 84)
-		for k in 50: _path.append(top.lerp(life, k / 49.0) + Vector3(0, 90 * sin(k / 49.0 * PI), 0) * S)
+		var trip := []
+		for k in 40: trip.append(_hand(k / 39.0))
+		_tail = trail(trip, 3.0, tone, 0.6)
+		for k in 50: _path.append(_by(20, -20, 98).lerp(life, k / 49.0) + Vector3(0, 90 * sin(k / 49.0 * PI), 0) * S)
 		_line = trail(_path, 3.4, LIFE, 0.5)
-		_spark = sparks(120, spot(-46, 0, 40), {"until": 0.10, "life": 0.45, "reach": 100.0, "spread": 0.6, "way": Vector3(-1, 0.6, 0.4), "power": 1.8})
-		_puff = smoke(26, spot(26, -30, 60), {"tone": Color(0.62, 0.80, 0.66), "until": 0.12, "life": 0.6, "climb": 20.0, "drift": 34.0, "size": 34.0, "power": 0.30})
+		_spark = sparks(120, _lip(), {"until": 0.10, "life": 0.45, "reach": 100.0, "spread": 0.6, "way": Vector3(-1, 0.6, 0.4), "power": 1.8})
+		_puff = smoke(26, _by(20, -20, 70), {"tone": Color(0.62, 0.80, 0.66), "until": 0.12, "life": 0.6, "climb": 20.0, "drift": 34.0, "size": 34.0, "power": 0.30})
 		_halo = f.halo(Vector3.ZERO, 120, LIFE, 0.0)
 		_end = f.halo(life, 300, LIFE, 0.0)
 		_burst = sparks(90, life, {"until": 0.1, "life": 0.6, "reach": 110.0, "spread": 1.0, "tone": LIFE, "power": 1.6})
-		_glow = f.lamp(spot(0, 30, 90), tone, 0.0, 2.0)
 		key(-40, 70, 170, 4.4)
 
 
-	func _hand(u: float) -> Vector3: return spot(-34, 0, 40).lerp(_goal, u) + Vector3(0, 66 * sin(u * PI), 0) * S
+	func _hand(u: float) -> Vector3: return _lip().lerp(_goal, u) + Vector3(0, 66 * sin(u * PI), 0) * S
 
 
-	## Caja abierta por la izquierda, a caballo del mazo.
-	func _build_body(n: Node3D) -> void:
-		for z: float in [-46.0, 46.0]:
-			put(n, f.box(78, 50, 12, 5), shell(), 6, 25, z)
-			put(n, f.box(66, 8, 13.4, 2), dark(), 6, 14, z)
-			put(n, f.box(54, 2.2, 1.6, 0.4), f.slot(0), 4, 36, z + 6.4 * signf(z), Basis.IDENTITY, false)
-			for x: float in [-22.0, 34.0]: stud(Vector3(x, 49, z) * S, 2.4, n)
-		put(n, f.box(46, 14, 104, 5), steel(), 22, 54, 0)
-		put(n, f.box(30, 6, 84, 3), shell(), 24, 63, 0)
-		put(n, f.box(3, 2, 74, 0.5), f.slot(0), 6.4, 62, 0, Basis.IDENTITY, false)
-		put(n, f.box(14, 52, 92, 4), dark(), 42, 25, 0)
-		# Boca y guia de salida.
-		put(n, f.box(8, 5, 78, 2), steel(), -30, 27, 0, Basis(Vector3.BACK, -0.3))
-		stripes(n, -36, 14, 0, 74, 11, Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)))
-		# Silo de la pila de vida.
-		f.add(f.tube(15, 14, 26, 24), dark(), Transform3D(Basis.IDENTITY, Vector3(26, 72, -30) * S), n)
-		f.add(f.ring(13.4, 1.6, 30), f.slot(1), Transform3D(Basis.IDENTITY, Vector3(26, 85.4, -30) * S), n, false)
-		for i in 3: f.add(f.tube(3.4, 3.4, 5, 16), f.slot(1) if i == 0 else chrome(), Transform3D(Basis.IDENTITY, Vector3(18, 67, 14 + i * 12) * S), n)
-
-
-	func _build_roll(n: Node3D) -> void:
-		f.add(f.tube(7, 7, 74, 20), rubber(), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO), n)
-		for z: float in [-28.0, -9.0, 9.0, 28.0]: f.add(f.tube(7.6, 7.6, 6, 20), chrome(), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, z) * S), n)
-		for i in 5: put(n, f.box(1.2, 1.6, 72, 0.3), f.slot(0), cos(i * TAU / 5) * 7.2, sin(i * TAU / 5) * 7.2, 0, Basis(Vector3.BACK, i * TAU / 5), false)
+	func _build_silo(n: Node3D) -> void:
+		f.add(f.tube(17, 15, 24, 24), dark(), Transform3D(Basis.IDENTITY, Vector3(0, 12, 0) * S), n)
+		f.add(f.ring(14, 1.7, 30), f.slot(1), Transform3D(Basis.IDENTITY, Vector3(0, 24.4, 0) * S), n, false)
+		for i in 4: put(n, f.box(4, 20, 4, 1), chrome(), cos(i * PI / 2 + 0.78) * 16, 11, sin(i * PI / 2 + 0.78) * 16)
 
 
 	func _build_cell(n: Node3D) -> void:
@@ -413,43 +387,36 @@ class Upstart extends Kit:
 
 
 	func pose(t: float) -> void:
-		var up := land(t, 0.0, 0.24, 0.5) * (1.0 - smoothstep(1.35, 1.65, t))
-		power(swell(t, 0.0, 0.2, 1.4, 1.7))
+		power(swell(t, 0.0, 0.2, 1.6, 1.9))
 		dial_frame(_source, swell(t, 0.0, 0.1, 0.5, 0.9))
-		var drop := lerpf(-96, 0, up)
-		var kick := 5.0 * swell(t, 0.42, 0.45, 0.46, 0.58)
-		_body.position = spot(kick, 0, drop)
-		_body.visible = up > 0.02
-		for i in 2:
-			_rolls[i].transform = Transform3D(Basis(Vector3.BACK, (1 if i == 0 else -1) * t * 22.0), spot(-24 + kick, 0, 34 + i * 16 + drop))
-			_rolls[i].visible = up > 0.02
-		var out := smoothstep(0.26, 0.44, t)
-		var u := smoothstep(0.42, 0.98, t)
-		var start := spot(lerpf(22, -34, out), 0, 40 + drop)
-		_card.position = start if t < 0.43 else _hand(u)
+		_key.light_energy = 0.55 * swell(t, 0.0, 0.2, 1.6, 1.9)
+		var kick := 5.0 * swell(t, 0.68, 0.71, 0.72, 0.84)
+		_pose_box(t, 1.56, kick)
+		var s := t - LATE
+		var pop := land(t, 0.40, 0.54, 0.6) * (1.0 - smoothstep(1.46, 1.56, t))
+		_sit(_silo, 20 + kick, lerpf(34, 58, pop), -20)
+		_silo.visible = pop > 0.02
+		var u := smoothstep(0.42, 0.98, s)
+		_card.position = _by(lerpf(14, -44, smoothstep(0.24, 0.42, s)), 0, 41) if s < 0.43 else _hand(u)
 		var tilt := smoothstep(0.0, 0.5, u)
 		_card.basis = toward(0.75 * tilt) * Basis(Vector3.BACK, PI * (1.0 - smoothstep(0.25, 0.75, u))) * Basis(Vector3.UP, -PI / 2 * (1.0 - tilt))
-		_card.visible = t > 0.24 and u < 1.0
+		_card.visible = s > 0.22 and u < 1.0
 		tune(_tail, {"head": u, "power": 0.8 * swell(u, 0.02, 0.2, 0.9, 1.0)})
-		var fly := smoothstep(0.62, 1.12, t)
-		var pop := smoothstep(0.34, 0.60, t)
+		var fly := smoothstep(0.62, 1.12, s)
+		var lift := smoothstep(0.36, 0.60, s)
 		var k := fly * 49.0
-		var a: Vector3 = _path[int(k)]
-		var b: Vector3 = _path[mini(int(k) + 1, 49)]
-		var where := a.lerp(b, k - int(k)) if fly > 0.0 else spot(26, -30, lerpf(66, 92, pop) + drop)
+		var where: Vector3 = _path[int(k)].lerp(_path[mini(int(k) + 1, 49)], k - int(k)) if fly > 0.0 else _by(20, -20, lerpf(66, 98, lift))
 		var lean := Basis(Vector3(-0.5, 0, -1).normalized(), -1.0 * smoothstep(0.0, 0.3, fly)) * Basis(Vector3.UP, now * 5.0)
 		for q: Node3D in [_cell, _glass]:
 			q.transform = Transform3D(lean.scaled(Vector3.ONE * lerpf(1.25, 1.7, fly)), where)
-			q.visible = up > 0.02 and fly < 1.0
+			q.visible = lift > 0.02 and fly < 1.0
 		tune(_line, {"head": fly, "power": 0.9 * swell(fly, 0.0, 0.1, 0.96, 1.0)})
 		_halo.position = where
-		Forge.dial(_halo, 0.35 * pop * (1.0 - smoothstep(0.97, 1.0, fly)))
-		Forge.dial(_end, 0.8 * swell(t, 1.08, 1.14, 1.2, 1.5))
-		tune(_burst, {"t": t - 1.10})
-		tune(_spark, {"t": t - 0.42})
-		tune(_puff, {"t": t - 0.62})
-		_glow.light_energy = 0.10 * up
-		_key.light_energy = 0.55 * up
+		Forge.dial(_halo, 0.35 * lift * (1.0 - smoothstep(0.97, 1.0, fly)))
+		Forge.dial(_end, 0.8 * swell(s, 1.08, 1.14, 1.2, 1.5))
+		tune(_burst, {"t": s - 1.10})
+		tune(_spark, {"t": s - 0.42})
+		tune(_puff, {"t": s - 0.62})
 
 
 ## Excavadora junto al cementerio rival: clava el cazo, saca dos cartas y las borra del juego.

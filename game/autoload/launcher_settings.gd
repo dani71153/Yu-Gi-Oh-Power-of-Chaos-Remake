@@ -75,6 +75,9 @@ var dragon_look := "light"
 ## hacia la carta que ataca, se queda mirandole, o no sale y la carta usa su arma de siempre.
 const CHAMPION_LOOKS := ["turn", "face", "off"]
 var champion_look := "turn"
+## Y si los que tienen figura propia y arma a la vez salen ellos o solo su arma (duel_strikes_bare_kaiba.gd).
+const BODY_LOOKS := ["figure", "weapon"]
+var body_look := "figure"
 ## Duelo de Kaiba con la camara inclinada: mazo, cementerio y fusion como un bloque, en una bandeja de
 ## acero (duel_pile_kaiba.gd) o con la pila original.
 const DECK_LOOKS := ["block", "tray", "original"]
@@ -105,6 +108,9 @@ var spell_look := "projector"
 ## Y una trampa: en el centro de la pantalla o sin salir de su casilla.
 const TRAP_LOOKS := ["center", "cell"]
 var trap_look := "center"
+## Y como se ve Dark Hole (duel_magic_hole_kaiba.gd).
+const HOLE_LOOKS := ["well", "collider"]
+var hole_look := "well"
 ## Duelo de Yugi: ritmo de esas animaciones.
 const EFFECT_SPEEDS := {"fast": 1.4, "normal": 1.0, "slow": 0.65}
 var effect_speed := "normal"
@@ -246,6 +252,8 @@ func reload_preferences() -> void:
 	if dragon_look not in DRAGON_LOOKS: dragon_look = "light"
 	champion_look = str(config.get_value("launcher", "champion_look", "turn"))
 	if champion_look not in CHAMPION_LOOKS: champion_look = "turn"
+	body_look = str(config.get_value("launcher", "body_look", "figure"))
+	if body_look not in BODY_LOOKS: body_look = "figure"
 	deck_look = str(config.get_value("launcher", "deck_look", "block"))
 	if deck_look not in DECK_LOOKS: deck_look = "block"
 	table_width = str(config.get_value("launcher", "table_width", "full"))
@@ -266,6 +274,8 @@ func reload_preferences() -> void:
 	if spell_look not in SPELL_LOOKS: spell_look = "projector"
 	trap_look = str(config.get_value("launcher", "trap_look", "center"))
 	if trap_look not in TRAP_LOOKS: trap_look = "center"
+	hole_look = str(config.get_value("launcher", "hole_look", "well"))
+	if hole_look not in HOLE_LOOKS: hole_look = "well"
 	effect_speed = str(config.get_value("launcher", "effect_speed", "normal"))
 	if not EFFECT_SPEEDS.has(effect_speed): effect_speed = "normal"
 	field_ambient = bool(config.get_value("launcher", "field_ambient", true))
@@ -400,6 +410,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "direct_look", direct_look)
 	config.set_value("launcher", "dragon_look", dragon_look)
 	config.set_value("launcher", "champion_look", champion_look)
+	config.set_value("launcher", "body_look", body_look)
 	config.set_value("launcher", "deck_look", deck_look)
 	config.set_value("launcher", "table_width", table_width)
 	config.set_value("launcher", "shake", shake)
@@ -408,6 +419,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "spell_style", spell_style)
 	config.set_value("launcher", "spell_look", spell_look)
 	config.set_value("launcher", "trap_look", trap_look)
+	config.set_value("launcher", "hole_look", hole_look)
 	config.set_value("launcher", "effect_speed", effect_speed)
 	config.set_value("launcher", "field_ambient", field_ambient)
 	config.set_value("launcher", "hover_aids", hover_aids)

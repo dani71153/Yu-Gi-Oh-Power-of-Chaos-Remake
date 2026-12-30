@@ -1,6 +1,7 @@
 extends RefCounted
-## Mystic Horseman en persona (Pen de Kaiba, K37; figura de Blender, guias/modelos.md): escarba, coge carrerilla,
-## carga al galope de perfil contra la carta, se alza y cae sobre ella con los cascos y el hacha doble por delante.
+## Los dos jinetes en persona, con figura de Blender (guias/modelos.md). Mystic Horseman (Pen de Kaiba, K37) escarba,
+## coge carrerilla, carga al galope de perfil, se alza y cae sobre la carta con los cascos y el hacha doble por delante.
+## Rabid Horseman resopla como un toro, se alza como en su carta, salta y cae clavando la media luna.
 
 const Body := preload("res://scenes/duel/duel_champions_kit_kaiba.gd")
 const Base := preload("res://scenes/duel/duel_strikes_kit_kaiba.gd")
@@ -9,13 +10,48 @@ const Sculpts := preload("res://scenes/duel/duel_sculpts_kaiba.gd")
 const S := Forge.S
 
 
-class Rider extends Body.Champion:
+## Lo comun de las figuras de Blender: colgarla, posarla en un sitio y saber donde caen sus puntos.
+class Sculpted extends Body.Champion:
+	const METRE := 60.0                  # unidades de la mesa por metro del modelo
+	const FLOOR := 0.222                # suelo del modelo
+	var _figure := {}
+
+
+	func _carve(model: String) -> void:
+		aim = 0.0                          # el rumbo lo lleva cada una
+		_body = f.hub()
+		var stand := f.hub(Vector3(0, -FLOOR * METRE, 0) * S, _body)
+		stand.scale = Vector3.ONE * METRE * S
+		_figure = Sculpts.body(f, model, stand)
+
+
+	func _set_at(t: float, foot: Vector3, sway: Basis, until: float, ends: float) -> void:
+		_stand(t, foot, 118.0, sway, 0.68, until)
+		if not _figure.is_empty(): _figure["play"].seek(clampf(t, 0.0, ends - 0.02), true)
+
+
+	## Lo que hay que correr la figura, tal como esta posada, para que ese punto suyo se vea sobre el blanco.
+	func _gap(bone: String, inside: Vector3) -> Vector2:
+		var p := Sculpts.spot_of(_figure, bone, inside, _body)
+		var eye := f.camera.transform.origin
+		var goal := _end + Vector3(0, 0, 0.72) * (p.y - _end.y) if f.camera.projection == Camera3D.PROJECTION_ORTHOGONAL else _end.lerp(eye, (p.y - _end.y) / (eye.y - _end.y))
+		return Vector2(goal.x - p.x, goal.z - p.z) / S
+
+
+	## Punto de la figura, llevado por la vista de la camara hasta la altura de `level`.
+	func _seen_at(bone: String, inside: Vector3, level: Vector3) -> Vector3:
+		if _figure.is_empty(): return spot(0, 38, level.y / S)
+		var p := Sculpts.spot_of(_figure, bone, inside, _body)
+		if f.camera.projection == Camera3D.PROJECTION_ORTHOGONAL: return Vector3(p.x, level.y, p.z - 0.72 * (p.y - level.y))
+		var eye := f.camera.transform.origin
+		return eye.lerp(p, (eye.y - level.y) / maxf(eye.y - p.y, 0.01))
+
+
+class Rider extends Sculpted:
 	const HIT := 1.30
 	const ENDS := 2.5
 	const BREAKS := 0.0
 	const MODEL := "mystic_horseman"
-	const METRE := 60.0                  # unidades de la mesa por metro del modelo
-	const FLOOR := 0.222                # suelo del modelo
 	const BLADE := Vector3(0, 0.56, 0)  # centro de la hoja, en el hueso del arma
 	# El galope, igual que en modelos/mystic_horseman/movimiento.py.
 	const LEAVES := 0.40                 # empieza la primera zancada
@@ -24,7 +60,6 @@ class Rider extends Body.Champion:
 	const CHARGE := 175.0                # carrera de perfil que quiere tener antes de la carta
 	const EDGES := Vector2(322, 728)     # de donde a donde puede correr, a lo ancho
 	const STEPS := 28
-	var _figure := {}
 	var _route := PackedVector2Array()   # por donde pasa, desde su carta, a trozos iguales
 	var _heading := 1.0                  # hacia donde carga: 1, derecha
 	var _first := 1.0                    # hacia donde sale
@@ -39,11 +74,7 @@ class Rider extends Body.Champion:
 	func _init(forge: Forge, card: Vector2, goal: Vector2, lift := 0.0, shield := false, dress := {}) -> void:
 		super(forge, card, goal, lift, shield, dress.get("tone", Color(0.62, 1.0, 0.30)))
 		_summon(dress, 0.84, Color(1.0, 0.86, 0.35), {"reach": 160.0}, Color(0.30, 0.25, 0.20))
-		aim = 0.0                          # el rumbo lo lleva `_turned`
-		_body = f.hub()
-		var stand := f.hub(Vector3(0, -FLOOR * METRE, 0) * S, _body)
-		stand.scale = Vector3.ONE * METRE * S
-		_figure = Sculpts.body(f, MODEL, stand)
+		_carve(MODEL)
 		_plan()
 		for k in 2: _dust.append(smoke(60, spot(0, 0, 4), {"tone": Color(0.32, 0.27, 0.22), "ring": 12.0, "until": 0.26, "life": 0.7, "climb": 18.0, "drift": 50.0, "size": 30.0, "power": 0.5}))
 		for k in 6:
@@ -95,8 +126,7 @@ class Rider extends Body.Champion:
 
 
 	func _put(t: float, foot: Vector2, sway: Basis) -> void:
-		_stand(t, Vector3(foot.x, foot.y, 6), 118.0, sway, 0.68, HIT + 0.94)
-		if not _figure.is_empty(): _figure["play"].seek(clampf(t, 0.0, ENDS - 0.02), true)
+		_set_at(t, Vector3(foot.x, foot.y, 6), sway, HIT + 0.94, ENDS)
 
 
 	## Parte del camino hecha: arranca, galopa parejo y se frena al alzarse.
@@ -165,16 +195,121 @@ class Rider extends Body.Champion:
 	func _to_goal(foot: Vector2, h: float) -> Vector2:
 		if _figure.is_empty(): return Vector2(_ground - at) - Vector2(h * 60.0, 0)
 		_put(HIT, foot, Basis(Vector3.UP, h * 1.45))
-		var blade := Sculpts.spot_of(_figure, "arma", BLADE, _body)
-		var eye := f.camera.transform.origin
-		var goal := _end + Vector3(0, 0, 0.72) * (blade.y - _end.y) if f.camera.projection == Camera3D.PROJECTION_ORTHOGONAL else _end.lerp(eye, (blade.y - _end.y) / (eye.y - _end.y))
-		return Vector2(goal.x - blade.x, goal.z - blade.z) / S
+		return _gap("arma", BLADE)
 
 
-	## Punto de la figura, llevado por la vista de la camara hasta la altura de `level`.
-	func _seen_at(bone: String, inside: Vector3, level: Vector3) -> Vector3:
-		if _figure.is_empty(): return spot(0, 38, level.y / S)
-		var p := Sculpts.spot_of(_figure, bone, inside, _body)
-		if f.camera.projection == Camera3D.PROJECTION_ORTHOGONAL: return Vector3(p.x, level.y, p.z - 0.72 * (p.y - level.y))
-		var eye := f.camera.transform.origin
-		return eye.lerp(p, (eye.y - level.y) / maxf(eye.y - p.y, 0.01))
+## Rabid Horseman: agacha los cuernos y escarba resoplando, se alza como en su carta, salta por encima de la mesa y cae
+## sobre el blanco con las manos por delante mientras la media luna baja y se clava.
+class Rabid extends Sculpted:
+	const HIT := 1.20
+	const ENDS := 2.4
+	const BREAKS := 0.0
+	const MODEL := "rabid_horseman"
+	const LEAP := 0.86                   # deja el suelo, igual que en modelos/rabid_horseman/movimiento.py
+	const BLADE := Vector3(-0.22, 0.42, -0.11)       # lo mas bajo de la media luna al caer, en el hueso del arma
+	const TIP := Vector3(-0.16, 0.66, -0.08)         # lo mas alto de su arco
+	const NOSE := Vector3(0, 0.073, 0.245)           # los ollares, en el hueso de la cabeza
+	const SNORTS := [0.30, 0.52, 1.52]
+	const SCRAPES := [0.33, 0.50]                    # la mano barre el suelo
+	var _heading := 1.0                  # hacia que lado queda de perfil: 1, derecha
+	var _turn_to := 1.5                  # rumbo del salto
+	var _stop := Vector2(0, 38)
+	var _dust := []                      # [humo, cuando]
+	var _arc: MeshInstance3D
+	var _crack: MeshInstance3D
+	var _rocks: MultiMeshInstance3D
+	var _rush := []
+	var _shoes := []
+
+
+	func _init(forge: Forge, card: Vector2, goal: Vector2, lift := 0.0, shield := false, dress := {}) -> void:
+		super(forge, card, goal, lift, shield, dress.get("tone", Color(1.0, 0.34, 0.08)))
+		_summon(dress, 0.84, Color(1.0, 0.25, 0.10), {"reach": 170.0}, Color(0.30, 0.25, 0.20))
+		_carve(MODEL)
+		if not _figure.is_empty():          # su pelaje es pardo, no gris
+			_figure["skin"].set_shader_parameter("wake", 1.10)
+			_figure["skin"].set_shader_parameter("warm", Vector3(1.10, 0.88, 0.68))
+			_figure["hair"].set_shader_parameter("lift", 1.25)
+		_plan()
+		var earth := {"tone": Color(0.36, 0.29, 0.23), "ring": 8.0, "until": 0.12, "life": 0.55, "climb": 16.0, "drift": 34.0, "size": 24.0, "power": 0.55}
+		for when: float in SCRAPES:
+			_ride(when)
+			_dust.append([smoke(26, _seen_at("dpL", Vector3(0, 0.12, 0), Forge.place(at.x, at.y, 4)), earth), when])
+		_ride(LEAP)
+		_dust.append([smoke(60, _seen_at("tkL", Vector3(0, 0.12, 0), Forge.place(at.x, at.y, 4)), earth.merged({"ring": 14.0, "until": 0.2, "life": 0.7, "drift": 56.0, "size": 32.0}, true)), LEAP])
+		for when: float in SNORTS:
+			_ride(when)
+			_dust.append([smoke(22, _nose(), {"tone": Color(0.72, 0.62, 0.58), "ring": 3.0, "until": 0.10, "life": 0.50, "climb": 14.0, "drift": 34.0, "size": 20.0, "power": 0.85}), when])
+		if not _figure.is_empty():
+			_arc = _fan(func(u: float) -> Array:
+				_ride(lerpf(HIT - 0.13, HIT + 0.01, u))
+				var hand := Sculpts.spot_of(_figure, "arma", Vector3(0, 0.10, 0), _body)
+				return [hand, (Sculpts.spot_of(_figure, "arma", TIP, _body) - hand).normalized()], 8.0, 31.0, tone.lerp(Color.WHITE, 0.25))
+		_crack = _floor(Vector2(210, 210), Base.CRACKS, {"tone": tone})
+		_rocks = _chunks(f.box(6.0, 5.0, 5.0, 1.2), 70, {"size": 1.0, "spin": 9.0, "deep": Color(0.10, 0.11, 0.14), "bright": Color(0.55, 0.57, 0.62)})
+		for i in 5: _rush.append(laser(0.45 + 0.25 * (i % 3), tone.lerp(Color.WHITE, 0.25 * (i % 3))))
+		for i in 2: _shoes.append(f.add(f.ring(8, 1.3), f.ray_paint(tone.lerp(Color.WHITE, 0.4)), Transform3D.IDENTITY, null, false))
+
+
+	func take(art: Texture2D, roll: float) -> void:
+		_slice(art, roll, [[0.5, 0.0], [1.6, 6.0], [2.6, -5.0]])
+
+
+	func pose(t: float) -> void:
+		var left := _left()
+		power(swell(t, 0.0, 0.2, HIT + 0.80, ENDS) * _alive())
+		_opening(t, HIT + 0.04)
+		_round(t, HIT + 0.90)
+		_ride(t)
+		for puff: Array in _dust: tune(puff[0], {"t": t - puff[1]})
+		if not _figure.is_empty(): _figure["skin"].set_shader_parameter("glow", 0.8 + 1.8 * swell(t, 0.18, 0.34, HIT + 0.1, HIT + 0.6))
+		if _arc != null: tune(_arc, {"head": clampf((t - HIT + 0.13) / 0.14, 0.0, 1.0) + 2.4 * maxf(t - HIT - 0.01, 0.0), "power": 0.75 * swell(t, HIT - 0.12, HIT - 0.07, HIT + 0.04, HIT + 0.22) * left})
+		var u := _flown(t)
+		for i in 5:
+			var side := (i - 2) * 9.0
+			stretch(_rush[i], _air(maxf(u - 0.42, 0.0), 14.0 + 9.0 * (i * 3 % 5), side), _air(maxf(u - 0.10, 0.0), 14.0 + 9.0 * (i * 3 % 5), side))
+			Forge.dial(_rush[i], 0.5 * swell(t, LEAP + 0.06, LEAP + 0.14, HIT - 0.04, HIT + 0.08) * left)
+		var b := t - HIT
+		var low := _end.y <= 0.0            # solo pisa la mesa si el golpe es en la mesa
+		for i in 2:
+			_shoes[i].transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(1.0, 1.5, clampf(b / 0.5, 0.0, 1.0))), _end + Vector3((i * 2 - 1) * 12, 6, (i * 2 - 1) * 8) * S)
+			Forge.dial(_shoes[i], 1.4 * swell(b, 0.0, 0.03, 0.14, 0.46) * _alive() if low else 0.0)
+		tune(_crack, {"age": maxf(b, 0.0), "open": clampf(b / 0.08, 0.0, 1.0) * (1.0 - smoothstep(0.50, 0.85, b)) * _alive() if low else 0.0})
+		tune(_rocks, {"t": b})
+		_boom(b, 0.30, 0.02, 54.0, 38.0)
+
+
+	func _nose() -> Vector3:
+		return spot(0, 38, 60) if _figure.is_empty() else Sculpts.spot_of(_figure, "cabeza", NOSE, _body)
+
+
+	## Parte del salto hecha.
+	func _flown(t: float) -> float: return clampf((t - LEAP) / (HIT - LEAP), 0.0, 1.0)
+
+
+	func _high(u: float) -> float: return 4.0 * u * (1.0 - u) * (26.0 + 0.16 * _far)
+
+
+	func _air(u: float, height: float, side: float) -> Vector3:
+		var p := Vector2(0, 38).lerp(_stop, u) + _way.orthogonal() * side
+		return spot(p.x, p.y, height + _high(u))
+
+
+	func _ride(t: float) -> void:
+		var from := Vector2(0, 38)
+		var back := (from - _stop).normalized() * 9.0 * swell(t, 0.66, 0.82, LEAP, LEAP + 0.10)        # coge impulso
+		var u := _flown(t)
+		var foot := from.lerp(_stop, u) + back
+		var yaw := lerp_angle(_heading * 0.55, _turn_to, smoothstep(0.16, 0.54, t))
+		_set_at(t, Vector3(foot.x, foot.y, 6 + _high(u)), Basis(Vector3.UP, yaw), HIT + 0.94, ENDS)
+
+
+	## Rumbo y sitio donde cae. Salta hacia el blanco, pero sin darle nunca la espalda ni la cara del todo a quien mira:
+	## de perfil es como se entiende el salto. Cae donde haga falta para que la media luna se clave en el blanco.
+	func _plan() -> void:
+		_heading = signf(_way.x) if absf(_way.x) > 0.2 else (1.0 if at.x > 525.0 else -1.0)      # recto: el cuerpo, hacia el centro
+		_turn_to = _heading * clampf(absf(atan2(_way.x, _way.y)), 1.15, 2.0)
+		if _figure.is_empty(): return
+		for k in 2:
+			_set_at(HIT, Vector3(_stop.x, _stop.y, 6), Basis(Vector3.UP, _turn_to), HIT + 0.94, ENDS)
+			_stop += _gap("arma", BLADE)

@@ -135,10 +135,17 @@ esquina superior; el selector redundante del panel se ha retirado.
   persona el campeón de su familia, o el propio Dark Magician o Skull Knight. Mystic Horseman,
   Vorse Raider, La Jinn, Battle Ox, Gate Guardian, Relinquished, Cosmo Queen, Judge Man, Rabid Horseman,
   Great Moth, Harpie Lady Sisters, Launcher Spider, Zoa, Metalzoa y Serpent Night Dragon tienen ataque
-  propio y atacan siempre en persona, superen o no a su original. Se giran (el de por
+  propio y atacan siempre en persona, superen o no a su original (cuatro de ellos también pueden
+  ir sin el cuerpo: Figuras propias). Se giran (el de por
   defecto: aparece mirándote y se vuelve hacia la carta que ataca), Te miran (se queda de cara a ti) o
   No (la carta usa siempre su arma). Qué arma y qué campeón lleva cada carta está en
   `duel_strikes_cards_kaiba.gd`.
+- **Figuras propias** (`body_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cómo
+  atacan Vorse Raider, Battle Ox, Judge Man y Harpie Lady Sisters. Con Figura (el de por defecto) sale
+  el monstruo en persona; con Solo el arma, sin el cuerpo, una media luna de acero que vuelve como un
+  bumerán, una guillotina, dos mazas que se cierran o tres aves de cuchillas
+  (`duel_strikes_bare_kaiba.gd`), aunque la carta esté potenciada. Con Campeones en No siempre es solo
+  el arma.
 - **Dragones** (`dragon_look`, solo Kaiba, pestaña Ataque; con Ataques de monstruo activos): cómo salen
   Blue-Eyes Ultimate Dragon, Red-Eyes B. Dragon y Red-Eyes Black Metal Dragon al atacar. Cuerpo de luz
   (el de por defecto: cubos de luz que se vuelven acero y forman el dragón entero, con patas, cola y
@@ -189,6 +196,10 @@ esquina superior; el selector redundante del panel se ha retirado.
   cursor está en la pestaña Mesa.
 - **Estilo de trampa** (solo Kaiba, pestaña Efectos): Centro sube la carta al medio de la pantalla;
   Casilla hace la misma alerta sobre su sitio, con la mesa a la vista, y dura menos.
+- **Agujero Oscuro** (solo Kaiba, pestaña Efectos): cómo se ve Dark Hole. Con Pozo la mesa se hunde en
+  espiral y los monstruos resbalan hasta el agujero del fondo; con Colisionador dos cañones suben a los
+  lados y el agujero nace en el aire, donde chocan sus rayos (`duel_magic_hole_kaiba.gd`). Sigue a Magias
+  y trampas: en Corto va al doble de rápido y en Original no sale.
 - **Velocidad de efectos** (Yugi y Kaiba): Rápida (1,4×), Normal o Pausada (0,65×). Ritmo de las
   animaciones de magias y trampas; los tiempos que marca el motor no cambian.
 - **Sacrificio** (Yugi y Kaiba; no en el tutorial ni la demo): Moderno u Original. En Moderno las cartas

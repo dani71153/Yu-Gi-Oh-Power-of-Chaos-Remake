@@ -22,9 +22,11 @@ const Dooms := preload("res://scenes/duel/duel_magic_dooms_kaiba.gd")
 const Decks := preload("res://scenes/duel/duel_magic_decks_kaiba.gd")
 const Laws := preload("res://scenes/duel/duel_magic_laws_kaiba.gd")
 const Copies := preload("res://scenes/duel/duel_magic_copies_kaiba.gd")
+const Hole := preload("res://scenes/duel/duel_magic_hole_kaiba.gd")
+const Machines := preload("res://scenes/duel/duel_attack_machines_kaiba.gd")
 
 const CARDS := {
-	1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
+	335: "hole", 1061: "sweep", 671: "sweep", 1080: "sweep", 1067: "sweep",
 	1023: "cage", 1157: "cage", 1158: "cage", 1037: "cage", 655: "cage", 1211: "cage", 681: "cage", 680: "cage", 684: "cage", 686: "cage",
 	939: "ring", 660: "crush",
 	1028: "negate", 1029: "negate", 1030: "negate", 1031: "negate", 1019: "negate", 1021: "negate", 689: "negate", 1073: "negate",
@@ -83,7 +85,11 @@ const PICKED := 1.25               # la carta elegida ya va de camino: el duelo 
 const BACK := 2.1                  # barrido que devuelve a la mano: aparecen cuando llegan sus cubos
 const CLOSED := 1.95               # impresora al reves: rodea la carta y espera
 const STEP := 7.0                  # tics del motor entre dos cartas que destruye seguidas
+const DARK_HOLE := 335
+const TURN := 0.2                  # segundos entre dos cartas que caen en Dark Hole, si no son muchas
 
+var hole_look := "well"            # LauncherSettings.hole_look
+var _dealt := false                # ya se miro si en este duelo hay un Dark Hole
 var _live: Array = []              # cartas activadas que siguen en la mesa: {card, kind, p, z, at, object, speed, again, gone}
 
 
@@ -96,6 +102,7 @@ func _init() -> void:
 func reset() -> void:
 	super()
 	_live.clear()
+	_dealt = false
 
 
 # --- cartas activadas --------------------------------------------------------------------------
@@ -130,6 +137,7 @@ func _resolve(p: int, z: int) -> void:
 		"hand": _scan_hand()
 		"clamp": _clamp()
 		"signal": if not _it["again"]: _broadcast()
+		"hole": _open_hole()
 
 
 # --- avisos de la presentacion -----------------------------------------------------------------
@@ -254,6 +262,10 @@ func fell(p: int, z: int) -> int:
 			_visual.wait_for(_go_on(work, Break.Collar.FREE))
 		"crush":
 			if p == int(_it["p"]) or z > 4 or not _infect(): return 0
+		"hole":
+			var hole := _hungry()
+			if z > 4 or hole.is_empty(): return 0
+			_visual.wait_for(_devour(hole))
 		_: return 0
 	_visual.table.revision += 1
 	return 2
@@ -271,6 +283,7 @@ func _retire(work: Dictionary) -> void:
 		"printer":
 			work["rate"] = 1.0
 			work["ends"] = Trade.Printer.ENDS
+		"hole": _seal(work, maxf(work["t"], work["type"].READY))
 		_: super(work)
 
 
@@ -279,6 +292,7 @@ func _retire(work: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if _visual == null: return
 	var real := NativeClock.ticks(delta) / NativeClock.HZ
+	if not _dealt and _visual._duel_ref != null: _rehearse()
 	if not _spent.is_empty(): _forget(true)
 	if not _live.is_empty(): _watch(real)
 	if _lost(): _drop_all()
@@ -314,6 +328,7 @@ func _settle(entry: Dictionary) -> void:
 
 
 func _waits(work: Dictionary, real: float) -> void:
+	if work["kind"] == "hole": _tend(work)
 	if work["kind"] == "coils" and work["idle"] > STUCK and _visual.active.is_empty(): _let_go(work)
 	# Mientras el jugador elige casilla la mesa se queda clara.
 	if work["kind"] == "drone" and work["rig"] != null: work["rig"].calm = move_toward(work["rig"].calm, 0.25 if work["idle"] > 0.4 else 1.0, real * 2.5)
@@ -470,6 +485,94 @@ func _infect() -> bool:
 	_dress(works[0], func(rig: RefCounted) -> void: rig.take(victims))
 	_visual.wait_for(_go_on(works[0], Break.Virus.FREE))
 	return true
+
+
+# --- Dark Hole ---------------------------------------------------------------------------------
+
+func _digger() -> GDScript:
+	return Hole.Collider if hole_look == "collider" else Hole.Well
+
+
+## Se abre y espera a que el motor rompa el primer monstruo.
+func _open_hole() -> void:
+	if _monsters([0, 1], _standing).is_empty(): return
+	var type := _digger()
+	var work := _raise("hole", func() -> RefCounted: return type.new(families.forge, families._ground()), INF, INF, type.CUES)
+	work.merge({"freed": false, "type": type, "trips": []}, true)
+
+
+func _standing(object: Dictionary) -> bool:
+	return not _spent.any(func(entry: Array) -> bool: return is_same(entry[2], object))
+
+
+func _hungry() -> Dictionary:
+	for work: Dictionary in _works:
+		if work["kind"] == "hole" and not work["freed"]: return work
+	return {}
+
+
+## Con el primero caen todos, antes los mas cercanos: los demas los retira el motor despues, ya tragados. Devuelve los
+## tics que faltan para que el duelo pueda seguir.
+func _devour(work: Dictionary) -> int:
+	var type: GDScript = work["type"]
+	var cards := _monsters([0, 1], _standing)
+	cards.sort_custom(func(a: Array, b: Array) -> bool: return absi(a[1] - 2) * 2 + a[0] < absi(b[1] - 2) * 2 + b[0])
+	var step := minf(TURN, 1.0 / maxi(cards.size() - 1, 1))
+	var hour := maxf(work["t"], type.READY)
+	# Del agujero solo sale la luz de cada carta, camino del cementerio.
+	var at := _lift(HEART, type.HIGH)
+	var quad := PackedVector2Array([at + Vector2(-9, -9), at + Vector2(9, -9), at + Vector2(9, 9), at + Vector2(-9, 9)])
+	for one: Array in cards:
+		var info := _info(one[0], one[1], one[2])
+		var falls := hour
+		_dress(work, func(rig: RefCounted) -> void: rig.take(info, falls))
+		_spend(one[0], one[1], one[2])
+		if attack != null and attack.light != null:
+			work["trips"].append([hour + type.FALLS, attack.light.send(int(one[2].get("owner", one[0])), int(one[2]["card"]), quad, _ticks(work, hour + type.FALLS) / NativeClock.HZ, Vector2.ZERO, 0)])
+		hour += step
+	var shut: float = hour - step + type.FALLS - 0.1
+	_seal(work, shut)
+	work["free"] = shut + type.FREE
+	return maxi(_ticks(work, work["free"]) - int(STEP * (cards.size() - 1)), 1)
+
+
+## El retrato de quien pierde un monstruo no tapa el agujero: tics que espera.
+func before_portrait() -> int:
+	var work := _hungry()
+	if not work.is_empty(): _devour(work)
+	for other: Dictionary in _works:
+		if other["kind"] == "hole" and other["t"] < other.get("free", 0.0): return _ticks(other, other["free"])
+	return 0
+
+
+## A esa hora empieza a cerrarse.
+func _seal(work: Dictionary, hour: float) -> void:
+	var type: GDScript = work["type"]
+	work["freed"] = true
+	work["ends"] = hour + type.CLOSES
+	for cue: Array in type.SHUTS: work["cues"].append([hour + cue[0], cue[1]])
+	if work["rig"] != null: work["rig"].seal(hour)
+
+
+## La luz de cada carta sale cuando el agujero la traga, aunque un clic lo acelere. Si el motor no rompe mas, se cierra.
+func _tend(work: Dictionary) -> void:
+	for trip: Array in work["trips"]:
+		if work["t"] >= trip[0] and not trip[1].is_empty(): trip[1]["wait"] = minf(trip[1]["wait"], trip[1]["age"])
+	if not work["freed"] and work["t"] > work["type"].READY + STUCK: _let_go(work)
+
+
+## Si alguien lleva Dark Hole, sus materiales se compilan al empezar el duelo y no al activarlo.
+func _rehearse() -> void:
+	var cards := Machines._cards_of(_visual._duel_ref)
+	if cards.is_empty(): return
+	_dealt = true
+	if not cards.has(DARK_HOLE) or families.forge.active(): return
+	var type := _digger()
+	families.forge.rehearse(func() -> RefCounted:
+		var rig: RefCounted = type.new(families.forge, families._ground())
+		rig.take({"at": Vector2(447, 247), "roll": 0.0, "texture": _card_texture(DARK_HOLE, true)}, type.READY)
+		rig.seal(type.READY + type.FALLS)
+		return rig, [type.READY * 0.6, type.READY + 0.6, type.READY + type.FALLS + 0.2])
 
 
 # --- negacion ----------------------------------------------------------------------------------
@@ -687,7 +790,7 @@ func _shown_five() -> Array:
 	return all if all.size() == 5 else marked if marked.size() == 5 else []
 
 
-## Upstart Goblin: el dispensador se pone sobre el mazo de quien la usa; la pila de vida va al otro.
+## Upstart Goblin: el dispensador sale de debajo del mazo de quien la usa; la pila de vida va al otro.
 func _dispense(event: Dictionary, p: int) -> int:
 	if _it.has("dealt"): return 0
 	_it["dealt"] = true
@@ -697,7 +800,7 @@ func _dispense(event: Dictionary, p: int) -> int:
 	var from := _seen_from(turned, _it["at"])
 	var work := _raise("dealer", func() -> RefCounted:
 		var life: Vector3 = families.forge.above(_capsule(1 - p), 12.0)
-		return Decks.Upstart.new(families.forge, _card_texture(int(event.get("card", 0)), p == 0), Assets.texture(BACK_TEXTURE), _air_from(turned, _hand_place(p, many - 1, many)), _air_from(turned, life), from),
+		return Decks.Upstart.new(families.forge, _card_texture(int(event.get("card", 0)), p == 0), Assets.texture(BACK_TEXTURE), _air_from(turned, _hand_place(p, many - 1, many)), _air_from(turned, life), from, families._ground()),
 		INF, Decks.Upstart.ENDS, Decks.Upstart.CUES, 0.0, 1.0, turned)
 	return _claim(event, _ticks(work, Decks.Upstart.FREE))
 
@@ -730,7 +833,7 @@ func _print(event: Dictionary, p: int) -> int:
 	var make := func() -> RefCounted:
 		match type:
 			Copies.Shallow: return Copies.Shallow.new(families.forge, place, texture, roll, tomb, from, families._ground())
-			Copies.Egotist: return Copies.Egotist.new(families.forge, place, texture, roll, mirror, CardDB.card_texture(HARPIE), from)
+			Copies.Egotist: return Copies.Egotist.new(families.forge, place, texture, roll, mirror, CardDB.card_texture(HARPIE), from, Assets.texture(BACK_TEXTURE), families._ground())
 		return Trade.Printer.new(families.forge, place, texture, roll, tomb, from)
 	var work := _raise("printer", make, INF, type.ENDS, type.CUES if type != Trade.Printer else [[0.05, "equip"], [1.76, "card_move"]])
 	return _claim(event, _ticks(work, type.FREE))

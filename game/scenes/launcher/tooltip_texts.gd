@@ -314,6 +314,14 @@ const COPY := {
 		"Duelli di Kaiba: se l'attacco di una carta supera quello originale, esce di persona il campione della sua famiglia (o lo stesso Mago Nero o Cavaliere Teschio). Centauro Mistico e altri quattordici mostri con un attacco proprio attaccano sempre di persona. Si girano: appare rivolto a te e poi si volta verso la carta che attacca. Ti guardano: resta di fronte a te. No: la carta usa la sua solita arma.",
 		"海馬のデュエル：カードの攻撃力が元の数値を超えていると、その種族のチャンピオン（またはブラック・マジシャン、スカルナイト本人）が姿を現します。ケンタウロスと、専用の攻撃を持つ他の14体のモンスターは、いつも自ら攻撃します。「振り向く」はこちらを向いて現れ、攻撃するカードへ向き直ります。「正面」はこちらを向いたままです。「なし」はいつもの武器で攻撃します。",
 	],
+	"body_look": [
+		"Duelos de Kaiba: cómo atacan Vorse Raider, Battle Ox, Judge Man y Harpie Lady Sisters. Figura: sale el monstruo en persona. Solo el arma: una media luna de acero, una guillotina, dos mazas o tres aves de cuchillas, sin el cuerpo. Con Campeones en No siempre es solo el arma.",
+		"Kaiba duels: how Vorse Raider, Battle Ox, Judge Man and Harpie Lady Sisters attack. Figure: the monster steps out in person. Weapon only: a steel crescent, a guillotine, two maces or three blade birds, without the body. With Champions Off it is always the weapon only.",
+		"Kaiba-Duelle: So greifen Vorse Raider, Battle Ox, Judge Man und Harpie Lady Sisters an. Figur: Das Monster erscheint persönlich. Nur die Waffe: eine Mondsichel aus Stahl, eine Guillotine, zwei Streitkolben oder drei Klingenvögel, ohne den Körper. Steht Champions auf Aus, ist es immer nur die Waffe.",
+		"Duels de Kaiba : comment attaquent Vorse Raider, Battle Ox, Judge Man et Harpie Lady Sisters. Figurine : le monstre sort en personne. Arme seule : un croissant d'acier, une guillotine, deux masses ou trois oiseaux de lames, sans le corps. Avec Champions sur Non, c'est toujours l'arme seule.",
+		"Duelli di Kaiba: come attaccano Vorse Raider, Battle Ox, Judge Man e Harpie Lady Sisters. Figura: il mostro esce di persona. Solo l'arma: una mezzaluna d'acciaio, una ghigliottina, due mazze o tre uccelli di lame, senza il corpo. Con Campioni su No è sempre solo l'arma.",
+		"海馬のデュエル：Vorse Raider、Battle Ox、Judge Man、Harpie Lady Sistersの攻撃方法です。「本体」はモンスター自身が姿を現します。「武器のみ」は体を出さず、鋼の三日月、ギロチン、二本の戦棍、三羽の刃の鳥が攻撃します。チャンピオンが「なし」のときは、いつも武器のみです。",
+	],
 	"dragon_look": [
 		"Duelos de Kaiba: cómo salen Blue-Eyes, Red-Eyes y otros dragones al atacar. Cuerpo de luz (cubos que se vuelven acero, con alas y cola) o Compuerta (la carta se abre y suben de un hangar).",
 		"Kaiba duels: how Blue-Eyes, Red-Eyes and other dragons appear when they attack. Body of light (cubes that turn to steel, with wings and tail) or Hatch (the card opens and they rise from a hangar).",
@@ -481,6 +489,14 @@ const COPY := {
 		"Duels de Kaiba : où s'activent les pièges. Avec Centre, la carte monte au milieu de l'écran ; avec Zone, elle fait la même chose sans quitter sa place, et plus vite.",
 		"Duelli di Kaiba: dove si attivano le trappole. Con Centro la carta sale in mezzo allo schermo; con Zona fa lo stesso senza lasciare il suo posto, e dura meno.",
 		"海馬のデュエル：罠の発動場所です。「中央」はカードが画面の中央に浮かび、「ゾーン」は置かれた場所のまま同じ演出を短く行います。",
+	],
+	"hole_look": [
+		"Duelos de Kaiba: cómo se ve Dark Hole. Con Pozo la mesa se hunde en espiral y los monstruos resbalan hasta el agujero; con Colisionador dos cañones suben a los lados y el agujero nace en el aire, donde chocan sus rayos.",
+		"Kaiba duels: how Dark Hole looks. With Well the table sinks into a spiral and the monsters slide down to the hole; with Collider two cannons rise at the sides and the hole is born in the air, where their beams meet.",
+		"Kaiba-Duelle: wie Dark Hole aussieht. Bei Trichter sinkt der Tisch spiralförmig ein und die Monster rutschen zum Loch; bei Collider fahren seitlich zwei Kanonen hoch und das Loch entsteht in der Luft, wo ihre Strahlen aufeinandertreffen.",
+		"Duels de Kaiba : l'apparence de Dark Hole. Avec Puits, la table s'enfonce en spirale et les monstres glissent jusqu'au trou ; avec Collisionneur, deux canons montent sur les côtés et le trou naît dans l'air, là où leurs rayons se croisent.",
+		"Duelli di Kaiba: l'aspetto di Dark Hole. Con Pozzo il tavolo sprofonda a spirale e i mostri scivolano fino al buco; con Collisore due cannoni salgono ai lati e il buco nasce in aria, dove si scontrano i loro raggi.",
+		"海馬のデュエル：「ブラック・ホール」の演出です。「井戸」はテーブルが渦を巻いて沈み、モンスターが穴へ滑り落ちます。「衝突型加速器」は左右から砲台がせり上がり、光線がぶつかる空中に穴が生まれます。",
 	],
 	"attack_arrow_kaiba": [
 		"Con el ataque Moderno: la flecha que señala el objetivo. Digital son galones de luz entre dos raíles, Galones va sin raíles y Rayo toma el color del atributo de tu monstruo.",

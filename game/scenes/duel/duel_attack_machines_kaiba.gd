@@ -2,7 +2,7 @@ extends "res://scenes/duel/duel_attack_heroes.gd"
 ## Ataques en 3D en el juego de Kaiba (Pen de Kaiba, K27, 14 a 16, K30, K32, K33 y K34). Es la capa que se crea
 ## alli (replay_viewer.gd). Que ataque lleva cada carta lo dice duel_strikes_cards_kaiba.gd: su arma o, si su ataque
 ## supera al original y `champion_look` lo permite, el campeon de su familia en persona. Las que tienen ataque
-## propio (Book.SELF) atacan siempre ellas mismas.
+## propio (Book.SELF) atacan siempre ellas mismas, salvo las que `body_look` deja en solo su arma (Book.BARE).
 ##
 ## La carta se queda en su casilla y la maquina sale de ella durante la embestida ("strike"), cuando el
 ## resultado ya es firme: llega a su hora HIT justo con "battle_result". La version corta es la misma, al
@@ -21,6 +21,7 @@ const IN_GLASS := 60.0               # altura del golpe que rompe la pantalla
 var crew := Crew.new()
 var dragon_look := "light"          # LauncherSettings.DRAGON_LOOKS
 var champion_look := "turn"         # LauncherSettings.CHAMPION_LOOKS
+var body_look := "figure"           # LauncherSettings.BODY_LOOKS
 var _cast := []                     # ataques que faltan por ensayar: [tipo, carta]
 var _dealt := false                 # ya se ha mirado que cartas hay en los mazos
 var _known := {}                    # tipos ya ensayados o apuntados en `_cast`
@@ -127,7 +128,7 @@ func _rehearse() -> void:
 		_dealt = true
 		_looked = -1
 		var kinds := {}
-		for card: int in cards: kinds[Book.person(card, false)] = card
+		for card: int in cards: kinds[_person_of(card, false)] = card
 		kinds.erase("")
 		Sculpts.ready_for(kinds.keys().map(func(kind: String) -> String: return RIGS[kind].MODEL).filter(func(name: String) -> bool: return name != ""))
 		for kind: String in kinds: _enlist(kind, kinds[kind])
@@ -136,7 +137,7 @@ func _rehearse() -> void:
 		for side: Array in _visual.table.field:
 			for z in 5:
 				var card := int(side[z].get("card", -1))
-				var kind: String = Book.person(card, false) if card >= 0 else ""
+				var kind := _person_of(card, false) if card >= 0 else ""
 				if kind != "": _enlist(kind, card)
 	elif not _cast.is_empty() and _is_read(_cast[0][0]) and not crew.families.forge.active():
 		var next: Array = _cast.pop_front()
@@ -171,9 +172,15 @@ static func _cards_of(duel: Duel) -> Dictionary:
 
 # --- que maquina ataca -------------------------------------------------------------------------
 
+## Quien ataca en persona por esa carta; "" si lo hace su arma.
+func _person_of(card: int, risen: bool) -> String:
+	if champion_look == "off" or (body_look == "weapon" and Book.weapon(card) in Book.BARE): return ""
+	return Book.person(card, risen)
+
+
 func _rig_of(card: int) -> String:
 	if crew.families == null or card < 0: return ""
-	var person := Book.person(card, int(_risen.get(card, 0)) > 0) if champion_look != "off" else ""
+	var person := _person_of(card, int(_risen.get(card, 0)) > 0)
 	return person if person != "" else Book.weapon(card)
 
 
@@ -266,8 +273,8 @@ func fly(p: int, z: int, card: int, prey: Vector2, near: float, direct: bool) ->
 	var held: bool = attack._target >= 0 and not _falls(p) and not _falls(1 - p)
 	if held: goal = goal.lerp(home, SHIELD[0])
 	# Las del rival se montan giradas media vuelta: todo se le dice como si atacara desde abajo. Los que salen
-	# en persona, no: siempre van derechos.
-	var turned := [crew.HEART, PI] if p == 1 and rig not in Book.PERSONS else []
+	# en persona y las armas sin figura, no: siempre van derechos.
+	var turned := [crew.HEART, PI] if p == 1 and rig not in Book.PERSONS and rig not in Book.BARE else []
 	var from := _facing_up(turned, home)
 	var dress := [] if rig in Book.PLAIN else [{"look": dragon_look, "art": crew._card_texture(card, true), "tone": _tone_of(card),
 		"boost": clampf(float(_risen.get(card, 0)) / FULL_BOOST, 0.1, 1.0), "aim": 1.0 if champion_look == "turn" else 0.0}]

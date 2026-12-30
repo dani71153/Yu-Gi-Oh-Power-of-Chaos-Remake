@@ -8,12 +8,15 @@ extends RefCounted
 const ROOM := "res://assets/models/"
 const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 
-## Piel, pelaje, madera y metal. El rojo del vertice dice que es metal y el verde, que es piel o pelaje.
+## Piel, pelaje, madera y metal. El rojo del vertice dice que es metal; el verde, que es piel o pelaje; el azul, que se enciende.
 const SKIN := """
 shader_type spatial;
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float lift = 1.0;
+uniform float wake = 1.5;           // cuanto se aclara lo oscuro
+uniform vec3 warm = vec3(1.0);     // tinte de la piel y el pelaje
+uniform float glow = 1.0;           // lo que se enciende (azul del vertice): ojos
 uniform vec3 rim : source_color = vec3(0.55, 0.62, 0.80);
 void fragment() {
 	vec3 r = texture(relief, UV).rgb;
@@ -27,13 +30,13 @@ void fragment() {
 	vec2 q = r.xy * 2.0 - 1.0;
 	NORMAL = normalize((t * q.x - s * q.y) * k + n * sqrt(max(1.0 - dot(q, q), 0.04)));
 	// Sobre esta mesa el pelaje oscuro se pierde y la piel clara se quema: se acercan.
-	vec3 c = texture(skin, UV).rgb;
+	vec3 c = texture(skin, UV).rgb * mix(vec3(1.0), warm, COLOR.g);
 	float bright = dot(c, vec3(0.3, 0.6, 0.1));
-	ALBEDO = c * lift * mix(mix(1.5, 0.60, smoothstep(0.03, 0.42, bright)), mix(1.15, 0.56, smoothstep(0.40, 0.72, bright)), COLOR.r);
+	ALBEDO = c * lift * mix(mix(wake, 0.60, smoothstep(0.03, 0.42, bright)), mix(1.15, 0.56, smoothstep(0.40, 0.72, bright)), COLOR.r);
 	METALLIC = COLOR.r * 0.80;
 	ROUGHNESS = clamp(r.b, mix(0.12, 0.36, COLOR.r), 1.0);
 	SPECULAR = 0.45;
-	EMISSION = rim * ALBEDO * pow(1.0 - clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0), 3.0) * COLOR.g * 0.8;
+	EMISSION = rim * ALBEDO * pow(1.0 - clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0), 3.0) * COLOR.g * 0.8 + c * COLOR.b * glow * 3.0;
 }
 """
 ## Mechones: el color viene en los vertices y las hebras, del largo de la cinta.
@@ -46,7 +49,7 @@ void fragment() {
 	float x = UV.x * 9.0;
 	float strand = mix(h(floor(x)), h(floor(x) + 1.0), smoothstep(0.0, 1.0, fract(x)));
 	strand = mix(strand, 0.5, smoothstep(0.4, 1.2, fwidth(x)));      // de lejos, sin puntos
-	ALBEDO = COLOR.rgb * mix(0.55, 1.35, strand) * lift;
+	ALBEDO = COLOR.rgb * mix(0.55, 1.35, strand) * mix(lift, 2.0 - lift, smoothstep(0.25, 0.60, COLOR.g));      // lo claro no se quema
 	ROUGHNESS = 0.52 + 0.2 * strand;
 	SPECULAR = 0.4;
 }
@@ -103,7 +106,7 @@ static func _read(name: String, made: Dictionary) -> void:
 	if paper.append_from_buffer(FileAccess.get_file_as_bytes(ROOM + name + ".glb"), "", state) == OK: made["tree"] = paper.generate_scene(state, 60.0)
 
 
-## Copia de la figura colgada de `parent`: {node, play, skeleton}; vacio si falta algun archivo.
+## Copia de la figura colgada de `parent`: {node, play, skeleton, skin, hair}; vacio si falta algun archivo.
 static func body(forge: Forge, name: String, parent: Node3D) -> Dictionary:
 	warm(name)
 	var made: Dictionary = _known[name]
@@ -116,7 +119,7 @@ static func body(forge: Forge, name: String, parent: Node3D) -> Dictionary:
 	var play: AnimationPlayer = node.find_children("*", "AnimationPlayer", true, false)[0]
 	play.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	play.play(play.get_animation_list()[0])
-	return {"node": node, "play": play, "skeleton": node.find_children("*", "Skeleton3D", true, false)[0]}
+	return {"node": node, "play": play, "skeleton": node.find_children("*", "Skeleton3D", true, false)[0], "skin": paints["Piel"], "hair": paints["Pelo"]}
 
 
 ## Donde esta ahora un punto pegado a un hueso, en el mundo de la figura (sin global_position: ver guias/ataques.md).
