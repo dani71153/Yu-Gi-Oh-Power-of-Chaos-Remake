@@ -17,6 +17,7 @@ const LAST := 0.6                 # el golpe final rompe la pantalla despues que
 
 var look := "table"
 var open_floor := Callable()      # (jugador, sitio, fuerza 0-1): el suelo de la mesa revienta
+var ground := Callable()          # (sitio, fuerza 0-1): un golpe da en la mesa (duel_relief_alive_kaiba.gd)
 var hop: Node2D                   # duel_card_hop.gd, o null
 var _bare := false                # sin golpe propio del monstruo
 var _ripple := {}                 # at, power, age
@@ -105,7 +106,9 @@ func _stop_point() -> Vector2:
 
 
 func _impact(event: Dictionary) -> void:
-	if _mode == "" or not on_floor(): return super(event)
+	if _mode == "" or not on_floor():
+		if _mode != "" and ground.is_valid(): ground.call(_goal, _might(_gap(event)))
+		return super(event)
 	var damage := _gap(event)
 	var card := int(_object["card"])
 	_bare = star == null or not star.marks(card)
@@ -125,6 +128,7 @@ func _impact_direct(damage: int, final: bool, push: Vector2, tint := Color(0, 0,
 	var might := _might(damage)
 	var at: Vector2 = FLOOR[_defender]
 	if open_floor.is_valid(): open_floor.call(_defender, at, might)
+	if ground.is_valid(): ground.call(at, might)
 	if shake != null:
 		shake.clash(damage, false, push)
 		direct.level = shake.level()

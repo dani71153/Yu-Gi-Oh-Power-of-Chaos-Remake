@@ -52,11 +52,17 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Ambiente del campo** (Yugi y Kaiba; no en el tutorial ni la demo): con una magia de campo activa,
   hojas, niebla, burbujas, viento o arena en los bordes, entre la mesa y las cartas
   (`duel_ambient.gd`). En Kaiba, con el relieve del campo puesto, lo que hace es moverlo: olas, lava,
-  nubes, copas de los árboles; apagado, el paisaje se queda quieto.
+  nubes, pinos; apagado, el paisaje se queda quieto.
 - **Relieve del campo** (`land_look`, solo Kaiba, pestaña Mesa; con cualquiera de las mesas de Kaiba Corp,
   no en Limpio ni Original): con una magia de campo, debajo de la mesa aparece su paisaje en 3D y se queda
   hasta que el campo se va. Natural (el de por defecto), Hexágonos (el mismo terreno en una maqueta que
-  sube y baja) u Original (solo el suelo dibujado) (`duel_relief_kaiba.gd`).
+  sube y baja) u Original (solo el suelo dibujado). Forest no lleva un paisaje modelado: se quedan los pinos
+  holográficos y el circuito de su entrada, iguales en Natural y en Hexágonos (`duel_relief_kaiba.gd`; cada
+  campo, en su archivo de `lands_kaiba/`).
+- **Efectos del campo** (`land_life`, solo Kaiba, pestaña Efectos; con el relieve y el ambiente del campo
+  puestos): lo que ese paisaje hace con las cartas. Completo (el de por defecto): rodea a los monstruos que
+  ganan fuerza, responde a los golpes y a los monstruos pesados, llena las casillas que se vacían y se mete
+  por las grietas de la mesa. Suave: solo rodea a los monstruos. No: nada (`duel_relief_alive_kaiba.gd`).
 - **Ayudas del cursor** (Yugi y Kaiba; no en el tutorial ni la demo): Modernas u Originales. En
   Modernas, al señalar un campo, un equipo o una carta continua se iluminan los monstruos a los que
   afecta, con lo que esa carta les da o les quita según el motor, y los equipados llevan un sello

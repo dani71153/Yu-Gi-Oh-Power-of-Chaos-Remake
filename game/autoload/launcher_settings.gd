@@ -86,6 +86,10 @@ var deck_look := "block"
 ## natural o de hexagonos, o solo el suelo dibujado. field_ambient lo mueve o lo deja quieto.
 const LAND_LOOKS := ["natural", "hex", "original"]
 var land_look := "natural"
+## Duelo de Kaiba, con ese relieve: lo que el campo hace con las cartas (duel_relief_alive_kaiba.gd).
+## "soft" = solo rodea a los monstruos que ganan o pierden fuerza.
+const LAND_LIVES := ["full", "soft", "off"]
+var land_life := "full"
 ## Duelo de Kaiba con la camara inclinada y el aspecto "stretch", que ensancha un 33 %: parte del ancho
 ## que conserva la mesa, para que sus cartas no se vean tan aplastadas.
 const TABLE_WIDTHS := {"full": 1.0, "snug": 0.9, "slim": 0.82}
@@ -262,6 +266,8 @@ func reload_preferences() -> void:
 	if deck_look not in DECK_LOOKS: deck_look = "block"
 	land_look = str(config.get_value("launcher", "land_look", "natural"))
 	if land_look not in LAND_LOOKS: land_look = "natural"
+	land_life = str(config.get_value("launcher", "land_life", "full"))
+	if land_life not in LAND_LIVES: land_life = "full"
 	table_width = str(config.get_value("launcher", "table_width", "full"))
 	if table_width not in TABLE_WIDTHS: table_width = "full"
 	shake = str(config.get_value("launcher", "shake", "strong"))
@@ -419,6 +425,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "body_look", body_look)
 	config.set_value("launcher", "deck_look", deck_look)
 	config.set_value("launcher", "land_look", land_look)
+	config.set_value("launcher", "land_life", land_life)
 	config.set_value("launcher", "table_width", table_width)
 	config.set_value("launcher", "shake", shake)
 	config.set_value("launcher", "slam_force", slam_force)

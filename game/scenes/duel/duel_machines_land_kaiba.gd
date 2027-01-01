@@ -16,6 +16,8 @@ const HALF := Vector2(284, 240)    # semilados de la mesa que cubre el suelo
 const LANDS := {333: "sea", 1126: "sea", 329: "pines", 332: "grass", 1125: "oaks", 1127: "lava", 330: "mesas", 331: "peaks",
 	334: "night", 1130: "night", 1129: "glare", 1128: "gale"}
 
+const PINE := Color(0.42, 0.90, 0.24)
+
 const FLOOR := """
 shader_type spatial;
 render_mode blend_premul_alpha, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
@@ -113,6 +115,7 @@ void fragment() {
 ## con false al posarse.
 static func make(card: int, forge: Forge, place: Vector2, color: Color, cards: Array) -> Land:
 	var what: String = LANDS.get(card, "grass")
+	if what == "pines": color = PINE   # el verde de la carta y del relieve; el otro es comun con Yugi
 	match what:
 		"sea": return Sea.new(forge, place, color, cards)
 		"lava": return Lava.new(forge, place, color)
@@ -312,14 +315,14 @@ class Grove extends Land:
 
 	func _build_pine(n: Node3D, k: int) -> void:
 		var tall: float = [78.0, 64.0, 92.0][k]
-		var leaf := Color(0.2, 1.0, 0.4)
+		var leaf := Color(0.42, 1.0, 0.26)
 		f.add(f.prism(Forge.ngon(8, 6), 0, 4, 1.2), dark(), Transform3D.IDENTITY, n)
 		f.rod(Vector3.ZERO, Vector3(0, tall * 0.5, 0) * S, 2.4, steel(), n)
 		for i in 4:
 			var r := lerpf(21.0, 8.0, i / 3.0)
 			var y := tall * (0.28 + 0.19 * i)
 			var turn := Basis(Vector3.UP, i * 0.5 + k)
-			f.add(f.tube(r, r * 0.12, tall * 0.30, 7), f.metal(Color(0.05, 0.42, 0.18), 0.35, 0.2, 0.35), Transform3D(turn, Vector3(0, y, 0) * S), n)
+			f.add(f.tube(r, r * 0.12, tall * 0.30, 7), f.metal(Color(0.11, 0.40, 0.07), 0.35, 0.2, 0.35), Transform3D(turn, Vector3(0, y, 0) * S), n)
 			f.add(f.ring(r * 0.98, 0.7, 7), f.glow(leaf, 1.3), Transform3D(turn, Vector3(0, y - tall * 0.15, 0) * S), n, false)
 		f.add(ball(2.0, 10), f.glow(Color(0.8, 1.0, 0.7), 2.0), Transform3D(Basis.IDENTITY, Vector3(0, tall * 1.02, 0) * S), n, false)
 

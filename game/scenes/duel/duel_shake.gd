@@ -20,6 +20,7 @@ var _push := Vector2.UP
 var _time := 0.0
 var _age := 0.0
 var _slow := 1.0
+var _rocks := false              # vaiven lento en vez de sacudida
 var _targets: Array = []         # [nodo, posicion en reposo]
 
 
@@ -40,6 +41,17 @@ func direct(damage: int, push: Vector2, slow := 1.0) -> void:
 	_slow = slow
 
 
+## La mesa se mece una vez, como sobre el agua (duel_relief_alive_kaiba.gd). Solo si nada la sacude.
+func rock(nodes: Array, reach: float, time: float) -> void:
+	if not idle(): return
+	_start(nodes, reach, time, Vector2.DOWN, LauncherSettings.slam_force / 100.0)
+	_rocks = true
+
+
+func idle() -> bool:
+	return _targets.is_empty()
+
+
 func level() -> float:
 	return float(LEVELS.get(LauncherSettings.shake, 0.0))
 
@@ -52,6 +64,7 @@ func stop() -> void:
 
 func _start(nodes: Array, reach: float, time: float, push: Vector2, force := level()) -> void:
 	stop()
+	_rocks = false
 	_reach = reach * force
 	if _reach <= 0.0: return
 	_time = time
@@ -76,6 +89,7 @@ func _process(delta: float) -> void:
 ## Primero un tiron en la direccion del golpe y luego vibracion que se apaga.
 func _offset() -> Vector2:
 	var left := 1.0 - _age / _time
+	if _rocks: return (_push * sin(left * TAU) + _push.orthogonal() * sin(left * PI) * 0.35) * _reach * sin(left * PI)
 	var along := cos(_age * 62.0) * left * left
 	var across := sin(_age * 91.0) * left * left * 0.55
 	return (_push * along + _push.orthogonal() * across) * _reach

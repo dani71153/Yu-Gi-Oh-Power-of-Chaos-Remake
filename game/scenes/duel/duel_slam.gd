@@ -11,6 +11,7 @@ const JUST_NOW := 1.5              # una capa ya dio el golpe y despues llega la
 
 var shake: Node                    # duel_shake.gd
 var hop: Node2D                    # duel_card_hop.gd, o null
+var landed := Callable()           # (jugador, casilla, peso 0-1): lo que haga el campo (duel_relief_alive_kaiba.gd)
 var _cells := [[{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]]
 var _given := {}                   # golpes dados por las capas: [p, z] -> momento
 var _dropped := {}                 # carta soltada con el raton: ya dio su golpe y el juego aun no la coloca
@@ -67,6 +68,7 @@ func land(card: int, p: int, z: int) -> void:
 	var power := weight(card)
 	if hop != null: hop.jump(p, z, power, LauncherSettings.slam_force / 100.0)
 	if power >= LIGHTEST: shake.land(power)
+	if landed.is_valid(): landed.call(p, z, power)
 
 
 ## De 0 a 1, mitad por nivel y mitad por ATK.

@@ -194,6 +194,16 @@ func reset() -> void:
 	_clear_blasts()
 
 
+## Lo que el campo mete por las grietas (duel_relief_alive_kaiba.gd): clase, cuanto ha entrado y el ruido que
+## lo mueve. A la proyeccion no le entra nada: no tiene grietas.
+func soak(kind: int, amount: float, grain: Texture) -> void:
+	if look != "armor": return
+	for half: Dictionary in _halves:
+		if kind > 0: half["sheet"].set_shader_parameter("soak", kind)
+		half["sheet"].set_shader_parameter("soaked", amount)
+		half["sheet"].set_shader_parameter("ripple", grain)
+
+
 func _clear_blasts() -> void:
 	_blasts.clear()
 	if _forge != null and is_instance_valid(_hub) and _hub == _forge.guest: _forge.dismiss()

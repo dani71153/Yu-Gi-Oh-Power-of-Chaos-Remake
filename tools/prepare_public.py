@@ -56,7 +56,7 @@ OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".i
                for part in (".glb", "_color.webp", "_relief.jpg")}
 # Kaiba's field landscapes: our own Blender renders, height maps, and wave and cloud sheets.
 OWN_ASSETS |= {f"game/assets/relief/{name}.webp{suffix}" for suffix in ("", ".import")
-               for name in ["waves", "clouds"] + [t + m for t in ("umi", "water", "mori", "sougen", "gaia", "burn", "kouya", "yama", "yami", "dark", "shine", "desert") for m in ("", "_map")]}
+               for name in ["waves", "clouds", "city"] + [t + m for t in ("umi", "water", "sougen", "gaia", "burn", "kouya", "yama", "yami", "dark", "shine", "desert") for m in ("", "_map")]}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",

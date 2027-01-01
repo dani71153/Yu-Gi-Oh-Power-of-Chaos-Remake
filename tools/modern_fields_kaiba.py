@@ -6,6 +6,7 @@ exterior transparentes. Las magias de campo son suelos comunes (floor_<terreno>.
 duel_modern_field.gd pone debajo de ese marco.
 
     python tools/modern_fields_kaiba.py [arena ... floor_umi ...]     sin nada, las 6 mesas y los 13 suelos
+    python tools/modern_fields_kaiba.py city     la ciudad de la Torre KC sola, para el suelo de Forest
 
 Necesita NumPy, Pillow, OpenCV y la fuente Bahnschrift de Windows.
 """
@@ -685,6 +686,8 @@ def main(names):
             image, frame = TABLES[name]()
             save(OUT / f"{name}_normal.webp", pixels(image), 90)
             save(OUT / f"{name}_frame.webp", pixels(np.dstack([image, frame])), 90)
+        elif name == "city":     # la ciudad sola, en gris: el suelo de Forest (lands_kaiba/forest.gd) la tiñe de verde
+            save(OUT.parent / "relief/city.webp", pixels(cv2.resize(city(5) @ np.array([.299, .587, .114], F), (1140, 1200), interpolation=cv2.INTER_AREA)), 82)
         else:
             save(OUT / f"{name}.webp", pixels(floor(name.split("_")[1])), 86)
         print(name, flush=True)

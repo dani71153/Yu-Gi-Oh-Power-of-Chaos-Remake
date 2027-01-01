@@ -109,6 +109,7 @@ var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
 var _relief: Node2D                # el paisaje de los campos de Kaiba (duel_relief_kaiba.gd)
+var _alive: Node2D                 # lo que ese paisaje hace con las cartas (duel_relief_alive_kaiba.gd)
 var _damage: Node2D                 # duel_field_damage.gd o su version de Kaiba
 var _own_forge: Node2D              # solo si las magias van con la animacion original
 var _eye: ColorRect                # duel_millennium_eye.gd
@@ -278,6 +279,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_attack_fx.star.body_look = LauncherSettings.body_look
 			_attack_fx.star.share(_spell_fx if _visual.spell_style != "original" else null)
 	if _relief != null: _relief.visual = _visual
+	if _alive != null: _bring_to_life()
 	if _eye != null:
 		_eye.visual = _visual
 		_eye.attack = _attack_fx
@@ -287,7 +289,22 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 func _table_nodes() -> Array:
 	var field: Node = _field_visual
 	while field.get_parent() != self: field = field.get_parent()
-	return ([_relief] if _relief != null else []) + [field, _board, _visual, _card_stats, _attack_fx, _piles]
+	return ([_relief] if _relief != null else []) + ([_alive] if _alive != null else []) + [field, _board, _visual, _card_stats, _attack_fx, _piles]
+
+
+## El campo con relieve mira las cartas, sus cifras y los golpes.
+func _bring_to_life() -> void:
+	_alive.visual = _visual
+	_alive.stats = _card_stats
+	_alive.attack = _attack_fx
+	_alive.magic = _spell_fx if _visual.spell_style != "original" else null
+	_alive.board = _board
+	_alive.damage = _damage
+	_alive.shake = _slam.shake if _slam != null else null
+	_alive.hop = _slam.hop if _slam != null else null
+	_alive.rocking = _table_nodes().filter(func(node: Node) -> bool: return node != _relief)
+	if _attack_fx != null: _attack_fx.ground = _alive.blow
+	if _slam != null: _slam.landed = _alive.thud
 
 
 ## La capa de animacion de Yugi o su version de Kaiba (Pen de Kaiba, K13).
@@ -546,6 +563,12 @@ func _setup_field() -> void:
 	var table: Node = DuelCamera.tilt_field(_field_visual, _relief != null) if DuelCamera.enabled() else _field_visual
 	add_child(table)
 	if _relief != null and DuelCamera.enabled(): _relief.table = table.get_child(1).material
+	if _relief != null and LauncherSettings.field_ambient and LauncherSettings.land_life != "off":
+		_alive = load("res://scenes/duel/duel_relief_alive_kaiba.gd").new(LauncherSettings.land_life)
+		_alive.relief = _relief
+		_alive.field = _field_visual
+		_relief.also(_alive.codes())
+		add_child(_alive)
 	if _modern_game() and LauncherSettings.field_ambient and _allows_modern_panel() and _relief == null:
 		var ambient := preload("res://scenes/duel/duel_ambient.gd").new()
 		ambient.field = _field_visual
@@ -568,7 +591,7 @@ func _setup_relief() -> void:
 	if game == "kaiba" and LauncherSettings.land_look != "original" and _allows_modern_panel() and LauncherSettings.field in _field_visual.ModernField.FRAMED:
 		_relief = load("res://scenes/duel/duel_relief_kaiba.gd").new(LauncherSettings.land_look, LauncherSettings.field_ambient)
 		_relief.field = _field_visual
-		hollow = _relief.FIELDS.keys()
+		hollow = _relief.LANDS.keys()
 		add_child(_relief)
 	_field_visual.ModernField.hollow = hollow
 
@@ -1068,6 +1091,7 @@ func _start(i: int) -> void:
 		if _eye != null: _eye.reset()
 		if _slam != null: _slam.reset()
 		if _damage != null: _damage.reset()
+		if _alive != null: _alive.reset()
 		_damage_seen.clear()
 		for layer: Node2D in [_attack_fx, _tribute_fx, _fusion_fx, _spell_fx, _aids]:
 			if layer != null: layer.reset()

@@ -67,11 +67,14 @@ void fragment() {
 """
 ## La linea final de FIELD_SHADER y la que la sustituye con la mesa hueca: fuera del tablero, lo que
 ## no es del todo opaco (los adornos del marco) tampoco se dibuja. Lo de fuera es una tira repetida:
-## mientras llega un campo, la onda (`front`) retira la de la mesa de antes (`before`).
+## mientras llega un campo, la onda (`front`) retira la de la mesa de antes (`before`). `stain` tiñe las luces que
+## el marco lleva en el cristal de las casillas, desde donde diga `stained` (como `front` en duel_relief_kaiba.gd).
 const SOLID := "	COLOR = vec4(textureLod(field, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0).rgb * shade, 1.0);\n"
 const HOLLOW := """	vec4 drawn = textureLod(field, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0);
 	vec2 side = abs(h.xy / max(h.z, 0.0001) - vec2(524.5, 301.5));
 	float away = max(max(side.x - 272.0, side.y - 249.0), (side.x + side.y - 480.0) * 0.707);
+	if (stain.a > 0.0 && (stained.w == 0.0 || stained.w * (stained.z - distance(h.xy / max(h.z, 0.0001), stained.xy)) > 0.0))
+		drawn.rgb = mix(drawn.rgb, max(drawn.r, max(drawn.g, drawn.b)) * stain.rgb, stain.a * smoothstep(0.97, 0.90, drawn.a));
 	COLOR = vec4(drawn.rgb * shade, drawn.a) * mix(1.0, smoothstep(0.86, 0.98, drawn.a), smoothstep(-1.0, 1.0, away));
 	if (outside > 0.0 && front.w > 0.0) {
 		vec3 old = textureLod(before, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0).rgb * shade;
@@ -363,7 +366,7 @@ static func tilt_field(field: Node2D, hollow := false) -> Node:
 
 static func field_material(field: Texture2D, camera: Dictionary, hollow := false) -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = FIELD_SHADER.replace(SOLID, HOLLOW).replace("canvas_item;", "canvas_item;\nrender_mode blend_premul_alpha;\nuniform vec4 front = vec4(0.0);\nuniform sampler2D before : filter_linear;") if hollow else FIELD_SHADER
+	shader.code = FIELD_SHADER.replace(SOLID, HOLLOW).replace("canvas_item;", "canvas_item;\nrender_mode blend_premul_alpha;\nuniform vec4 front = vec4(0.0);\nuniform vec4 stain = vec4(0.0);\nuniform vec4 stained = vec4(0.0);\nuniform sampler2D before : filter_linear;") if hollow else FIELD_SHADER
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("field", field)

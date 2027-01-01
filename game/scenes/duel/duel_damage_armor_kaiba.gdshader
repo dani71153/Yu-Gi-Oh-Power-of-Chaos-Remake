@@ -20,11 +20,33 @@ uniform sampler2D table : filter_linear, repeat_disable;   // solo por su contor
 uniform vec4 cells[4];               // casillas con el circuito apagado: x, y, nivel, semilla
 uniform vec4 blows[12];              // x, y, radio, nivel
 uniform vec2 shift = vec2(0.0);      // que trozo de la maquinaria asoma
+uniform int soak = 0;                // lo que entra del campo por las grietas: 1 agua, 2 lava
+uniform float soaked = 0.0;          // cuanto ha entrado, 0-1
+uniform sampler2D ripple : filter_linear_mipmap, repeat_enable;
 
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec4 over(vec4 base, vec3 color, float a) { a = clamp(a, 0.0, 1.0); return vec4(color * a, a) + base * (1.0 - a); }
 float level_at(vec2 uv) { return mend < 0.0 ? level : mix(level, after, smoothstep(-0.02, 0.02, mend * 1.2 - 0.1 - (facing > 0.0 ? uv.y : 1.0 - uv.y))); }
 float gone(vec2 uv) { float l = level_at(uv); return smoothstep(-0.03, 0.03, l - texture(broken, uv).b * 5.0) * step(0.02, l); }
+
+float g(vec2 p) { return texture(ripple, p / 256.0).r; }
+vec3 lava(float x) { return mix(mix(vec3(0.16, 0.02, 0.0), vec3(0.93, 0.27, 0.03), smoothstep(0.1, 0.5, x)), vec3(1.0, 0.86, 0.45), smoothstep(0.5, 1.0, x)); }
+// Lo que llena los huecos; `rim`, 1 junto al borde.
+vec3 filling(vec2 p, float rim) {
+	if (soak == 1) {
+		float web = smoothstep(0.34, 0.0, abs(g(p * 6.0 + clock * 7.0) + g(p * 5.0 - clock * 6.0 + 90.0) - 1.0) * 5.0);
+		vec3 c = mix(vec3(0.01, 0.09, 0.16), vec3(0.03, 0.30, 0.39), smoothstep(0.25, 0.8, g(p * 3.0 - clock * 4.0) * 0.6 + g(p * 8.0 + clock * 5.0) * 0.4));
+		c += vec3(0.30, 0.55, 0.58) * web * 0.16;
+		// Espuma contra los bordes.
+		return mix(c, vec3(0.72, 0.84, 0.87), smoothstep(0.42, 0.95, rim + (g(p * 17.0 + clock * 3.0) - 0.5) * 1.3) * 0.72);
+	}
+	// Costra oscura que se abre y deja ver el rojo.
+	float flow = g(p * 3.0 + vec2(clock * 4.0, clock * 3.0));
+	float split_ = abs(g(p * 2.9 + clock * 1.0) * 0.72 + g(p * 9.0 - clock) * 0.28 - 0.5);
+	vec3 crust = vec3(0.13, 0.085, 0.075) * (0.45 + 1.2 * g(p * 16.0));
+	vec3 c = mix(crust, lava(0.25 + 0.75 * flow), smoothstep(0.085, 0.015, split_ - 0.05 * smoothstep(0.5, 0.75, flow)));
+	return c * (1.0 - 0.45 * rim) + vec3(0.45, 0.09, 0.01) * 0.25 * smoothstep(0.16, 0.0, split_);
+}
 
 // Helice girada `turn`; `q` desde su centro.
 vec4 blades(vec2 q, float turn, float lod) {
@@ -125,6 +147,11 @@ void fragment() {
 		vec3 side_ = mix(vec3(0.17, 0.20, 0.26), vec3(0.42, 0.48, 0.58), smoothstep(0.86, 0.98, wall)) + vec3(0.42, 0.24, 0.07) * band;
 		side_ *= 0.55 + 0.6 * wall;
 		inside = mix(inside, side_, step(0.06, wall));
+		// El campo sube por el hueco y lo llena casi hasta arriba.
+		if (soaked > 0.0) {
+			float up_ = smoothstep(0.0, 0.3, soaked * 1.35 - 0.05 - g(at * 3.0) * 0.5);
+			inside = mix(inside, filling(at, shade / 8.0), up_ * (1.0 - 0.75 * smoothstep(0.74, 0.88, wall)));
+		}
 		c = over(c, inside, hole);
 	}
 	// Canto cortado del cristal, mas vivo en el lado que mira a la luz.
@@ -133,6 +160,23 @@ void fragment() {
 	edge *= 1.0 - hole;
 	c = over(c, mix(vec3(0.50, 0.80, 0.95), vec3(1.0, 0.45, 0.32), red * beat * 0.8), edge * (0.42 + 0.5 * lip));
 	c.rgb += mix(vec3(0.0), vec3(1.0, 0.36, 0.08), edge * warm * power * 0.55);
+	// Y rezuma por las grietas.
+	if (soaked > 0.0) {
+		float rough = g(at * 7.0) * 0.65 + g(at * 17.0 + 30.0) * 0.35;
+		float in_ = on * smoothstep(0.0, 0.4, soaked * 1.5 - g(at * 1.6 + 70.0)) * (1.0 - hole);
+		float seep = smoothstep(1.0, 0.0, d / (1.0 + 7.5 * smoothstep(0.38, 0.72, g(at * 2.6 + 15.0)) * smoothstep(0.2, 1.2, w)) + (rough - 0.5) * 1.1) * in_;
+		if (soak == 1) {
+			float shine = smoothstep(0.52, 0.72, g(at * 6.0 + vec2(clock * 9.0, -clock * 6.0)));
+			c = over(c, vec3(0.01, 0.13, 0.20), seep * 0.60);
+			c.rgb += vec3(0.55, 0.75, 0.82) * smoothstep(0.14, 0.0, abs(seep - 0.25)) * step(0.01, seep) * (0.07 + 0.30 * shine);
+			c = over(c, mix(vec3(0.03, 0.24, 0.32), vec3(0.62, 0.80, 0.85), shine * 0.8), smoothstep(0.25, -0.25, d - wide * 0.45) * in_ * 0.9);
+		} else {
+			float hot = smoothstep(0.30, 0.68, g(at * 1.5 + vec2(clock * 5.0, -clock * 3.0)));
+			c = over(c, vec3(0.10, 0.06, 0.05) * (0.5 + rough), smoothstep(0.45, 0.8, seep) * 0.75);
+			c.rgb += vec3(0.80, 0.16, 0.015) * exp(-d * 0.75) * in_ * (0.10 + 0.26 * hot);
+			c = over(c, lava(0.18 + 0.62 * hot + 0.15 * rough), smoothstep(0.25, -0.30, d - wide * 0.45) * in_);
+		}
+	}
 	}
 
 	// Reparacion: la linea suelda; las placas vuelven primero como holograma.
