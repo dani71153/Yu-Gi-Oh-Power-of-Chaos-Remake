@@ -33,7 +33,7 @@ const KEY_STEP := 0.05
 const TABS := ["tab_general", "tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival"]
 ## El engranaje de abajo abre lo General; el de cada juego, sus pestañas (LauncherSettings.use_game).
 const GAME_TABS := ["tab_duel", "tab_effects", "tab_table", "tab_prizes", "tab_rival"]
-const KAIBA_TABS := ["tab_duel", "tab_effects", "tab_attack", "tab_table", "tab_prizes", "tab_rival"]
+const KAIBA_TABS := ["tab_duel", "tab_effects", "tab_attack", "tab_table", "tab_prizes", "tab_shop", "tab_rival"]
 const GAME_TITLES := {"yugi": "YUGI THE DESTINY", "kaiba": "KAIBA THE REVENGE", "joey": "JOEY THE PASSION"}
 const GAME_NAMES := {"yugi": "Yugi", "kaiba": "Kaiba", "joey": "Joey"}
 const GAME_RADIUS := 16.0
@@ -45,6 +45,7 @@ const TAB_ROWS := {
 	"tab_attack": ["attack_style", "attack_arrow", "monster_attacks", "champion_look", "body_look", "dragon_look", "direct_look", "slam_force", "shake"],   # solo Kaiba
 	"tab_table": ["hand_style", "camera", "field", "field_ambient", "field_damage", "attribute_glow", "phase_split", "millennium_eye", "slam_force", "card_hop"],
 	"tab_prizes": ["prizes", "loss_cards", "new_first"],
+	"tab_shop": ["card_shop", "shop_credits", "shop_print", "shop_print_speed", "shop_vault", "shop_vault_speed", "shop_case", "shop_case_speed", "shop_refuse", "shop_refuse_speed"],   # solo Kaiba
 	"tab_rival": ["rival_decks", "fair_shuffle", "fair_blind", "fair_discard", "smart_cards", "rival_list"],
 }
 ## Fila "Interfaz de duelo" (solo Yugi): [barra de fases centrada, menu contextual de cartas].
@@ -238,7 +239,8 @@ func _tabs() -> Array:
 func _tab_rect(tab: String) -> Rect2:
 	var r := _panel_rect()
 	var tabs := _tabs()
-	var width := (r.size.x - 48.0 - 6.0 * (TABS.size() - 1)) / TABS.size()
+	var slots := maxi(tabs.size(), TABS.size())
+	var width := (r.size.x - 48.0 - 6.0 * (slots - 1)) / slots
 	var left := r.get_center().x - (width * tabs.size() + 6.0 * (tabs.size() - 1)) / 2.0
 	return Rect2(left + tabs.find(tab) * (width + 6.0), r.position.y + TAB_TOP, width, TAB_HEIGHT)
 
@@ -441,7 +443,7 @@ func _input(event: InputEvent) -> void:
 				_save_pointer_mode()
 			"hand_style_adjust", "camera_adjust", "portraits_adjust":
 				_open_editor(hit.trim_suffix("_adjust"))
-			"tab_general", "tab_duel", "tab_effects", "tab_attack", "tab_table", "tab_prizes", "tab_rival":
+			"tab_general", "tab_duel", "tab_effects", "tab_attack", "tab_table", "tab_prizes", "tab_shop", "tab_rival":
 				_select_tab(hit)
 			"rival_list":
 				_open_rival_decks()
@@ -687,6 +689,11 @@ func _cycle_option(key: String, step: int) -> void:
 		"loss_cards":
 			var losses := LauncherSettings.PRIZE_CARDS
 			LauncherSettings.loss_cards = losses[wrapi(losses.find(LauncherSettings.loss_cards) + step, 0, losses.size())]
+		"card_shop":
+			LauncherSettings.card_shop = not LauncherSettings.card_shop
+		"shop_credits", "shop_print", "shop_print_speed", "shop_vault", "shop_vault_speed", "shop_case", "shop_case_speed", "shop_refuse", "shop_refuse_speed":
+			var choices: Array = LauncherSettings.SHOP_CHOICES[key]
+			LauncherSettings.set(key, choices[wrapi(choices.find(LauncherSettings.get(key)) + step, 0, choices.size())])
 		"new_first":
 			LauncherSettings.prize_new_first = not LauncherSettings.prize_new_first
 		"rival_decks":
@@ -934,16 +941,16 @@ func _draw_panel() -> void:
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
 	for tab: String in _tabs():
-		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_attack": "Ataque" if spanish else "Attack", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_rival": "Rival"}[tab])
+		_draw_tab(tab, {"tab_general": "General", "tab_duel": "Duelo" if spanish else "Duel", "tab_effects": "Efectos" if spanish else "Effects", "tab_attack": "Ataque" if spanish else "Attack", "tab_table": "Mesa" if spanish else "Table", "tab_prizes": "Premios" if spanish else "Prizes", "tab_shop": "Tienda" if spanish else "Shop", "tab_rival": "Rival"}[tab])
 	var names := {"slider": Assets.port_label(2)}
 	names.merge({"aspect": "Aspecto", "fps": "FPS", "speed": "Simulación", "fast_play": "Juego rápido", "translations": "Traducciones", "textures": "Texturas", "cards": "Cartas",
 		"duel_ui": "Interfaz de duelo", "card_viewer": "Cementerio", "hand_style": "Mano", "camera": "Cámara", "field": "Campo", "field_damage": "Daño en el campo", "damage_look": "Daño en el campo", "attribute_glow": "Color de atributo", "card_panel": "Panel de carta", "panel_style": "Estilo del panel", "portraits": "Retratos en los LP", "zones": "Casillas", "drag_cards": "Arrastrar cartas", "manual_draw": "Robo de turno", "draw_style": "Animación de robo", "attack_style": "Ataque", "attack_arrow": "Flecha de ataque", "monster_attacks": "Ataques de monstruo", "direct_look": "Ataque directo", "dragon_look": "Dragones", "champion_look": "Campeones", "body_look": "Figuras propias", "land_look": "Relieve del campo", "land_life": "Efectos del campo", "deck_look": "Mazo", "table_width": "Ancho de la mesa", "shake": "Temblor del ataque", "phase_split": "Barra de fases", "phase_look": "Barra de fases", "fusion_menu": "Menú de fusión", "millennium_eye": "Ojo del milenio", "slam_force": "Temblor al invocar", "card_hop": "Salto de las cartas", "spell_style": "Magias y trampas", "spell_look": "Estilo de magia", "trap_look": "Estilo de trampa", "hole_look": "Agujero Oscuro", "effect_speed": "Velocidad de efectos", "field_ambient": "Ambiente del campo", "hover_aids": "Ayudas del cursor", "usable_cards": "Cartas activables", "summon_marks": "Monstruos invocables", "equip_link": "Enlace de equipo", "tribute_style": "Sacrificio", "fusion_style": "Fusión", "rival_decks": "Decks de Yugi",
 		"fair_shuffle": "Piezas de Exodia", "fair_hand": "Tu mano", "fair_blind": "Cartas boca abajo", "fair_discard": "Card Destruction", "smart_cards": "Juego de Yugi", "rival_list": "Sus decks",
-		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "touch": "Control táctil", "save": "Partida"} if spanish else
+		"prizes": "Cartas por victoria", "loss_cards": "Cartas por derrota", "new_first": "Premios", "card_shop": "Tienda de cartas", "shop_credits": "Créditos por duelo", "shop_print": "Impresión láser", "shop_print_speed": "Velocidad: impresión", "shop_vault": "Puerta blindada", "shop_vault_speed": "Velocidad: puerta", "shop_case": "Maletín de Kaiba", "shop_case_speed": "Velocidad: maletín", "shop_refuse": "Aviso sin créditos", "shop_refuse_speed": "Velocidad: aviso", "touch": "Control táctil", "save": "Partida"} if spanish else
 		{"aspect": "Aspect", "fps": "FPS", "speed": "Simulation", "fast_play": "Quick play", "translations": "Translations", "textures": "Textures", "cards": "Cards",
 		"duel_ui": "Duel interface", "card_viewer": "Graveyard", "hand_style": "Hand", "camera": "Camera", "field": "Field", "field_damage": "Field damage", "damage_look": "Field damage", "attribute_glow": "Attribute color", "card_panel": "Card panel", "panel_style": "Panel style", "portraits": "LP portraits", "zones": "Card zones", "drag_cards": "Drag cards", "manual_draw": "Turn draw", "draw_style": "Draw animation", "attack_style": "Attack", "attack_arrow": "Attack arrow", "monster_attacks": "Monster attacks", "direct_look": "Direct attack", "dragon_look": "Dragons", "champion_look": "Champions", "body_look": "Own figures", "land_look": "Field relief", "land_life": "Field effects", "deck_look": "Deck", "table_width": "Table width", "shake": "Attack shake", "phase_split": "Phase bar", "phase_look": "Phase bar", "fusion_menu": "Fusion menu", "millennium_eye": "Millennium eye", "slam_force": "Summon shake", "card_hop": "Card hop", "spell_style": "Spells and traps", "spell_look": "Spell style", "trap_look": "Trap style", "hole_look": "Dark Hole", "effect_speed": "Effect speed", "field_ambient": "Field ambience", "hover_aids": "Cursor hints", "usable_cards": "Usable cards", "summon_marks": "Summonable monsters", "equip_link": "Equip link", "tribute_style": "Tribute", "fusion_style": "Fusion", "rival_decks": "Yugi's decks",
 		"fair_shuffle": "Exodia pieces", "fair_hand": "Your hand", "fair_blind": "Face-down cards", "fair_discard": "Card Destruction", "smart_cards": "Yugi's play", "rival_list": "Deck list",
-		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "touch": "Touch controls", "save": "Save data"})
+		"prizes": "Cards per win", "loss_cards": "Cards per loss", "new_first": "Prizes", "card_shop": "Card shop", "shop_credits": "Credits per duel", "shop_print": "Laser printing", "shop_print_speed": "Speed: printing", "shop_vault": "Vault door", "shop_vault_speed": "Speed: vault door", "shop_case": "Kaiba's briefcase", "shop_case_speed": "Speed: briefcase", "shop_refuse": "Not enough credits", "shop_refuse_speed": "Speed: notice", "touch": "Touch controls", "save": "Save data"})
 	if panel_game == "kaiba":
 		names["card_viewer"] = "Listas de cartas" if spanish else "Card lists"
 		names["smart_cards"] = "Juego de Kaiba" if spanish else "Kaiba's play"
@@ -1017,6 +1024,11 @@ func _draw_panel() -> void:
 			"missing": "No instaladas" if spanish else "Not installed"}[_textures],
 		"cards": {"on": "Modernas" if spanish else "Modern", "off": "Originales" if spanish else "Original",
 			"missing": "No instaladas" if spanish else "Not installed"}[_cards]}
+	values["card_shop"] = ("Sí" if spanish else "On") if LauncherSettings.card_shop else "No" if spanish else "Off"
+	values["shop_credits"] = [["Normales", "Dobles", "Triples"], ["Normal", "Double", "Triple"]][int(not spanish)][LauncherSettings.shop_credits - 1]
+	for key: String in ["shop_print", "shop_vault", "shop_case", "shop_refuse"]:
+		values[key] = {"full": "Completa" if spanish else "Full", "short": "Corta" if spanish else "Short", "off": "Sin animación" if spanish else "No animation"}[LauncherSettings.get(key)]
+		values[key + "_speed"] = {"slow": "Lenta" if spanish else "Slow", "normal": "Normal", "fast": "Rápida" if spanish else "Fast", "turbo": "Muy rápida" if spanish else "Very fast"}[LauncherSettings.get(key + "_speed")]
 	var rows := _rows()
 	for row in rows.size():
 		var key: String = rows[row]
@@ -1086,8 +1098,10 @@ func _draw_tab(tab: String, label: String) -> void:
 	if selected and _keyboard_focus and _focused_row == -1:
 		_round_rect(box.grow(3), Color(GOLD, 0.0), 10, GOLD_LIGHT)
 	var font := _bold_font if _bold_font != null else _font
-	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.8), true)
+	var size := 15
+	while size > 11 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x - 8.0: size -= 1
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), size, Color.WHITE if selected else Color(GOLD_LIGHT, 0.8), true)
 
 
 ## Selector: valor centrado entre dos chevrones que indican que se puede cambiar.

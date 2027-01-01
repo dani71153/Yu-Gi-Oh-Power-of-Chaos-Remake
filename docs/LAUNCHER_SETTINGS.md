@@ -228,6 +228,18 @@ esquina superior; el selector redundante del panel se ha retirado.
   un duelo o un match completo. Rendirse no da cartas.
 - **Premios** (Yugi y Kaiba): Al azar, como el original, o Nuevas primero, que reparte
   antes las cartas que faltan en la colección y completa con repetidas.
+- **Tienda de cartas** (solo Kaiba, pestaña Tienda): Sí o No. Cada duelo da créditos y con ellos se compra
+  la carta que se quiera, sin azar: 1.000 al ganar, 400 al perder o empatar, 1.000 más la primera vez que se
+  vence a un deck y 200 por acabar con más de 4.000 puntos de vida; rendirse no paga. Las cartas cuestan 100,
+  400, 1.000 o 2.000. También se marcan deseadas, que salen primero en los premios; se venden las copias que
+  pasan de tres, a mitad de precio; y se completa de una vez un deck propio o uno ya vencido del rival. Se
+  entra desde el menú principal, desde construcción de deck y desde el panel del final del duelo, que
+  sustituye a YOU GET. Con No, todo queda como en el original.
+- **Créditos por duelo** (pestaña Tienda): Normales, Dobles o Triples.
+- **Impresión láser**, **Puerta blindada**, **Maletín de Kaiba** y **Aviso sin créditos** (pestaña Tienda): las
+  animaciones de comprar una carta, una de 2.000, un mazo entero y de no alcanzar. Completa, Corta o Sin
+  animación (el aviso, solo con o sin ella), y cada una con su velocidad: Lenta (0,7×), Normal, Rápida (1,5×)
+  o Muy rápida (2,2×). La carta ya es tuya al pulsar: un clic salta la animación.
 - **Decks de Yugi** (solo Yugi): Originales; Variados, que mezcla los originales,
   ocho nuevos y los tuyos sin repetir el último; Nuevos y tuyos; o Elegidos, los que se
   pongan «En juego» en la lista de abajo. Los nuevos son magos, dragones, demonios, guerreros,

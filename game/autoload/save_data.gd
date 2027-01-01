@@ -190,7 +190,7 @@ func import_system_dat(system_dat: String, keep_deck_header := false) -> bool:
 	fresh["native_system"]["header"] = Marshalls.raw_to_base64(head)
 	for game in startup["decks"]:
 		fresh["decks"][game] = startup["decks"][game]
-	for key in ["launcher", "settings"]:
+	for key in ["launcher", "settings", "shop"]:
 		if data.has(key):
 			fresh[key] = data[key]
 	return _commit_import(fresh, keep_deck_header)

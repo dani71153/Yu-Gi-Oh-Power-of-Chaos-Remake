@@ -87,6 +87,7 @@ var _mouse := Vector2(-1, -1)
 ## (+0x119 = 1 en 0x40c8c0) en todas las escenas, tambien en el titulo y sus opciones.
 var _cursor = preload("res://scenes/duel/duel_cursor_visual.gd").new()
 var _options: Node2D = null
+var _shop: Node2D = null     # entrada a la tienda de Kaiba (shop_entry.gd)
 var _options_to := ""       # estado 5: "options" (entrar) o "main" (salir)
 var _pending_action := ""   # Native input changes phase after the current tick is drawn.
 
@@ -128,6 +129,11 @@ func _ready() -> void:
 		var level_display := preload("res://scenes/title/joey_level_display.gd").new()
 		level_display.setup(self, _layout)
 		_menu_root.add_child(level_display)
+	_shop = preload("res://scenes/shop/shop_entry.gd").make(game, "title",
+			func() -> bool: return _phase == "menu" and _menu == "main" and _modal == null and _pending_action == "", func() -> void:
+				Audio.play_sfx("kaiba/voice/internal/decide.wav")
+				Game.open_shop("title"))
+	if _shop != null: _menu_root.add_child(_shop)
 	if _retail:
 		var puz := _layout.index_of("title_puz_?.bmp")
 		_puzzle = Sprite2D.new()
@@ -325,6 +331,7 @@ func _process(delta: float) -> void:
 			background.queue_redraw()
 	if _phase in ["kaiba_intro", "joey_intro"]:
 		_blend.nodes([_panel])
+	if _shop != null: _shop.shown = _panel.modulate.a if _menu == "main" and _phase != "switch" else _panel_other.modulate.a if _panel_other.visible else 0.0
 	if _retail:
 		# Fundidos de 0x466860/0x4666d0/0x4669d0 entre ticks.
 		_blend.nodes([_panel, _panel_other])
@@ -586,6 +593,9 @@ func _retail_input(event: InputEvent) -> void:
 		_warp_to(maxi(0, _selected - 1))
 	elif event.is_action_pressed("ui_down"):
 		_warp_to(mini(rows - 1, _selected + 1) if _selected >= 0 else 0)
+	elif _shop != null and _menu == "main" and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		if event.is_action_pressed("ui_left"): PointerGlide.request(_mouse, _shop.target())
+		else: _warp_to(0)
 	elif event.is_action_pressed("ui_accept"):
 		if _selected < 0:
 			_warp_to(0)

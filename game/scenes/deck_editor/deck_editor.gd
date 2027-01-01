@@ -192,6 +192,7 @@ var _focus := "trunk"              # "trunk", "deck" o "none" (navegacion con fl
 var _trunk_cursor := 0
 var _deck_cursor := {"zone": "main", "index": 0}
 var _hover := ""                   # boton bajo el raton
+var _to_shop := false              # se sale hacia la tienda de Kaiba
 var _pressed := ""
 var _modal: Node = null
 var _new_rows := {}                 # 44f920/447ed0/44ea60: estado NEW por fila
@@ -330,6 +331,9 @@ func _ready() -> void:
 		# empieza nula, asi que el panel muestra el reverso y la bolsa no lleva marco.
 		_focus = "none"
 		_show_detail({})
+	if not _swap:
+		var shop := preload("res://scenes/shop/shop_entry.gd").make(game, "deck", func() -> bool: return _modal == null and _grab == 0 and not _to_shop, _open_shop)
+		if shop != null: add_child(shop)
 	_cursor.z_index = 4000
 	add_child(_cursor)
 	Audio.play_music("%s/voice/stream/%s" % [game, "kaban.wav" if game == "yugi" else "m_kaban.wav"])
@@ -1425,6 +1429,13 @@ func _persist_edit(deck: Dictionary) -> void:
 	_save_edit(false)
 
 
+## Kaiba: a la tienda y de vuelta. El mazo a medias ya esta guardado como borrador, asi que puede no ser valido.
+func _open_shop() -> void:
+	_save_settings()
+	_to_shop = true
+	_save_edit(true)
+
+
 func _leave() -> void:
 	if _modal != null:
 		return
@@ -1457,6 +1468,10 @@ func _save_edit(leaving: bool) -> void:
 		return
 	if _swap:
 		Audio.play_sfx("%s/voice/internal/decide.wav" % game)   # 0x10000001
+		return
+	if _to_shop:
+		Audio.play_sfx("kaiba/voice/internal/decide.wav")
+		Game.open_shop("deck")
 		return
 	Audio.play_sfx("%s/voice/internal/return.wav" % game)
 	Game.open_title(game, "deck")

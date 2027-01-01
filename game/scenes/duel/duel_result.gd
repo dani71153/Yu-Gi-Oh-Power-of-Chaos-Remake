@@ -17,6 +17,8 @@ signal finished
 const CARD_W := 200
 const CARD_H := 290
 const RewardInput = preload("res://core/duel_input.gd")
+## Tienda de Kaiba: los creditos del duelo y el panel que sustituye a YOU GET (estado 9).
+const Shop = preload("res://scenes/shop/shop_store.gd")
 
 var game := "yugi"
 var result := 0
@@ -57,10 +59,11 @@ var _joey_previous_down := false
 var _joey_pointer := Vector2.ZERO
 ## Joey a54e5c & 0x40 (comando 0x28, 408410): rendición; 446df0 no cuenta el resultado.
 var _surrendered := false
+var _reward: Node2D   # shop_reward.gd
 
 
 ## `winner`: 1 gana el jugador, 2 la CPU, 3 empate (0x53d650).
-func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := false) -> void:
+func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := false, life := 0) -> void:
 	game = game_id
 	result = winner
 	_surrendered = surrendered
@@ -71,7 +74,8 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 	_match = Game.duel_mode == 1
 	_outcome = Game.match_outcome if Game.duel_mode in [0, 1, 3] else winner
 	_loss_cards = loss_cards(game, _outcome, duel_flags)
-	_owns_banner = winner == 1 or _match or _loss_cards > 0
+	_owns_banner = winner == 1 or _match or _loss_cards > 0 or opens_reward(game, duel_flags)
+	if Shop.enabled(game): Shop.pay_duel(winner, life, (duel_flags & 0x100) != 0, Game.rival_deck, Game.match_duel if _match else 1)
 	if _offers_cards():
 		if game == "yugi":
 			_cards = _choose_cards(_prize_count())
@@ -208,6 +212,10 @@ func _input(event: InputEvent) -> void:
 		if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) 				or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]):
 			_board.click()
 			get_viewport().set_input_as_handled()
+		return
+	if _state == 9 and _reward != null:
+		_reward.input(event, get_global_transform_with_canvas().affine_inverse() * event.position if event is InputEventMouse else Vector2.ZERO)
+		if event is InputEventMouseButton or event is InputEventKey: get_viewport().set_input_as_handled()
 		return
 	if _state != 6:
 		return  # el cuadro de repeticion recibe su propia entrada
@@ -349,7 +357,33 @@ func _after_replay() -> void:
 		_board.setup(game, Game.match_results, Game.match_duel, _outcome)
 		add_child(_board)
 		return
-	_state = 6 if _offers_cards() else 7
+	_state = _reward_state()
+
+
+## Con la tienda de Kaiba, su panel (estado 9); si no, YOU GET (6) o la salida (7).
+func _reward_state() -> int:
+	if Shop.enabled(game) and Shop.has_statement(): return 9
+	return 6 if _offers_cards() else 7
+
+
+## El duelo pagara creditos y habra panel, aunque se pierda.
+static func opens_reward(game_id: String, duel_flags: int) -> bool:
+	return Shop.enabled(game_id) and (duel_flags & 0x100) == 0
+
+
+## Las cartas y los creditos se guardan antes de enseñarlos.
+func _open_reward() -> void:
+	_cards = _choose_cards(_prize_count()) if _offers_cards() else []
+	Shop.wish_first(_cards)
+	var sold := Shop.collect(_cards)
+	_reward = preload("res://scenes/shop/shop_reward.gd").new()
+	_reward.setup(_outcome, _cards, Shop.statement(sold[0], sold[1]))
+	_reward.closed.connect(func(to_shop: bool) -> void:
+		Game.shop_after_duel = to_shop
+		_state = 7, CONNECT_ONE_SHOT)
+	add_child(_reward)
+	_save_progress()
+	if _outcome == 1: Audio.play_music("kaiba/voice/stream/m_get.wav", false)
 
 
 ## Ajuste "Cartas por derrota" de Yugi y Kaiba: al perder el duelo suelto o el match entero, sin contar
@@ -366,7 +400,7 @@ func _offers_cards() -> bool:
 
 
 func replay_result_phase() -> String:
-	if _state == 6 and _t > 0: return "premio"
+	if (_state == 6 and _t > 0) or _state == 9: return "premio"
 	return {2: "repetición", 21: "repetición", 5: "tablero"}.get(_state, "")
 
 
@@ -393,7 +427,10 @@ func _step() -> void:
 						_state = 8
 						finished.emit()
 					else:
-						_state = 6 if _offers_cards() else 7
+						_state = _reward_state()
+		9:
+			if _banner < 0x100: _banner += 0x10
+			elif _reward == null: _open_reward()
 		6:
 			if _banner < 0x100:
 				# 0x463210: +0x10 por paso; el cartel se dibuja a escala 0x100 - contador.
@@ -619,7 +656,7 @@ func _tex(name: String) -> Texture2D:
 
 
 func _banner_visible() -> bool:
-	return _owns_banner and _banner < 0x100 and _state in [2, 21, 3, 4, 5, 6]
+	return _owns_banner and _banner < 0x100 and _state in [2, 21, 3, 4, 5, 6, 9]
 
 
 func _draw() -> void:

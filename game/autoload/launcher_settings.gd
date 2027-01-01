@@ -180,6 +180,28 @@ var fair_discard := false   # usa Card Destruction segun su propia mano
 var smart_cards := false
 ## Kaiba: «Juego de Kaiba» en Estratega (game/duel/mind). Manda sobre los cuatro ajustes de arriba.
 var strategist := false
+## Kaiba: tienda de cartas (scenes/shop). En No, todo queda como en el original.
+var card_shop := true
+## Lo que se elige en su pestaña: por cuanto se multiplica lo que paga un duelo y, de cada animacion de
+## compra (shop_fx_*.gd), su version y su velocidad.
+const SHOP_MOTIONS := ["full", "short", "off"]
+const SHOP_SPEEDS := {"slow": 0.7, "normal": 1.0, "fast": 1.5, "turbo": 2.2}
+const SHOP_CHOICES := {
+	"shop_credits": [1, 2, 3],
+	"shop_print": SHOP_MOTIONS, "shop_print_speed": ["slow", "normal", "fast", "turbo"],
+	"shop_vault": SHOP_MOTIONS, "shop_vault_speed": ["slow", "normal", "fast", "turbo"],
+	"shop_case": SHOP_MOTIONS, "shop_case_speed": ["slow", "normal", "fast", "turbo"],
+	"shop_refuse": ["full", "off"], "shop_refuse_speed": ["slow", "normal", "fast", "turbo"],
+}
+var shop_credits := 1
+var shop_print := "full"    # carta normal: impresion laser
+var shop_print_speed := "normal"
+var shop_vault := "full"    # carta de 2.000: puerta blindada
+var shop_vault_speed := "normal"
+var shop_case := "full"     # mazo entero: maletin
+var shop_case_speed := "normal"
+var shop_refuse := "full"   # aviso de que no alcanza
+var shop_refuse_speed := "normal"
 var fullscreen_mode := Window.MODE_WINDOWED
 var windowed_mode := Window.MODE_MAXIMIZED
 var _refresh_clock := 0.0
@@ -325,6 +347,11 @@ func reload_preferences() -> void:
 	smart_cards = bool(config.get_value("launcher", "smart_cards", false))
 	strategist = bool(config.get_value("launcher", "strategist", false))
 	rival_hidden = bool(config.get_value("launcher", "rival_hidden", false))
+	card_shop = bool(config.get_value("launcher", "card_shop", true))
+	for key: String in SHOP_CHOICES:
+		var fallback: Variant = 1 if key == "shop_credits" else "normal" if key.ends_with("_speed") else "full"
+		var chosen: Variant = config.get_value("launcher", key, fallback)
+		set(key, chosen if chosen in SHOP_CHOICES[key] else fallback)
 	fullscreen_mode = int(config.get_value("launcher", "fullscreen_mode", Window.MODE_WINDOWED)) as Window.Mode
 	if fullscreen_mode not in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]:
 		fullscreen_mode = Window.MODE_WINDOWED
@@ -458,6 +485,8 @@ func save_preferences() -> void:
 	config.set_value("launcher", "smart_cards", smart_cards)
 	config.set_value("launcher", "strategist", strategist)
 	config.set_value("launcher", "rival_hidden", rival_hidden)
+	config.set_value("launcher", "card_shop", card_shop)
+	for key: String in SHOP_CHOICES: config.set_value("launcher", key, get(key))
 	if game != "yugi":
 		# Los de este juego van a su seccion; los de Yugi se quedan como estaban en disco.
 		var disk := ConfigFile.new()

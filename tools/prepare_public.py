@@ -57,6 +57,9 @@ OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".i
 # Kaiba's field landscapes: our own Blender renders, height maps, and wave and cloud sheets.
 OWN_ASSETS |= {f"game/assets/relief/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ["waves", "clouds", "city"] + [t + m for t in ("umi", "water", "sougen", "gaia", "burn", "kouya", "yama", "yami", "dark", "shine", "desert") for m in ("", "_map")]}
+# Kaiba's card shop, drawn by tools/shop_kaiba.py.
+OWN_ASSETS |= {f"game/assets/shop/{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ("case", "chips", "deck", "list", "panel_ask", "panel_decks", "panel_loss", "panel_reward", "parts", "print_head", "print_rail", "vault")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",
@@ -126,7 +129,7 @@ def prepare(output: Path) -> dict:
               "data/\nextracted/\nsamples/\nsaves/\nimports/\nartifacts/\nre/\n"
               ".godot/\n__pycache__/\n*.pyc\n*.uid\n*.iso\n*.exe\n*.dat\n*.bin\n"
               "*.pck\n*.apk\n*.keystore\n*.jks\n.env*\n.venv/\n*.egg-info/\n"
-              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n!game/assets/models/*.import\n!game/assets/relief/*.import\n")
+              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n!game/assets/models/*.import\n!game/assets/relief/*.import\n!game/assets/shop/*.import\n")
     (output / ".gitignore").write_text(ignore, encoding="utf-8", newline="\n")
     manifest[".gitignore"] = hashlib.sha256((output / ".gitignore").read_bytes()).hexdigest()
     (output / ".gitattributes").write_bytes(b"* text=auto eol=lf\n")

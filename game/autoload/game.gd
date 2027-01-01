@@ -42,6 +42,8 @@ var duel_mode := 0
 var match_duel := 1
 var match_results := [0, 0, 0]
 var match_outcome := 0
+## Kaiba: «Ir a la tienda» en el panel del final del duelo (shop_reward.gd).
+var shop_after_duel := false
 var _screen: Node
 var _screen_replay_frame := 0
 var _screen_host: Node
@@ -192,7 +194,7 @@ func _scene_wipe_mode(previous: Node, following: Node) -> int:
 	var target_name := target.resource_path.get_file() if target != null else ""
 	if source == "title_screen.gd":
 		match target_name:
-			"deck_editor.gd": return 0x1e
+			"deck_editor.gd", "shop_kaiba.gd": return 0x1e
 			"card_list.gd", "bust_up_scene.gd", "bust_up_rival.gd", "lan_connect.gd", "normal_duel.gd", "joey_native_normal.gd":
 				return 0x20
 			"replay_viewer.gd": return 0x20 if following.get("kind") == "demo" else 0x13
@@ -297,6 +299,12 @@ func return_to_rival_decks(key: String) -> void:
 	rival_list_key = key
 	Audio.stop_music()
 	open_launcher()
+
+
+## Tienda de cartas de Kaiba. `from`: "title", "deck" o "duel", a donde vuelve al cerrarla.
+func open_shop(from := "title") -> void:
+	current_game = "kaiba"
+	goto(load("res://scenes/shop/shop_kaiba.gd").new(from))
 
 
 ## Visor de repeticiones del duelo: `what` = "demo" (Repeticion) o "tutorial".
@@ -604,6 +612,11 @@ func finish_normal_duel(game: String, winner: int) -> void:
 	if duel_mode == 3:
 		# Joey 5bd2d0: con el resultado intercambiado (0xf002/0xf003) se cierra la sesion.
 		Lan.close()
+	if shop_after_duel:
+		shop_after_duel = false
+		Audio.stop_music()
+		open_shop("duel")
+		return
 	if winner == 0:
 		Audio.stop_music()
 		open_title(game, "duel")
