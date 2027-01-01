@@ -31,3 +31,4 @@ android-builder.json
 !game/assets/panel/*.import
 !game/assets/damage/*.import
 !game/assets/models/*.import
+!game/assets/relief/*.import

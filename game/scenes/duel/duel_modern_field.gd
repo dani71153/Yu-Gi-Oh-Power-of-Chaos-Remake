@@ -16,6 +16,13 @@ static var decked := false:
 		if value != decked: release()
 		decked = value
 
+## Terrenos de Kaiba sin suelo ni cubierta: lo que se ve por los huecos del marco es su paisaje
+## (duel_relief_kaiba.gd).
+static var hollow := []:
+	set(value):
+		if value != hollow: release()
+		hollow = value
+
 static var _textures := {}        # ruta -> ImageTexture
 static var _loading := {}         # ruta -> Thread que devuelve la Image
 ## Sin el ojo tallado: lo pone en relieve duel_millennium_eye.gd.
@@ -37,6 +44,13 @@ static func _open(file: String) -> Image:
 static func _read(file: String, without_eye: bool, with_deck: bool) -> Image:
 	var parts := file.get_file().get_basename().split("_")
 	if parts[0] in FRAMED:
+		if parts[1] == "frame":
+			var frame := _open(file)
+			if frame == null: return null
+			frame.convert(Image.FORMAT_RGBA8)
+			frame.fix_alpha_edges()
+			frame.generate_mipmaps()
+			return frame
 		var floor_image := _open(PATH % ["floor", parts[1]]) if parts[1] != NORMAL else _open(file)
 		if floor_image == null: return null
 		for part: String in (["frame"] if parts[1] != NORMAL else []) + (["deck"] if with_deck else []):
@@ -59,8 +73,15 @@ static func _read(file: String, without_eye: bool, with_deck: bool) -> Image:
 	return image
 
 
+## Los terrenos huecos comparten la imagen del marco.
+static func _shown(file: String) -> String:
+	var parts := file.get_file().get_basename().split("_")
+	return PATH % [parts[0], "frame"] if parts[0] in FRAMED and parts[1] in hollow else file
+
+
 ## Empieza a abrir una mesa sin parar el duelo: hace falta unos fotogramas despues.
 static func request(file: String) -> void:
+	file = _shown(file)
 	if _textures.has(file) or _loading.has(file): return
 	var thread := Thread.new()
 	if thread.start(_read.bind(file, bare, decked)) == OK: _loading[file] = thread
@@ -68,10 +89,12 @@ static func request(file: String) -> void:
 
 ## Si `texture` ya no tendria que esperar al hilo.
 static func ready(file: String) -> bool:
+	file = _shown(file)
 	return _textures.has(file) or not _loading.has(file) or not _loading[file].is_alive()
 
 
 static func texture(file: String) -> Texture2D:
+	file = _shown(file)
 	if _textures.has(file): return _textures[file]
 	var image: Image
 	if _loading.has(file):

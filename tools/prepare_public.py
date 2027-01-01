@@ -28,6 +28,9 @@ OWN_ASSETS = {"game/assets/music/launcher_theme.mp3",
 # Drawn by tools/modern_fields.py; the .import files tell Godot to export them untouched.
 OWN_ASSETS |= {f"game/assets/fields/{style}_{terrain}.webp{suffix}" for style in ("egyptian", "clean")
                for terrain in ("normal", "mori", "kouya", "yama", "sougen", "umi", "yami") for suffix in ("", ".import")}
+# The centre of each table without the carved eye, for duel_millennium_eye.gd (same script).
+OWN_ASSETS |= {f"game/assets/fields/bare_{style}_{terrain}.webp{suffix}" for style in ("egyptian", "clean")
+               for terrain in ("normal", "mori", "kouya", "yama", "sougen", "umi", "yami") for suffix in ("", ".import")}
 # Drawn by tools/modern_fields_kaiba.py, exported the same way.
 OWN_ASSETS |= {f"game/assets/fields/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in [f"{table}_{part}" for table in ("arena", "torre", "virtual", "orbital", "cubo", "steel") for part in ("normal", "frame", "deck")]
@@ -51,6 +54,9 @@ OWN_ASSETS |= {f"game/assets/damage/kaiba_{name}.webp{suffix}" for suffix in (""
 # Modelled in Blender from Blender's CC0 human base mesh and CC0 Poly Haven textures, exported the same way.
 OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".import") for name in ("mystic_horseman", "rabid_horseman", "battle_ox")
                for part in (".glb", "_color.webp", "_relief.jpg")}
+# Kaiba's field landscapes: our own Blender renders, height maps, and wave and cloud sheets.
+OWN_ASSETS |= {f"game/assets/relief/{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ["waves", "clouds"] + [t + m for t in ("umi", "water", "mori", "sougen", "gaia", "burn", "kouya", "yama", "yami", "dark", "shine", "desert") for m in ("", "_map")]}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",
@@ -72,7 +78,8 @@ README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launch
                       "docs/images/effect-fusion.webp",
                       "docs/images/effect-tribute.webp", "docs/images/effect-mirror-force.webp",
                       "docs/images/effect-raigeki.webp", "docs/images/effect-swords.webp",
-                      "docs/images/effect-change-of-heart.webp"} | {
+                      "docs/images/effect-change-of-heart.webp", "docs/images/attack-blue-eyes.webp",
+                      "docs/images/attack-dark-magician.webp", "docs/images/attack-graveyard-light.webp"} | {
     f"docs/images/effect-{name}.webp" for name in ("exodia", "kuriboh", "reaper", "armed-ninja", "trap-master",
                                                   "stern-mystic", "man-eater-bug", "hane-hane", "wall-of-illusion")}
 
@@ -119,7 +126,7 @@ def prepare(output: Path) -> dict:
               "data/\nextracted/\nsamples/\nsaves/\nimports/\nartifacts/\nre/\n"
               ".godot/\n__pycache__/\n*.pyc\n*.uid\n*.iso\n*.exe\n*.dat\n*.bin\n"
               "*.pck\n*.apk\n*.keystore\n*.jks\n.env*\n.venv/\n*.egg-info/\n"
-              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n")
+              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n!game/assets/models/*.import\n!game/assets/relief/*.import\n")
     (output / ".gitignore").write_text(ignore, encoding="utf-8", newline="\n")
     manifest[".gitignore"] = hashlib.sha256((output / ".gitignore").read_bytes()).hexdigest()
     (output / ".gitattributes").write_bytes(b"* text=auto eol=lf\n")

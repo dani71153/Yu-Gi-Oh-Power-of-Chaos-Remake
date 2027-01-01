@@ -108,6 +108,7 @@ var _hand_flush_queued := false
 var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
 var _field_visual: Node2D
+var _relief: Node2D                # el paisaje de los campos de Kaiba (duel_relief_kaiba.gd)
 var _damage: Node2D                 # duel_field_damage.gd o su version de Kaiba
 var _own_forge: Node2D              # solo si las magias van con la animacion original
 var _eye: ColorRect                # duel_millennium_eye.gd
@@ -276,6 +277,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 			_attack_fx.star.champion_look = LauncherSettings.champion_look
 			_attack_fx.star.body_look = LauncherSettings.body_look
 			_attack_fx.star.share(_spell_fx if _visual.spell_style != "original" else null)
+	if _relief != null: _relief.visual = _visual
 	if _eye != null:
 		_eye.visual = _visual
 		_eye.attack = _attack_fx
@@ -285,7 +287,7 @@ func _setup_presentation(conceal_hand: bool = false) -> void:
 func _table_nodes() -> Array:
 	var field: Node = _field_visual
 	while field.get_parent() != self: field = field.get_parent()
-	return [field, _board, _visual, _card_stats, _attack_fx, _piles]
+	return ([_relief] if _relief != null else []) + [field, _board, _visual, _card_stats, _attack_fx, _piles]
 
 
 ## La capa de animacion de Yugi o su version de Kaiba (Pen de Kaiba, K13).
@@ -540,8 +542,11 @@ func _phase_strip(index: int, at: Vector2, cell: int, left := 0) -> void:
 func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
 	_field_visual.ModernField.decked = game == "kaiba" and not DuelCamera.enabled()
-	add_child(DuelCamera.tilt_field(_field_visual) if DuelCamera.enabled() else _field_visual)
-	if _modern_game() and LauncherSettings.field_ambient and _allows_modern_panel():
+	_setup_relief()
+	var table: Node = DuelCamera.tilt_field(_field_visual, _relief != null) if DuelCamera.enabled() else _field_visual
+	add_child(table)
+	if _relief != null and DuelCamera.enabled(): _relief.table = table.get_child(1).material
+	if _modern_game() and LauncherSettings.field_ambient and _allows_modern_panel() and _relief == null:
 		var ambient := preload("res://scenes/duel/duel_ambient.gd").new()
 		ambient.field = _field_visual
 		add_child(ambient)
@@ -556,6 +561,17 @@ func _setup_field() -> void:
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
+
+## Debajo de la mesa, el paisaje de cada magia de campo de Kaiba.
+func _setup_relief() -> void:
+	var hollow := []
+	if game == "kaiba" and LauncherSettings.land_look != "original" and _allows_modern_panel() and LauncherSettings.field in _field_visual.ModernField.FRAMED:
+		_relief = load("res://scenes/duel/duel_relief_kaiba.gd").new(LauncherSettings.land_look, LauncherSettings.field_ambient)
+		_relief.field = _field_visual
+		hollow = _relief.FIELDS.keys()
+		add_child(_relief)
+	_field_visual.ModernField.hollow = hollow
+
 
 ## Los juegos con mesa, panel y barra de fases modernos. Lo demas sigue tras game == "yugi".
 func _modern_game() -> bool:

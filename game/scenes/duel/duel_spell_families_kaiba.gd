@@ -12,6 +12,7 @@ const Equip := preload("res://scenes/duel/duel_machines_equip_kaiba.gd")
 const Relics := preload("res://scenes/duel/duel_magic_equips_kaiba.gd")
 const FieldVisual := preload("res://scenes/duel/duel_field_visual.gd")
 const ModernField := preload("res://scenes/duel/duel_modern_field.gd")
+const Relief := preload("res://scenes/duel/duel_relief_kaiba.gd")
 ## Tics y segundos de la version entera de cada maquina (ver SPANS).
 const PACES := {"equip": 66, "field": 78, "held": 70, "arrives": 0.9, "wave": 0.14,
 	"equipped": 1.45, "trapped": 2.0, "arrows": 1.0, "blow": 1.75, "erase": 1.3, "snap": 1.3, "break": 2.45}
@@ -50,6 +51,7 @@ func begin(card: int, p: int, z: int, object: Dictionary, speed: float, left: fl
 			if _it["kind"] != "heal": _it["side"] = 1 - p
 			_build_life(p == 1)
 		"field":
+			Relief.request(FieldVisual.NAMES[_terrain_of(card)])
 			if field != null and FieldVisual.modern_style(_visual.game) != "": ModernField.request(ModernField.path(FieldVisual.modern_style(_visual.game), FieldVisual.NAMES[_terrain_of(card)]))
 
 

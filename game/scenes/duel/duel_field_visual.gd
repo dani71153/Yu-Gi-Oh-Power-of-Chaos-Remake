@@ -73,6 +73,7 @@ var _cells_wipe := ShaderMaterial.new()
 var _blend := NativeBlend.new()
 var _displacement := 0
 var _sweep: ShaderMaterial         # mientras la onda cruza la mesa; null = cortinilla original
+var _wave := Vector3.ZERO          # su centro y su radio
 
 func _init() -> void:
 	position = Vector2(230, 0)
@@ -259,12 +260,20 @@ func begin_sweep(at: Vector2) -> void:
 	_sweep.shader = Shader.new()
 	_sweep.shader.code = SWEEP_CODE
 	_sweep.set_shader_parameter("center", at - Vector2(DuelGeometry.FIELD_X, 0))   # inclinada, la mesa esta en el origen
+	_wave = Vector3(at.x, at.y, 0)
 
 
 func sweep(radius: float) -> void:
 	if _sweep == null: return
 	_sweep.set_shader_parameter("radius", radius)
+	_wave.z = radius
 	if target_terrain != current_terrain: _show_sweep()
+
+
+## Por donde va el cambio de campo: centro, radio y 1 si lo lleva una onda o 0 si es el relevo de casillas.
+func wave() -> Vector4:
+	if _sweep != null: return Vector4(_wave.x, _wave.y, _wave.z, 1.0)
+	return Vector4(525, 300, 760.0 * clampf(_last_counter / 384.0, 0.0, 1.0), 0.0)
 
 
 func end_sweep() -> void:

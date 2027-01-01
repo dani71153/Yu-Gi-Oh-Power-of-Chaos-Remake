@@ -298,6 +298,14 @@ const COPY := {
 		"Duelli di Kaiba, con la telecamera inclinata e l'immagine allargata: quell'aspetto allarga il tavolo e schiaccia le carte. 10% in meno: quelle del rivale riacquistano altezza e le tue sembrano quasi naturali. 18% in meno: quelle del rivale quasi naturali, le tue un po' allungate e il tavolo più piccolo. Intera: il tavolo a tutta larghezza.",
 		"海馬のデュエル（傾いたカメラ、画面「引き伸ばし」）：引き伸ばすとテーブルが広がり、カードがつぶれて見えます。「10%」狭くすると相手のカードの高さが戻り、自分のカードもほぼ自然です。「18%」では相手のカードがほぼ自然になり、自分のカードは少し縦長、テーブルは小さめです。「フル」はいっぱいの幅です。",
 	],
+	"land_look": [
+		"Duelos de Kaiba: con una magia de campo, debajo de la mesa aparece su paisaje en 3D y se queda hasta que el campo se va. Natural: mar, lava, bosque, montañas... Hexágonos: el mismo terreno en una maqueta de Kaiba Corp que sube y baja. Original: solo el suelo dibujado. «Ambiente del campo» lo mueve o lo deja quieto.",
+		"Kaiba duels: a field spell brings its own 3D landscape under the table, and it stays until the field leaves. Natural: sea, lava, forest, mountains... Hexagons: the same terrain as a moving Kaiba Corp model. Original: just the drawn floor. \"Field ambience\" makes it move or keeps it still.",
+		"Kaiba-Duelle: Ein Feldzauber bringt seine eigene 3D-Landschaft unter den Tisch, und sie bleibt, bis das Feld verschwindet. Natürlich: Meer, Lava, Wald, Berge ... Sechsecke: dasselbe Gelände als bewegliches Modell der Kaiba Corp. Original: nur der gezeichnete Boden. „Feldambiente“ bewegt es oder hält es still.",
+		"Duels de Kaiba : une magie de terrain fait apparaître son paysage en 3D sous la table, jusqu'à ce que le terrain parte. Naturel : mer, lave, forêt, montagnes... Hexagones : le même relief en maquette mobile de la Kaiba Corp. Original : seulement le sol dessiné. « Ambiance du terrain » l'anime ou le laisse immobile.",
+		"Duelli di Kaiba: una magia terreno porta sotto il tavolo il suo paesaggio in 3D, che resta finché il terreno non se ne va. Naturale: mare, lava, foresta, montagne... Esagoni: lo stesso rilievo in un modello mobile della Kaiba Corp. Originale: solo il suolo disegnato. «Ambiente del campo» lo muove o lo lascia fermo.",
+		"海馬のデュエル：フィールド魔法を発動すると、テーブルの下に3Dの地形が現れ、そのフィールドが消えるまで残ります。「ナチュラル」は海、溶岩、森、山など。「六角形」は同じ地形を海馬コーポレーションの動く模型で表します。「オリジナル」は描かれた床だけです。「フィールド演出」で動きを切り替えます。",
+	],
 	"deck_look": [
 		"Duelos de Kaiba, con la cámara inclinada: cómo se ven el mazo, el cementerio y las fusiones. Bloque: un montón con altura real, con el canto de las cartas al frente. Bandeja: además descansa en una bandeja de acero con luces que lo inclina hacia ti. Original: la pila del juego.",
 		"Kaiba duels, with a tilted camera: how the deck, the Graveyard and the fusions look. Block: a stack with real height, showing the front edge of the cards. Tray: it also rests on a steel tray with lights that tilts it toward you. Original: the game's own pile.",

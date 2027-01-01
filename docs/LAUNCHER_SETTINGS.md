@@ -51,7 +51,12 @@ esquina superior; el selector redundante del panel se ha retirado.
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
 - **Ambiente del campo** (Yugi y Kaiba; no en el tutorial ni la demo): con una magia de campo activa,
   hojas, niebla, burbujas, viento o arena en los bordes, entre la mesa y las cartas
-  (`duel_ambient.gd`).
+  (`duel_ambient.gd`). En Kaiba, con el relieve del campo puesto, lo que hace es moverlo: olas, lava,
+  nubes, copas de los árboles; apagado, el paisaje se queda quieto.
+- **Relieve del campo** (`land_look`, solo Kaiba, pestaña Mesa; con cualquiera de las mesas de Kaiba Corp,
+  no en Limpio ni Original): con una magia de campo, debajo de la mesa aparece su paisaje en 3D y se queda
+  hasta que el campo se va. Natural (el de por defecto), Hexágonos (el mismo terreno en una maqueta que
+  sube y baja) u Original (solo el suelo dibujado) (`duel_relief_kaiba.gd`).
 - **Ayudas del cursor** (Yugi y Kaiba; no en el tutorial ni la demo): Modernas u Originales. En
   Modernas, al señalar un campo, un equipo o una carta continua se iluminan los monstruos a los que
   afecta, con lo que esa carta les da o les quita según el motor, y los equipados llevan un sello
@@ -163,7 +168,7 @@ esquina superior; el selector redundante del panel se ha retirado.
 - **Temblor del ataque** (Yugi y Kaiba, con el ataque Moderno): Fuerte, Suave o No. La mesa tiembla
   cuando chocan dos monstruos, según la diferencia, y toda la pantalla en un ataque directo
   (`duel_shake.gd`).
-- **Temblor al invocar** (Yugi y Kaiba, pestaña Mesa): No o de 25 % a 200 %. La mesa tiembla al caer un
+- **Temblor al invocar** (en Yugi, pestaña Mesa; en Kaiba, pestaña Ataque): No o de 25 % a 200 %. La mesa tiembla al caer un
   monstruo boca arriba, según su nivel y su ATK (`duel_slam.gd`).
 - **Salto de las cartas** (Yugi y Kaiba, pestaña Mesa): con ese temblor, las demás cartas de la mesa dan
   un saltito, más alto cuanto más fuerte es el monstruo (`duel_card_hop.gd`).

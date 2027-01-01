@@ -68,6 +68,8 @@ class Rider extends Sculpted:
 	const CHARGE := 175.0                # carrera de perfil que quiere tener antes de la carta
 	const EDGES := Vector2(322, 728)     # de donde a donde puede correr, a lo ancho
 	const STEPS := 28
+	# La version corta: escarba deprisa, galopa al doble y se frena al alzarse, para que se vea caer el hacha.
+	const BRIEF := [[0.20, 2.4], [0.40, 3.4], [1.00, 2.0], [1.19, 1.3], [1.30, 1.0], [1.42, 0.7], [1.70, 1.2], [2.5, 2.2]]
 	var _route := PackedVector2Array()   # por donde pasa, desde su carta, a trozos iguales
 	var _heading := 1.0                  # hacia donde carga: 1, derecha
 	var _first := 1.0                    # hacia donde sale
@@ -219,6 +221,8 @@ class Rabid extends Sculpted:
 	const NOSE := Vector3(0, 0.073, 0.245)           # los ollares, en el hueso de la cabeza
 	const SNORTS := [0.30, 0.52, 1.52]
 	const SCRAPES := [0.33, 0.50]                    # la mano barre el suelo
+	# La version corta: escarba deprisa y se frena en el salto, para que se vea bajar la media luna.
+	const BRIEF := [[0.24, 2.6], [0.56, 3.2], [0.86, 1.9], [1.07, 1.4], [1.20, 1.0], [1.32, 0.7], [1.62, 1.2], [2.4, 2.1]]
 	var _heading := 1.0                  # hacia que lado queda de perfil: 1, derecha
 	var _turn_to := 1.5                  # rumbo del salto
 	var _stop := Vector2(0, 38)

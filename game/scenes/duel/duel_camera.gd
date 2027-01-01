@@ -65,6 +65,19 @@ void fragment() {
 	COLOR = vec4(textureLod(field, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0).rgb * shade, 1.0);
 }
 """
+## La linea final de FIELD_SHADER y la que la sustituye con la mesa hueca: fuera del tablero, lo que
+## no es del todo opaco (los adornos del marco) tampoco se dibuja. Lo de fuera es una tira repetida:
+## mientras llega un campo, la onda (`front`) retira la de la mesa de antes (`before`).
+const SOLID := "	COLOR = vec4(textureLod(field, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0).rgb * shade, 1.0);\n"
+const HOLLOW := """	vec4 drawn = textureLod(field, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0);
+	vec2 side = abs(h.xy / max(h.z, 0.0001) - vec2(524.5, 301.5));
+	float away = max(max(side.x - 272.0, side.y - 249.0), (side.x + side.y - 480.0) * 0.707);
+	COLOR = vec4(drawn.rgb * shade, drawn.a) * mix(1.0, smoothstep(0.86, 0.98, drawn.a), smoothstep(-1.0, 1.0, away));
+	if (outside > 0.0 && front.w > 0.0) {
+		vec3 old = textureLod(before, (p - vec2(230.0, 0.0)) / vec2(570.0, 600.0), 0.0).rgb * shade;
+		COLOR = vec4(old, 1.0) * smoothstep(0.0, 14.0, distance(h.xy / max(h.z, 0.0001), front.xy) - front.z);
+	}
+"""
 
 ## Sombra de la mano del rival de pie: la union de todas sus cartas, para que no se oscurezca mas
 ## donde se solapan. Cada carta: centro y semilados en pantalla, y la inversa de sus ejes.
@@ -322,8 +335,9 @@ static func affine_at(center: Vector2, on_table := false) -> Transform2D:
 
 
 ## Fondo del campo en perspectiva. `field` (duel_field_visual.gd) pasa a dibujarse en un
-## SubViewport propio y el resultado ocupa su sitio.
-static func tilt_field(field: Node2D) -> Node:
+## SubViewport propio y el resultado ocupa su sitio. `hollow`: por sus huecos se ve lo de detras
+## (duel_relief_kaiba.gd).
+static func tilt_field(field: Node2D, hollow := false) -> Node:
 	var root := Node2D.new()
 	var viewport := SubViewport.new()
 	# Los campos modernos tienen el triple de detalle que los originales.
@@ -333,6 +347,7 @@ static func tilt_field(field: Node2D) -> Node:
 	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.gui_disable_input = true
+	viewport.transparent_bg = hollow
 	root.add_child(viewport)
 	field.position = Vector2.ZERO
 	viewport.add_child(field)
@@ -341,14 +356,14 @@ static func tilt_field(field: Node2D) -> Node:
 	screen.position = FIELD.position
 	screen.size = FIELD.size
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen.material = field_material(viewport.get_texture(), style)
+	screen.material = field_material(viewport.get_texture(), style, hollow)
 	root.add_child(screen)
 	return root
 
 
-static func field_material(field: Texture2D, camera: Dictionary) -> ShaderMaterial:
+static func field_material(field: Texture2D, camera: Dictionary, hollow := false) -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = FIELD_SHADER
+	shader.code = FIELD_SHADER.replace(SOLID, HOLLOW).replace("canvas_item;", "canvas_item;\nrender_mode blend_premul_alpha;\nuniform vec4 front = vec4(0.0);\nuniform sampler2D before : filter_linear;") if hollow else FIELD_SHADER
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("field", field)
