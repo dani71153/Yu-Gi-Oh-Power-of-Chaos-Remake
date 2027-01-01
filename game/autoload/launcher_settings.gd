@@ -170,6 +170,10 @@ var prize_new_first := false
 ## uno en la lista (RivalDecks.enabled).
 const RIVAL_DECKS := ["original", "mixed", "new", "custom"]
 var rival_decks := "original"
+## Kaiba: los mazos que usa la IA. Los del juego, con su regla de siempre; todos y los del jugador, sin repetir el
+## ultimo; o los marcados uno a uno en su estanteria (scenes/rival_cases/cases_data.gd).
+const KAIBA_DECKS := ["original", "mixed", "custom"]
+var kaiba_decks := "original"
 var rival_hidden := false   # la lista no enseña las cartas de un deck hasta enfrentarlo
 ## Yugi: ventajas de la CPU original que se quitan (docs/TRAMPAS_DE_LA_CPU.md).
 var fair_shuffle := false   # no sube las piezas de Exodia al barajar
@@ -340,6 +344,8 @@ func reload_preferences() -> void:
 	prize_new_first = bool(config.get_value("launcher", "prize_new_first", false))
 	rival_decks = str(config.get_value("launcher", "rival_decks", "original"))
 	if rival_decks not in RIVAL_DECKS: rival_decks = "original"
+	kaiba_decks = str(config.get_value("launcher", "kaiba_decks", "original"))
+	if kaiba_decks not in KAIBA_DECKS: kaiba_decks = "original"
 	fair_shuffle = bool(config.get_value("launcher", "fair_shuffle", false))
 	fair_hand = bool(config.get_value("launcher", "fair_hand", false))
 	fair_blind = bool(config.get_value("launcher", "fair_blind", false))
@@ -478,6 +484,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "loss_cards", loss_cards)
 	config.set_value("launcher", "prize_new_first", prize_new_first)
 	config.set_value("launcher", "rival_decks", rival_decks)
+	config.set_value("launcher", "kaiba_decks", kaiba_decks)
 	config.set_value("launcher", "fair_shuffle", fair_shuffle)
 	config.set_value("launcher", "fair_hand", fair_hand)
 	config.set_value("launcher", "fair_blind", fair_blind)

@@ -105,7 +105,7 @@ const DECKS := {
 	"kaiba_deck": ["Contra el mazo", "Deck attack", "Gegen das Deck", "Contre le deck", "Contro il deck", "デッキ破壊"],
 	"kaiba_blueeyes": ["Ojos Azules", "Blue-Eyes", "Blauäugig", "Yeux Bleus", "Occhi Blu", "青眼"],
 	"kaiba_inifu": ["Enjambre", "Swarm", "Schwarm", "Essaim", "Sciame", "速攻"],
-	"kaiba_dragon": ["Dragón de barril", "Barrel Dragon", "Barrel Dragon", "Barrel Dragon", "Barrel Dragon", "リボルバー・ドラゴン"],
+	"kaiba_dragon": ["Barrel Dragon", "Barrel Dragon", "Barrel Dragon", "Barrel Dragon", "Barrel Dragon", "リボルバー・ドラゴン"],
 	"kaiba_k": ["Kaiba difícil 1", "Hard Kaiba 1", "Schwerer Kaiba 1", "Kaiba difficile 1", "Kaiba difficile 1", "上級海馬1"],
 	"kaiba_kk": ["Kaiba difícil 2", "Hard Kaiba 2", "Schwerer Kaiba 2", "Kaiba difficile 2", "Kaiba difficile 2", "上級海馬2"],
 	"kaiba_kkk": ["Kaiba difícil 3", "Hard Kaiba 3", "Schwerer Kaiba 3", "Kaiba difficile 3", "Kaiba difficile 3", "上級海馬3"],

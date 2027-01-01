@@ -6,6 +6,7 @@ extends RefCounted
 ##   beaten   mazos del rival ya vencidos, para pagar su primera vez y poder completarlos
 ## La coleccion es la de siempre, comun a los juegos. Con «Tienda» en No, nada de esto se usa.
 
+const Rivals := preload("res://scenes/rival_cases/cases_data.gd")
 const LIMITS := preload("res://core/native_card_limits.gd")
 const GAME := "kaiba"
 ## Precios por rango: lo decide la propia carta (ataque, nivel y efecto); las limitadas a una copia, el mas alto.
@@ -168,7 +169,8 @@ static func pay_duel(result: int, life: int, surrendered: bool, rival_deck: Stri
 	var times := LauncherSettings.shop_credits
 	_note({1: "win", 2: "lose", 3: "draw"}.get(result, "draw"), (WIN if result == 1 else LOSS) * times)
 	if result != 1: return
-	var key := rival_deck.get_file().get_basename()
+	# Los mazos que se inventa el jugador no cuentan: crear uno tras otro daria la prima cada vez.
+	var key := rival_deck.get_file().get_basename() if not Rivals.is_mine(rival_deck) else ""
 	var beaten: Array = data()["beaten"]
 	if key != "" and key not in beaten:
 		beaten.append(key)

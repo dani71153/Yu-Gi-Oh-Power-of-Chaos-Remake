@@ -20,6 +20,8 @@ class WindowShortcuts:
 var _window_shortcuts := WindowShortcuts.new()
 var _mobile_pointer: CanvasLayer
 
+## Los mazos de la IA de Kaiba y los que le haga el jugador.
+const RivalDecksKaiba := preload("res://scenes/rival_cases/cases_data.gd")
 const DUEL_VIEWER_PATH := "res://scenes/duel/replay_viewer.gd"
 const NORMAL_DUEL_PATH := "res://scenes/duel/normal_duel.gd"
 const JOEY_NORMAL_DUEL_PATH := "res://scenes/duel/joey_native_normal.gd"
@@ -35,6 +37,7 @@ var rival_deck := ""
 ## Al volver del editor de decks del Rival, el launcher abre su lista con este deck elegido.
 var rival_list_open := false
 var rival_list_key := ""
+var rival_list_game := "yugi"
 ## Modo del duelo (DAT_005af778, 0x437f40): 0 duelo normal, 1 torneo (match al mejor de 3).
 var duel_mode := 0
 ## Match: duelo actual 1..3 (DAT_005af76b), resultado de cada duelo (DAT_005af768[]: 1 gana el
@@ -293,10 +296,17 @@ func open_rival_deck_editor(key: String, deck_name: String, contents: Dictionary
 	goto(load("res://scenes/deck_editor/rival_deck_editor.gd").new(key, deck_name, contents, importing))
 
 
+## Lo mismo para un deck de la IA de Kaiba.
+func open_kaiba_rival_deck_editor(key: String, deck_name: String, contents: Dictionary, importing := false) -> void:
+	current_game = "kaiba"
+	goto(load("res://scenes/deck_editor/rival_deck_editor_kaiba.gd").new(key, deck_name, contents, importing))
+
+
 ## Vuelve a la lista de decks del Rival con `key` elegido.
-func return_to_rival_decks(key: String) -> void:
+func return_to_rival_decks(key: String, game := "yugi") -> void:
 	rival_list_open = true
 	rival_list_key = key
+	rival_list_game = game
 	Audio.stop_music()
 	open_launcher()
 
@@ -410,11 +420,12 @@ func _prepare_normal_duel_script(game: String) -> void:
 		_duel_script_requests[path] = thread
 
 
-## Duelo contra un deck concreto de la IA de Yugi (lista de decks del launcher).
+## Duelo contra un deck concreto de la IA de Yugi o de Kaiba (lista de decks del launcher).
 func challenge_rival(key: String, launcher_cover: CanvasLayer = null) -> void:
-	SaveData.ensure_game("yugi")
+	var game := "kaiba" if RivalDecksKaiba.owns(key) else "yugi"
+	SaveData.ensure_game(game)
 	Audio.stop_music()
-	start_normal_duel("yugi", 0, key)
+	start_normal_duel(game, 0, key)
 	if launcher_cover != null:
 		await get_tree().process_frame
 		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
@@ -496,6 +507,7 @@ func record_duel_result(result: int) -> void:
 		return
 	match_results[match_duel - 1] = result
 	if current_game == "yugi" and duel_mode != 3: RivalDecks.mark_seen(rival_deck)
+	if current_game == "kaiba": RivalDecksKaiba.mark_seen(rival_deck)
 	if duel_mode != 1:
 		match_outcome = result
 		return
@@ -550,7 +562,11 @@ func choose_rival_deck(game: String) -> String:
 	var last := int(stats.get("streak_last", 0))
 	var run := int(stats.get("streak", 0))
 	if game == "kaiba":
-		return RivalDeckChoice.kaiba(pct, last, run, has_previous_cards(game), func(): return UiRandom.draw())
+		var usual := RivalDeckChoice.kaiba(pct, last, run, has_previous_cards(game), func(): return UiRandom.draw())
+		if LauncherSettings.kaiba_decks == "original": return usual
+		var kept: Dictionary = SaveData.data.get_or_add("launcher", {})
+		kept["last_rival_deck_kaiba"] = RivalDecksKaiba.choose(usual, str(kept.get("last_rival_deck_kaiba", "")), func(): return UiRandom.draw())
+		return kept["last_rival_deck_kaiba"]
 	if game == "joey":
 		return RivalDeckChoice.joey(int(stats.get("level", 0)) & 255, joey_full_cards(), func(): return UiRandom.draw())
 	var suffix := ""

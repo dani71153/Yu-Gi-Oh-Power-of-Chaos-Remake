@@ -331,7 +331,7 @@ func _ready() -> void:
 		# empieza nula, asi que el panel muestra el reverso y la bolsa no lleva marco.
 		_focus = "none"
 		_show_detail({})
-	if not _swap:
+	if not _swap and _has_shop():
 		var shop := preload("res://scenes/shop/shop_entry.gd").make(game, "deck", func() -> bool: return _modal == null and _grab == 0 and not _to_shop, _open_shop)
 		if shop != null: add_child(shop)
 	_cursor.z_index = 4000
@@ -1427,6 +1427,11 @@ func _persist_edit(deck: Dictionary) -> void:
 		return
 	SaveData.set_edited_deck(game, deck.duplicate(true), _deck_valid(deck))
 	_save_edit(false)
+
+
+## Los editores de mazos del rival no llevan la entrada a la tienda.
+func _has_shop() -> bool:
+	return true
 
 
 ## Kaiba: a la tienda y de vuelta. El mazo a medias ya esta guardado como borrador, asi que puede no ser valido.

@@ -3,7 +3,7 @@ extends RefCounted
 ## CanvasItem, para servir igual dentro de _draw que en los pinceles de las animaciones (shop_brush.gd).
 ## Medidas en unidades de la pantalla de 800x600.
 
-const FILE := "res://assets/shop/%s.webp"
+const FILE := "res://assets/%s/%s.webp"
 const SCALE := 3.0                       # pixeles por unidad de las laminas (tools/shop_kaiba.py)
 const PAD := 14.0                        # margen de las ventanas panel_*
 ## Piezas de parts.webp, en unidades; las mismas de PARTS en tools/shop_kaiba.py.
@@ -41,15 +41,16 @@ static func face(weight := 600) -> Font:
 	return _faces[weight]
 
 
-static func sheet(name: String) -> Texture2D:
-	if not _sheets.has(name):
+static func sheet(name: String, folder := "shop") -> Texture2D:
+	var path := FILE % [folder, name]
+	if not _sheets.has(path):
 		var image := Image.new()
-		if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(FILE % name)) != OK:
-			push_error("No se pudo cargar %s" % (FILE % name))
+		if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+			push_error("No se pudo cargar %s" % path)
 			return null
 		image.generate_mipmaps()
-		_sheets[name] = ImageTexture.create_from_image(image)
-	return _sheets[name]
+		_sheets[path] = ImageTexture.create_from_image(image)
+	return _sheets[path]
 
 
 static func release() -> void:

@@ -30,6 +30,7 @@ var _phase_bar: Node2D = null
 var _turn_shown := 0
 ## Teclas de las fichas BP, M2 y EP (F1-F4 ya mueven el cursor de teclado del original).
 const PHASE_KEYS := {3: KEY_B, 4: KEY_2, 5: KEY_E}
+const RivalDecksKaiba := preload("res://scenes/rival_cases/cases_data.gd")
 const IDLE_RUSH := 8   # pasos del motor por tic mientras una maquina de Kaiba lo espera
 ## Ficha pedida por teclado, pendiente del siguiente paso del motor; -1 = ninguna.
 var _phase_key := -1
@@ -256,6 +257,9 @@ func _show_resume_error() -> void:
 
 
 func _read_deck_json(path: String) -> Variant:
+	if RivalDecksKaiba.is_mine(path):
+		var made := RivalDecksKaiba.deck(path)
+		return null if made.is_empty() else made
 	if RivalDecks.is_mine(path) or RivalDecks.is_new(path):
 		var own := RivalDecks.deck(path)
 		return null if own.is_empty() else own

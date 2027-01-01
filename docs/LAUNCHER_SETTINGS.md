@@ -246,6 +246,9 @@ esquina superior; el selector redundante del panel se ha retirado.
   mar, bosque, Exodia y quemadura, con cartas del propio juego de Yugi
   (`rival_deck_choice.gd`). La dificultad sigue subiendo o bajando con la colección y la
   racha, como en el original. Un match conserva el mismo deck.
+- **Decks de Kaiba** (solo Kaiba): Originales, con la regla del juego; Variados, que mezcla los suyos y los
+  tuyos sin repetir el último; o Elegidos, los que tengan puesto «En juego» en sus maletines. Los que
+  llevan cartas del juego de Yugi siguen esperando a que tengas cartas de otro juego.
 - **Piezas de Exodia** (solo Yugi), **Tu mano** (solo Kaiba), **Cartas boca abajo** y **Card
   Destruction** (Yugi y Kaiba): quitan por separado las
   [trampas de la CPU original](TRAMPAS_DE_LA_CPU.md). Vienen como en el original. Se fijan al empezar cada duelo, se guardan con él y con su repetición, y no se
@@ -259,7 +262,8 @@ esquina superior; el selector redundante del panel se ha retirado.
   y hace la que mejor acaba. Su turno dura de uno a tres segundos más, con la mesa en marcha. Juega siempre limpio: los tres ajustes
   anteriores quedan en su versión justa mientras está puesta
   ([cómo funciona](TRAMPAS_DE_LA_CPU.md#kaiba-estratega)).
-- **Sus decks** (solo Yugi): abre la lista de decks del Rival (`rival_decks_screen.gd`).
+- **Sus decks**: abre la lista de decks del Rival. En Yugi, `rival_decks_screen.gd`; en Kaiba, los
+  maletines (`cases_kaiba.gd`).
 
 ## Decks del Rival
 
@@ -276,6 +280,17 @@ entra en juego hasta tener entre 40 y 80 cartas.
 
 Todo se guarda en `rival_decks.json`, junto a la partida. Teclado: arriba/abajo eligen deck,
 Enter lo pone en juego o lo quita, izquierda/derecha recorren los botones y Escape cierra.
+
+### Los maletines de Kaiba
+
+Cada deck es un maletín de la sala de mazos de Kaiba Corporation: sus 19 decks y los del jugador,
+en las pestañas Todos, Originales y Tuyos. Al elegir uno se abre y enseña sus cartas en la espuma,
+con su dificultad, su carta estrella y cómo juega. Hace lo mismo que la lista de Yugi: En juego,
+Retar, Duplicar y editar, Nuevo, Importar, Editar, Borrar y *Ocultar hasta enfrentarlo*. El editor
+(`rival_deck_editor_kaiba.gd`) deja usar todas las cartas de Kaiba y no toca la colección.
+
+Se guarda aparte, en `rival_decks_kaiba.json`. Ganar a un deck hecho por el jugador paga los
+créditos normales de la tienda, pero no el premio de la primera victoria.
 
 ## Guardado y controles
 
