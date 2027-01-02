@@ -93,7 +93,9 @@ README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launch
                       "docs/images/effect-change-of-heart.webp", "docs/images/attack-blue-eyes.webp",
                       "docs/images/attack-dark-magician.webp", "docs/images/attack-graveyard-light.webp"} | {
     f"docs/images/effect-{name}.webp" for name in ("exodia", "kuriboh", "reaper", "armed-ninja", "trap-master",
-                                                  "stern-mystic", "man-eater-bug", "hane-hane", "wall-of-illusion")}
+                                                  "stern-mystic", "man-eater-bug", "hane-hane", "wall-of-illusion")} | {
+    f"docs/images/kaiba-{name}" for name in ("logo.webp", "duel.jpg", "tables.jpg", "fields.jpg", "windows-en.jpg", "windows-es.jpg", "attack-blue-eyes.webp",
+                                             "attack-battle-ox.webp", "mirror-force.webp", "table-break.webp")}
 
 
 def allowed(relative: Path) -> bool:

@@ -6,7 +6,7 @@
 
 [English](README.md) | **Español**
 
-**Millennium Awakening** es un proyecto de fans no oficial: un fork de [Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake), de **Johanfer12**, que moderniza los duelos de **Yugi the Destiny**: mesa en perspectiva, mano en abanico, efectos propios para las magias y trampas, menús y cartas en alta definición, y rivales con más variedad. Las reglas son las del motor original y la presentación clásica sigue disponible en los ajustes.
+**Millennium Awakening** es un proyecto de fans no oficial: un fork de [Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake), de **Johanfer12**, que moderniza los duelos de **Yugi the Destiny**: mesa en perspectiva, mano en abanico, efectos propios para las magias y trampas, menús y cartas en alta definición, y rivales con más variedad. También moderniza los de **Kaiba the Revenge**, con un estilo propio: [Azure Protocol](#kaiba-the-revenge-azure-protocol). Las reglas son las del motor original y la presentación clásica sigue disponible en los ajustes.
 
 ![Un duelo con la mesa egipcia: las cartas de la mano que se pueden jugar están marcadas](docs/images/duel-table.jpg)
 
@@ -18,7 +18,7 @@
 
 ## Qué añade este fork
 
-Todo lo de esta sección es para los duelos de **Yugi**. Kaiba y Joey se mantienen como en el proyecto original.
+Todo lo de esta sección es para los duelos de **Yugi**. Los de **Kaiba** tienen [su propia sección](#kaiba-the-revenge-azure-protocol), y Joey se mantiene como en el proyecto original.
 
 ### Míralo en acción
 
@@ -128,6 +128,52 @@ Después se activan en **General → Texturas** y **General → Cartas**, dentro
 
 Cada opción se cambia en el **engranaje** del launcher. La [guía de ajustes](docs/LAUNCHER_SETTINGS.md) las explica una por una.
 
+## Kaiba the Revenge: Azure Protocol
+
+<p align="center">
+  <img src="docs/images/kaiba-logo.webp" width="720" alt="Logo de Yu-Gi-Oh! Power of Chaos, Kaiba the Revenge: Azure Protocol">
+</p>
+
+Los duelos de **Kaiba** tienen su propio estilo, **Azure Protocol**: metal, hologramas y la maquinaria de Kaiba Corporation. Las reglas son las del motor original y, como en Yugi, puedes volver a la presentación clásica en los ajustes.
+
+![Un duelo de Kaiba con Molten Destruction: lava bajo el campo, hundido entre los bordes de metal de la mesa](docs/images/kaiba-duel.jpg)
+
+La cámara inclinada, la mano en abanico, los editores, los menús de carta y las ayudas a la vista también funcionan aquí, con los colores de Kaiba.
+
+### Máquinas, armas y hologramas
+
+| Dragón Blanco de Ojos Azules | Battle Ox |
+|---|---|
+| ![Ojos Azules sale de su carta y dispara un chorro blanco](docs/images/kaiba-attack-blue-eyes.webp) | ![Battle Ox sale en 3D, levanta la carta rival y la parte con su hacha](docs/images/kaiba-attack-battle-ox.webp) |
+| **Fuerza de Espejo** | **Un golpe a la mesa** |
+| ![Unas torretas salen de la mesa y disparan a los monstruos que atacan](docs/images/kaiba-mirror-force.webp) | ![El suelo se agrieta y deja ver la maquinaria en marcha](docs/images/kaiba-table-break.webp) |
+
+- **Las 141 magias y trampas de Kaiba tienen animación.** Brazos, torretas, grúas y prensas salen del suelo, hacen su trabajo y se retiran.
+- **Los 322 monstruos atacan en 3D**, con un arma propia o de su familia. Si un equipo o un campo los hace más fuertes, sale a pelear el campeón de su familia o el propio monstruo.
+- **72 monstruos de efecto** enseñan lo que hacen en la mesa.
+- **A tu ritmo:** las magias, las trampas y los ataques pueden verse completos, cortos o automáticos, o quedarse con el estilo original.
+
+### Seis mesas en 3D
+El campo está hundido entre los bordes, y cuando bajan los LP la mesa se rompe y enseña lo que lleva dentro. De izquierda a derecha: Torre KC, Arena KC y Mundo virtual; abajo, Estación orbital, Cubo cuántico y Limpio. La mesa original también se puede elegir.
+
+![Las seis mesas de Kaiba con el mismo duelo](docs/images/kaiba-tables.jpg)
+
+### Doce campos que responden a las cartas
+Cada magia de campo trae su propio paisaje bajo la mesa. Mientras dura, el terreno reacciona a los monstruos que ganan fuerza, a los ataques, a las casillas que se vacían y a los golpes que agrietan la mesa.
+
+![Los doce campos de Kaiba](docs/images/kaiba-fields.jpg)
+
+Por filas: Umi, Forest, Molten Destruction, Umiiruka, Sogen, Gaia Power, Wasteland, Mountain, Yami, Mystic Plasma Zone, Luminous Spark y Rising Air Current.
+
+### La tienda y los maletines
+- **Tienda de cartas:** cada duelo paga créditos. Con ellos compras la carta que quieras o completas un mazo entero; también puedes apuntar las que deseas y vender las copias que te sobran.
+- **Maletines:** los 19 decks de Kaiba, con su dificultad y su carta estrella. Elige cuáles entran en juego, reta al que quieras o crea los tuyos.
+
+![La tienda de cartas y los maletines con los decks del rival](docs/images/kaiba-windows-es.jpg)
+
+### Un Kaiba que piensa
+Con la IA **Estratega**, Kaiba ensaya varias jugadas antes de decidir y se queda con la que mejor le sale, sin mirar tu mano ni tus cartas tapadas. En nuestras pruebas contra rivales automáticos, con los mismos repartos, ganó 213 de 418 duelos; la IA de siempre, 126.
+
 ## Lo que viene del proyecto original
 
 - **Tres juegos en un launcher:** Yugi the Destiny, Kaiba the Revenge y Joey the Passion.
@@ -136,7 +182,7 @@ Cada opción se cambia en el **engranaje** del launcher. La [guía de ajustes](d
 - **Packs de recursos** `.zip`, doblajes, mazos y repeticiones. [Guía de packs](docs/CUSTOM_PACKS.md)
 - **Seis idiomas** en el launcher.
 
-Este fork se prueba en Windows con Yugi. Android, LAN, Kaiba y Joey no se han comprobado aquí con juegos reales. La sincronización con Google Drive necesita credenciales que no se publican, así que no funciona al ejecutar desde el código.
+Este fork se prueba en Windows con Yugi y Kaiba. Android, LAN y Joey no se han comprobado aquí con juegos reales. La sincronización con Google Drive necesita credenciales que no se publican, así que no funciona al ejecutar desde el código.
 
 ---
 
@@ -172,6 +218,6 @@ Si el fallo es de los duelos modernos, escríbelo en [este fork](https://github.
 ## Créditos y licencias
 
 - **Basado en [Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake) de Johanfer12** y sus colaboradores: suyos son el motor, el launcher, el importador y la versión para Android.
-- **Duelos modernos de Yugi:** [dani71153](https://github.com/dani71153).
+- **Duelos modernos de Yugi y Kaiba:** [dani71153](https://github.com/dani71153).
 - **Licencias:** las herramientas listadas en [NOTICE](NOTICE) se ofrecen bajo [Apache-2.0](LICENSES/Apache-2.0.txt). El resto del código del proyecto original no indica licencia. Los componentes de terceros conservan las suyas: consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **Proyecto no oficial**, sin afiliación ni respaldo de los titulares de Yu-Gi-Oh! ni de los juegos originales. Las cartas y los personajes que aparecen en las capturas pertenecen a sus titulares.
