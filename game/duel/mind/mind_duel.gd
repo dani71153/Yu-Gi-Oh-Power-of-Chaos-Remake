@@ -6,8 +6,8 @@ extends "res://duel/mind/mind_base.gd"
 const Job := preload("res://duel/mind/mind_job.gd")
 const Sim := preload("res://duel/mind/mind_sim.gd")
 
-var threads := 2                # 0 = pensar de golpe (pruebas)
-var rounds := [[0, 2], [5, 2], [3, 4], [2, 4]]   # mind_job.gd
+var threads := clampi(OS.get_processor_count() / 3, 2, 4)   # 0 = pensar de golpe (pruebas)
+var budget := 120               # ensayos por decisión, como mucho
 var limit_ms := {SPELL: 1200, SUMMON: 1500, POSITIONS: 800, ATTACK: 800, RESPONSE: 800}
 var turn_ms := 3000             # lo que puede pensar en un turno entero; después, lo justo
 var least_ms := 150
@@ -71,7 +71,7 @@ func _think(kind: int, key: int) -> void:
 	_job.photo = Sim.photo(self, _names)
 	_job.seed_value = key ^ m.u16(0xa133f0)
 	_job.limit_ms = clampi(turn_ms - _spent, least_ms, limit_ms[kind])
-	_job.rounds = rounds
+	_job.budget = budget
 	_job.start(threads)
 
 

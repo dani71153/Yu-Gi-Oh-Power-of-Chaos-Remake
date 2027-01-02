@@ -41,6 +41,7 @@ static func photo(duel: Duel, names: PackedStringArray) -> Dictionary:
 		values[key] = v.duplicate(true) if v is Array or v is Dictionary else v
 	return {"bytes": duel.m.bytes.duplicate(), "stack": duel.m._stack_top, "values": values,
 		"quiet": duel.get("_quiet") == true, "casting": duel.get("_casting") == true,
+		"aim": [duel.get("_aim"), duel.get("_spare")] if duel.get("_aim") is Array else [[], []],
 		"arities": duel._original_arities, "cards": duel.cards}
 
 
@@ -71,6 +72,9 @@ func restore(from: Dictionary) -> void:
 	_changing = false
 	_quiet = from.quiet
 	_casting = from.casting
+	_aim = from.get("aim", [[], []])[0].duplicate()
+	_spare = from.get("aim", [[], []])[1].duplicate()
+	_choosing = false
 	_cast_key = 0
 	_bot_step = 0
 	# Los dos lados sin persona: el turno de la CPU es el estado 8 de una partida normal y el 2 aquí.
@@ -176,6 +180,8 @@ func rehearse(from: Dictionary, play: Dictionary, seed_value: int) -> float:
 			list_gone()
 		if m.u8(0xa16180) != 2 or not unported_calls.is_empty():
 			break
+	if frames >= FRAME_LIMIT:
+		return 0.0   # la mesa se queda esperando: esa jugada, nunca
 	if m.u8(0xa16180) != 2 or m.u16(DuelMem.pl(0)) == 0 or m.u16(CPU) == 0:
 		match winner():
 			# Ganar antes vale un poco más, y perder más tarde también.
@@ -195,6 +201,31 @@ func _known() -> Dictionary:
 		_memo_stamp = mem.stamp
 		_memo_turn = turn
 	return _memo
+
+
+## Cuántas copias de cada carta hay boca arriba. [activas de p0, de p1, monstruos de p0, de p1]:
+## el motor lo pregunta cientos de veces por turno, casi siempre de cartas que no están.
+func _in_play() -> Array:
+	var known := _known()
+	var faces: Array = known.get(0, [])
+	if not faces.is_empty():
+		return faces
+	faces = [{}, {}, {}, {}]
+	for p in 2:
+		for z in 11:
+			var zone := DuelMem.zone(p, z)
+			var index := m.u16(zone) & 0xfff
+			if index == 0 or (m.u8(zone + 6) & 2) == 0:
+				continue
+			var id := f401a70(index) & 0xffff
+			if z < 5:
+				faces[2 + p][id] = faces[2 + p].get(id, 0) + 1
+			if (m.u8(zone + 0x8f) & 4) != 0 or (ctype(index) >= 0x15 and (m.u8(zone + 0x90) & 1) != 0):
+				continue
+			if (z < 5) == (ctype(f401ad0(id)) < 0x15):
+				faces[p][id] = faces[p].get(id, 0) + 1
+	known[0] = faces
+	return faces
 
 
 ## ATK y DEF de verdad, con equipos y campo: [u16 +0, u8 +2, ATK, DEF].
@@ -228,13 +259,24 @@ func f547c80(p: int, z: int) -> int:
 
 
 func f542f30(p: int, card_id: int) -> int:
+	return _in_play()[p & 1].get(card_id & 0xffff, 0)
+
+
+func f543010(p: int, card_id: int) -> int:
+	return _in_play()[2 + (p & 1)].get(card_id & 0xffff, 0)
+
+
+## Activar una magia: lo primero es tenerla, en la mano o colocada.
+func f580370(id: int) -> int:
 	var known := _known()
-	var key := 0x20000 | ((p & 1) << 16 << 4) | (card_id & 0xffff)
-	var count: int = known.get(key, -1)
-	if count < 0:
-		count = super(p, card_id)
-		known[key] = count
-	return count
+	var owned: Dictionary = known.get(1, {})
+	if owned.is_empty():
+		for i in m.u8(CPU + DuelMem.P_HAND_N):
+			owned[f401a70(m.u16(CPU + DuelMem.P_HAND + i * 4) & 0xfff) & 0xffff] = true
+		for z in range(5, 10):
+			owned[f401a70(m.u16(DuelMem.zone(1, z)) & 0xfff) & 0xffff] = true
+		known[1] = owned
+	return super(id) if owned.has(id & 0xffff) else 0
 
 
 func f571810(p: int, z: int, a3: int) -> int:
@@ -429,7 +471,38 @@ func _spell_choices(from: Dictionary, out: Array[Dictionary]) -> void:
 		var id := f401a70(index) & 0xffff
 		if _cast(id):
 			found.append({"kind": SPELL, "cast": id})
+			restore(from)
+			for at in _targets(index):
+				found.append({"kind": SPELL, "cast": id, "at": at})
 		restore(from)
 	if not found.is_empty():
 		out.append({"kind": SPELL, "cast": -1})
 		out.append_array(found)
+
+
+## A quién puede apuntar una magia, si hay varios: del rival los que más pegan y una carta tapada;
+## de los suyos, los dos mejores.
+func _targets(index: int) -> Array:
+	var row := f56e540(index)
+	if row < 0 or effect_column(row, 0x8) == 0 or effect_column(row, 0x14) == 0:
+		return []
+	var effect := m.local(20)
+	m.clear(effect, 20)
+	m.set_u16(effect, index)
+	m.set_u32(effect + 2, 0xb1)
+	var out := []
+	for p in 2:
+		var found := []      # [valor, zona]
+		var covered := false
+		for z in 11:
+			if (m.u32(DuelMem.zone(p, z)) & 0xfff) == 0 or f56e5b0(effect, p, z) == 0:
+				continue
+			if z > 4 and (m.u8(DuelMem.zone(p, z) + 6) & 2) == 0:
+				if covered:
+					continue
+				covered = true
+			found.append([_seen_atk(z) if p == 0 and z < 5 else _card_worth(p, 0 if z < 5 else 5, z), z])
+		found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for pair: Array in found.slice(0, 3 if p == 0 else 2):
+			out.append([p, pair[1]])
+	return out if out.size() > 1 else []

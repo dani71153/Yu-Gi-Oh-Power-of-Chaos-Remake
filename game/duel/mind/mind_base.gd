@@ -3,6 +3,7 @@ extends Duel
 ## monstruos cambian de posición y quién ataca a quién. Sin jugada (o si la mesa ya no es la misma) decide como siempre.
 ## Lo heredan el duelo de ensayo (mind_sim.gd) y el de verdad (mind_duel.gd).
 
+const Finish := preload("res://duel/mind/mind_finish.gd")
 const SUMMON := 1
 const POSITIONS := 2
 const ATTACK := 3
@@ -14,7 +15,7 @@ const CPU := 0xa12698           # bloque del jugador 1
 ##   SUMMON     {"hand": i, "tributes": [zonas], "attack": bool}; "hand" -1 = no invocar
 ##   POSITIONS  {"change": [zonas]}
 ##   ATTACK     {"from": zona, "to": zona}; "to" -1 = directo; "from" -1 = no atacar más
-##   SPELL      {"cast": id de la magia}; "cast" -1 = guardarlas todas por ahora
+##   SPELL      {"cast": id de la magia, "at": [jugador, zona]}; "at" es opcional y "cast" -1 = guardarlas todas por ahora
 ##   RESPONSE   {"zone": zona de la trampa}; "zone" -1 = no responder
 var plan := {}
 var plan_key := 0               # la mesa para la que se pensó (table_key)
@@ -23,6 +24,12 @@ var _changing := false
 var _quiet := false             # guarda sus magias hasta la siguiente decisión, como mucho este turno
 var _cast_key := 0
 var _casting := false           # la magia elegida está saliendo de la mano
+var _aim := []                  # [magia, jugador, zona]: a quién apunta la que está saliendo
+var _spare := []                # el objetivo que habría elegido la IA de siempre, por si hacen falta dos
+var _choosing := false          # ahora mismo elige carta la CPU
+var _asked := []                # lo último que le pidieron elegir
+var _tries := 0
+var _picked := false
 
 
 ## Qué toca decidir en este fotograma, o 0.
@@ -149,8 +156,11 @@ func _ai_spells() -> int:
 
 ## Si no sale, o la mesa sigue igual después de sacarla, decide la IA de siempre: nunca en bucle.
 func _cast_planned() -> void:
+	_aim = [int(plan["cast"])] + plan["at"] if plan.has("at") else []
+	_spare = []
 	if _cast_key == plan_key or not _cast(int(plan["cast"])):
 		plan = {"kind": SPELL, "base": true}
+		_aim = []
 	_cast_key = plan_key
 
 
@@ -207,9 +217,15 @@ func f583840() -> int:
 	if m.u8(0xa1343d) != 1:
 		_changing = false
 		return super()
-	if m.u8(0xa1343a) == 0 and _planned(POSITIONS):
-		_changes = plan.change.duplicate()
-		_changing = true
+	if m.u8(0xa1343a) == 0:
+		if _planned(POSITIONS):
+			_changes = plan.change.duplicate()
+			_changing = true
+		else:
+			var line := Finish.attacks(self, true)
+			if not line.is_empty():   # puede ganar ya: los que hacen falta, en ataque, y nadie a cubierto
+				_changes = line.map(func(blow: Array) -> int: return blow[0]).filter(func(z: int) -> bool: return (m.u8(DuelMem.zone(1, z) + 6) & 1) != 0)
+				_changing = true
 	if not _changing:
 		return super()
 	if _changes.is_empty():
@@ -228,13 +244,96 @@ func f583840() -> int:
 
 ## El ataque elegido, en el formato de FUN_0057e540.
 func f57eb90(flip: int) -> int:
-	if flip != 0 or m.u8(0xa13439) != 4 or not _planned(ATTACK):
+	if flip != 0 or m.u8(0xa13439) != 4:
 		return super(flip)
-	var from := int(plan.from)
-	if from < 0:
-		return 0
-	var to := int(plan.to)
+	var from := -1
+	var to := -1
+	if _planned(ATTACK):
+		from = int(plan.from)
+		to = int(plan.to)
+		if from < 0:
+			return 0
+	else:
+		var line := Finish.attacks(self, false) if f5431b0(0) != 0 else []
+		if line.is_empty():
+			return super(flip)
+		from = line[0][0]
+		to = line[0][1]
 	m.set_u16(0xa1344c, (from << 4) | (6 if to < 0 else 0xc | (to << 7)))
 	m.set_u16(0xa1344e, 0)
 	m.set_u16(0xa13450, 0)
 	return 1
+
+
+# --- A quién apuntan sus cartas ---------------------------------------------------------------
+
+## Los efectos encadenados eligen aquí su objetivo.
+func f53c2a0() -> int:
+	_choosing = (m.u8(0xa15e80 + m.u8(0xa15fcf) * 0x14 + 2) & 1) != 0
+	var busy := super()
+	_choosing = false
+	return busy
+
+
+## Apunta el objetivo de un efecto. Si la jugada decía otro y vale, ese.
+func f564ef0(e: int, p: int, z: int) -> int:
+	if _choosing and not _aim.is_empty() and (f401a70(m.u16(e)) & 0xffff) == _aim[0] and (m.u8(e + 2) & 1) != 0:
+		if _spare.is_empty() and f56e5b0(e, _aim[1], _aim[2]) != 0 and f54f910(m.u16(e), _aim[1], _aim[2]) != 0:
+			_spare = [p, z]
+			p = _aim[1]
+			z = _aim[2]
+		elif not _spare.is_empty() and p == _aim[1] and z == _aim[2]:
+			p = _spare[0]   # pide dos y este ya está
+			z = _spare[1]
+	return super(e, p, z)
+
+
+## Algunas cartas del original solo saben preguntarle a una persona (Darkness Approaches y otras):
+## si son de la CPU elige ella, sin avisos ni clics.
+func f57a060(mask: int) -> int:
+	if not _choosing:
+		return super(mask)
+	# Lo que se puede elegir viene escrito para una persona: sus cartas son las de p0.
+	return int(_pick_card(((mask & 0xffff) << 16) | (mask >> 16), 1))
+
+
+func f579890() -> int:
+	return 1 if _choosing and _picked else super()
+
+
+func f5417e0(msg: int) -> int:
+	return 0 if _choosing else super(msg)
+
+
+## «Elige una carta», para el lado `who`: del otro, la más fuerte; de las suyas, la más floja. Si el
+## motor no la acepta, en el fotograma siguiente ofrece la que va detrás.
+func _pick_card(mask: int, who: int) -> bool:
+	var found := []
+	for p in 2:
+		for at: Array in [[0, 5], [5, 5], [10, 1], [11, m.u8(DuelMem.pl(p) + DuelMem.P_HAND_N)]]:
+			for i in at[1]:
+				if f579630(p, at[0], i, mask) != 0:
+					var worth := _card_worth(p, at[0], i)
+					if who == 1 and not _aim.is_empty() and p == _aim[1] and at[0] + i == _aim[2]:
+						worth = 1 << 20 if p != who else -(1 << 20)
+					found.append([worth if p == who else -worth, p, at[0], i])
+	_picked = not found.is_empty()
+	if not _picked:
+		return false
+	found.sort()
+	_tries = _tries + 1 if _asked == [mask, executed] else 0
+	_asked = [mask, executed]
+	var pick: Array = found[_tries % found.size()]
+	m.set_u32(0xa161a4, pick[1])
+	m.set_u32(0xa161a8, pick[2])
+	m.set_u32(0xa161ac, pick[3])
+	return true
+
+
+func _card_worth(p: int, place: int, i: int) -> int:
+	if place == 0:
+		return f547c60(p, i)
+	if place == 11:
+		var index := m.u16(DuelMem.pl(p) + DuelMem.P_HAND + i * 4) & 0xfff
+		return f445810(index) if ctype(index) < 0x15 else 1500
+	return 1500

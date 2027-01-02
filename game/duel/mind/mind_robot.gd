@@ -17,9 +17,6 @@ const HEAVY_STORM := 0x425
 var _bot_step := 0
 var _bot_from := 0
 var _bot_to := -1
-var _bot_asked := []            # lo último que le pidieron elegir
-var _bot_tries := 0
-var _bot_picked := false
 
 
 func f583cf0() -> int:
@@ -294,39 +291,10 @@ func f572340(p: int) -> int:
 
 # --- Cartas que hacen elegir al jugador (Share the Pain y otras) ------------------------------
 
-## «Elige una carta»: de Kaiba, la más fuerte; de las suyas, la más floja. Si el motor no la
-## acepta, en el fotograma siguiente ofrece la que va detrás.
 func f57a060(mask: int) -> int:
-	var found := []
-	for p in 2:
-		for at: Array in [[0, 5], [5, 5], [10, 1], [11, m.u8(DuelMem.pl(p) + DuelMem.P_HAND_N)]]:
-			for i in at[1]:
-				if f579630(p, at[0], i, mask) != 0:
-					found.append([_bot_wish(p, at[0], i), p, at[0], i])
-	_bot_picked = not found.is_empty()
-	if not _bot_picked:
-		return 0
-	found.sort()
-	_bot_tries = _bot_tries + 1 if _bot_asked == [mask, executed] else 0
-	_bot_asked = [mask, executed]
-	var pick: Array = found[_bot_tries % found.size()]
-	m.set_u32(0xa161a4, pick[1])
-	m.set_u32(0xa161a8, pick[2])
-	m.set_u32(0xa161ac, pick[3])
-	return 1
+	return super(mask) if _choosing else int(_pick_card(mask, 0))
 
 
 ## El clic sobre lo que acaba de elegir.
 func f579890() -> int:
-	return 1 if _bot_picked else super()
-
-
-## Lo primero que da, o quita, es lo de número más bajo.
-func _bot_wish(p: int, place: int, i: int) -> int:
-	var worth := 1500
-	if place == 0:
-		worth = f547c60(p, i)
-	elif place == 11:
-		var index := m.u16(DuelMem.pl(p) + DuelMem.P_HAND + i * 4) & 0xfff
-		worth = f445810(index) if ctype(index) < 0x15 else 1500
-	return worth if p == 0 else -worth
+	return 1 if _picked else super()

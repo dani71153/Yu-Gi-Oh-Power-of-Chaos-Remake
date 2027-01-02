@@ -161,21 +161,27 @@ También el orden de su propio mazo. Repite cada jugada con varios repartos dist
 todas. Sabe qué cartas te quedan entre todas las ocultas, pero no dónde está cada una. Mientras está
 puesta, los otros tres ajustes de trampas quedan en su versión justa.
 
+**A quién y cuándo.** También ensaya a qué carta apunta cada magia, y usa por su cuenta cartas que en el
+original solo sabían preguntarle a una persona, como *Darkness Approaches*. Y si con sus monstruos puede
+acabar el duelo ese turno, lo ve: los pone en ataque y golpea en el orden que hace falta. De un monstruo
+tuyo boca abajo no sabe la defensa; supone una corriente.
+
 Medido con sus 19 mazos contra dos robots que llevan monstruos, magias y trampas, uno con mazo fuerte y
 otro con mazo medio. Los duelos y los repartos son los mismos para las dos IA:
 
 | Rival | Usa bien sus cartas | Estratega |
 |---|---|---|
-| Robot fuerte (114 duelos, pensando el mismo tiempo que en la mesa) | gana el 28,9 % | gana el 51,8 % |
-| Robot medio (74 duelos) | gana el 35,1 % | gana el 44,6 % |
+| Robot fuerte (342 duelos) | gana el 27,8 % | gana el 50,0 % |
+| Robot medio (76 duelos) | gana el 40,8 % | gana el 55,3 % |
 
-Contra el robot fuerte, 27 derrotas pasan a victoria y 1 victoria, a derrota. Contra el medio la mejora
-es menor: 14 y 7. Un robot no es una persona: estas cifras comparan las dos IA, no dicen cuánto te
-costará a ti.
+Contra el robot fuerte, 83 derrotas pasan a victoria y 7 victorias, a derrota; contra el medio, 14 y 3.
+Son las cifras cuando le da tiempo a acabar todos los ensayos, como pasa en un procesador de gama media
+de 2022. En uno más lento prueba menos jugadas y se acerca más a la IA de siempre. Un robot no es una
+persona: estas cifras comparan las dos IA, no dicen cuánto te costará a ti.
 
 Lo que todavía no hace:
 
-- Decide qué magia usa y cuándo, pero a quién se la pone lo elige la IA mejorada de *Usa bien sus cartas*.
+- Piensa una decisión cada vez: no planea de antemano una cadena de varias cartas.
 - El rival de los ensayos conoce las trampas y magias más comunes, no todas.
 - No aprende de un duelo a otro, y su fuerza depende del mazo que le toque.
 
