@@ -41,7 +41,8 @@ func stir(_relief: Node2D, _paints: Array, _delta: float) -> void: pass
 var lives := false                 # si responde a las cartas
 var rug := ""                      # shader del suelo de una casilla: `rug_high` y `rug` (RUGS)
 var ends := 0.0                    # segundos que tarda en llenarse la casilla que se vacia
-var soak := 0                      # lo que entra en las grietas (duel_damage_armor_kaiba.gdshader): 1 agua, 2 lava
+var soak := 0                      # lo que entra en las grietas (duel_damage_armor_kaiba.gdshader): 1 agua, 2 lava, 3 niebla, 4 luz, 5 plasma
+var soak_tone := Color.WHITE       # y el color de las tres ultimas; al agua solo la tiñe
 var floats := Vector2.ZERO         # cuanto flota la carta que favorece: reposo y vaiven
 
 
@@ -59,6 +60,10 @@ func thud(_alive: Node2D, _at: Vector2, _weight: float) -> void: pass
 
 ## Una casilla se queda vacia; `at`, el centro de su hueco. El suelo (`rug`) ya empieza a llenarla.
 func fill(_alive: Node2D, _at: Vector3) -> void: pass
+
+
+## En cada fotograma, con el campo puesto: lo que va por su cuenta sobre la mesa.
+func live(_alive: Node2D, _delta: float) -> void: pass
 
 
 ## Lo que lleva, ademas del suelo, la casilla que se abre. `shape`, su hueco (HOLES).

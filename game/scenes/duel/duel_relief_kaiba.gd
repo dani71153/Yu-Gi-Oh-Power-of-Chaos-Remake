@@ -75,6 +75,15 @@ vec3 ringed(vec2 p) {              // la onda de esos golpes: hacia donde empuja
 	}
 	return sum;
 }
+float cleared(vec2 p) {            // el circulo que esos golpes abren en la niebla; se cierra solo
+	float most = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (blows[i].w <= 0.0) continue;
+		float reach = 330.0 * (1.0 - exp(-blows[i].z * 2.6));
+		most = max(most, blows[i].w * smoothstep(-70.0, 25.0, reach - distance(p, blows[i].xy)) * (1.0 - smoothstep(0.8, 2.3, blows[i].z)));
+	}
+	return most;
+}
 vec4 seen(vec3 p) {                // mesa -> espacio de la camara (90 grados)
 	vec3 q = to_screen * vec3(p.xy, 1.0) + up * p.z;
 	float far_ = eye.z > 0.0 ? q.z * eye.z * 0.01 / max(dot(vec3(to_screen[0].z, to_screen[1].z, to_screen[2].z), vec3(525.0, 300.0, 1.0)), 0.0001) : 10.0 - p.z * 0.01;
@@ -146,6 +155,7 @@ uniform sampler2DArray waves : filter_linear_mipmap, repeat_enable;   // altura 
 uniform float swell = 15.0;
 uniform float storm = 0.0;
 uniform float flash = 0.0;
+uniform float turned = 0.0;        // vueltas de mas que lleva el remolino
 uniform vec3 abyss : source_color;
 uniform vec3 body : source_color;
 uniform vec3 crest : source_color;
@@ -169,7 +179,7 @@ vec3 wave_soft(vec2 p, float size, float pace, float shift) {
 	vec2 uv = p / size;
 	return mix(texture(waves, vec3(uv, i)).rgb, texture(waves, vec3(uv, mod(i + 1.0, 32.0))).rgb, f - i) * 2.0 - 1.0;
 }
-float pit(float r) { return -74.0 * storm / (1.0 + pow(r / 40.0, 2.0)); }
+float pit(float r) { return -74.0 * storm * (1.0 + 0.08 * surge) / (1.0 + pow(r / (40.0 + 26.0 * surge), 2.0)); }
 vec2 spun(vec2 p, float turn) { vec2 o = p - EYE; float a = turn * 260.0 / (length(o) + 34.0); return EYE + mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * o; }
 void vertex() {
 	real = VERTEX.xy;
@@ -188,7 +198,7 @@ void fragment() {
 	vec2 p = real;
 	float r = distance(p, EYE);
 	float round_ = storm * smoothstep(210.0, 60.0, r);
-	float s = fract(t * 0.16), s2 = fract(t * 0.16 + 0.5), m = abs(s * 2.0 - 1.0);
+	float s = fract(t * 0.16 + turned), s2 = fract(t * 0.16 + turned + 0.5), m = abs(s * 2.0 - 1.0);
 	vec3 a = wave_soft(p, 330.0, 1.0, 0.0) + 0.35 * wave_soft(p.yx + 77.0, 190.0, 1.3, 9.0).rbg;
 	vec3 fine = wave_soft(p + 31.0, 118.0, 1.5, 3.0);
 	vec3 tiny = wave_soft(p * vec2(0.9, 1.1) + 11.0, 47.0, 2.2, 14.0);
@@ -226,7 +236,7 @@ void fragment() {
 	float trail = 0.0;
 	if (round_ > 0.0) {
 		float turn = atan(o.y, o.x);
-		trail = round_ * smoothstep(0.35, 1.0, sin(turn * 3.0 + log(max(r, 4.0)) * 7.5 + t * 2.4) * 0.5 + 0.5 + (grain - 0.5) * 0.9) * smoothstep(12.0, 40.0, r);
+		trail = round_ * smoothstep(0.35, 1.0, sin(turn * 3.0 + log(max(r, 4.0)) * 7.5 + t * 2.4 + turned * 15.0) * 0.5 + 0.5 + (grain - 0.5) * 0.9) * smoothstep(12.0, 40.0, r);
 	}
 	lace = max(lace, push.z * 0.6);
 	top = max(top, smoothstep(0.30, 0.85, push.z * (0.55 + grain)));
@@ -405,6 +415,7 @@ static var _warming: Thread
 var field: Node2D                  # duel_field_visual.gd
 var blows := PackedVector4Array()   # golpes en la mesa (duel_relief_alive_kaiba.gd); vacio: nada que mover
 var surge := 0.0
+var hurt := 0.0                    # cuanto daño tiene la mesa, 0-1
 var table: ShaderMaterial           # el de la mesa inclinada (DuelCamera.field_material)
 var visual: Node                   # DuelPresentation: con un efecto en marcha, el campo se calma
 var look := "natural"              # "natural" o "hex"

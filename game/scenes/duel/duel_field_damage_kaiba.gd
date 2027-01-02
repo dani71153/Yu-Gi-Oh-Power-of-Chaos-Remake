@@ -208,12 +208,14 @@ func reset() -> void:
 	_clear_blasts()
 
 
-## Lo que el campo mete por las grietas (duel_relief_alive_kaiba.gd): clase, cuanto ha entrado y el ruido que
-## lo mueve. A la proyeccion no le entra nada: no tiene grietas.
-func soak(kind: int, amount: float, grain: Texture) -> void:
+## Lo que el campo mete por las grietas (duel_relief_alive_kaiba.gd): clase, cuanto ha entrado, el ruido que
+## lo mueve y su color. A la proyeccion no le entra nada: no tiene grietas.
+func soak(kind: int, amount: float, grain: Texture, tone := Color.WHITE) -> void:
 	if look == "system": return
 	for half: Dictionary in _halves:
-		if kind > 0: half["sheet"].set_shader_parameter("soak", kind)
+		if kind > 0:
+			half["sheet"].set_shader_parameter("soak", kind)
+			half["sheet"].set_shader_parameter("soak_tone", Vector3(tone.r, tone.g, tone.b))
 		half["sheet"].set_shader_parameter("soaked", amount)
 		half["sheet"].set_shader_parameter("ripple", grain)
 

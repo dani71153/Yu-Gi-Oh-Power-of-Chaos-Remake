@@ -20,7 +20,14 @@ const RUG := Vector2(132, 152)     # el trozo de suelo de cada casilla
 
 ## Godot pasa el color a la pantalla despues de multiplicarlo por su opacidad, y los bordes saldrian con
 ## halo: `inked` lo deja ya contado.
+## `laid` es la cuenta exacta, para lo que va a medias y en muchas capas (polvo, nieve, granos): este lienzo enseña
+## los numeros tal cual y solo se come los muy oscuros. Con `inked` eso se apaga; no se cambia porque los bordes y
+## las luces de las casillas estan ajustados con ella. `c`, en luz lineal, como llega un color de un ajuste.
 const INK := """
+vec3 laid(vec3 c, float a) {
+	c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)) * a;
+	return c + 0.024 * exp(-c * 14.0) * smoothstep(0.0, 0.004, c);
+}
 vec3 inked(vec3 c, float a) {
 	float u = max(max(a, max(c.r, max(c.g, c.b))), 0.0001);
 	c = clamp(c / u, 0.0, 1.0);
@@ -53,6 +60,12 @@ float cell(vec2 p) {                   // negativo dentro del hueco
 }
 float bell(float x, float a, float b, float c) { return smoothstep(a, b, x) * (1.0 - smoothstep(b, c, x)); }
 vec4 over(vec4 low, vec3 color, float a) { a = clamp(a, 0.0, 1.0); return vec4(color * a, a) + low * (1.0 - a); }
+// Ruido que gira alrededor de `o` = 0, mas deprisa cuanto mas dentro: dos copias que se turnan para no retorcerse.
+vec2 wound(vec2 o, float turn, float s) { float a = turn * s * 34.0 / (length(o) + 16.0); return mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * o; }
+float swirl(vec2 o, float turn, float fine) {
+	float s = fract(t * 0.4), s2 = fract(t * 0.4 + 0.5);
+	return mix(n(wound(o, turn, s) * fine + at), n(wound(o, turn, s2) * fine + at + 91.0), abs(s * 2.0 - 1.0));
+}
 %s
 void vertex() {
 	q = VERTEX.xy;
@@ -120,6 +133,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, skip_vertex_transform, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 %s
 uniform float glow = 0.0;              // 1: solo da luz
+uniform vec3 hot = vec3(1.0, 0.74, 0.28);   // y con que color sale
 uniform float shutter = 0.018;
 uniform float ground = -70.0;
 varying vec4 ink;
@@ -141,7 +155,7 @@ void vertex() {
 	float on = step(0.0, go) * smoothstep(0.0, 0.05, go) * (1.0 - smoothstep(life * 0.55, life, go)) * smoothstep(ground - 1.0, ground + 1.0, p.z);
 	vec3 tint = mix(one, two, s2.w);
 	// Lo que arde sale casi blanco y se apaga en el aire.
-	tint = mix(mix(tint, vec3(1.0, 0.74, 0.28), glow * smoothstep(0.32, 0.0, go / life) * (0.4 + 0.6 * s2.x)), one * 0.28, glow * smoothstep(0.25, 0.95, go / life));
+	tint = mix(mix(tint, hot, glow * smoothstep(0.32, 0.0, go / life) * (0.4 + 0.6 * s2.x)), one * 0.28, glow * smoothstep(0.25, 0.95, go / life));
 	ink = vec4(tint, on * power);
 }
 void fragment() {
@@ -151,6 +165,109 @@ void fragment() {
 	vec3 c = ink.rgb * mix(1.0 + 0.9 * smoothstep(0.7, 0.0, length(uv_ - vec2(0.15, 0.35))) - 0.45 * smoothstep(0.0, -0.9, uv_.y), 1.35 - 0.6 * r, glow);
 	ALPHA = a * (1.0 - glow * 0.45);
 	ALBEDO = inked(c * a, ALPHA);
+}
+"""
+
+## Polvo, humo, niebla y nieve: bocanadas que crecen y se deshacen. `size`, en unidades de mesa.
+const PUFFS := """
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, skip_vertex_transform, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+%s
+uniform float grow = 1.8;
+uniform float thick = 0.55;
+uniform float flat_ = 0.75;
+uniform float ground = -200.0;
+varying vec4 ink;
+varying vec2 uv_;
+varying vec2 own;
+void vertex() {
+	vec3 p, v; vec4 s2;
+	float go = flown(INSTANCE_CUSTOM, p, v, s2), k = clamp(go / life, 0.0, 1.0);
+	p.z = max(p.z, ground);
+	vec3 q0 = to_screen * vec3(p.xy, 1.0) + up * p.z, q1 = to_screen * vec3(p.x + 1.0, p.y, 1.0) + up * p.z;
+	vec2 a = q0.xy / q0.z;
+	float w = size * (0.55 + 0.9 * s2.z) * (1.0 + grow * (1.0 - exp(-3.0 * k))) * length(q1.xy / q1.z - a);
+	vec2 dot_ = a + VERTEX.xy * vec2(1.0, flat_) * w;
+	vec4 base = seen(p);
+	VERTEX = vec3((dot_.x - 515.0) / 285.0 * aspect * -base.z, -(dot_.y - 300.0) / 300.0 * -base.z, base.z);
+	uv_ = UV * 2.0 - 1.0;
+	own = s2.xy * 190.0;
+	ink = vec4(mix(one, two, s2.w), step(0.0, go) * smoothstep(0.0, 0.10, k) * (1.0 - smoothstep(0.35, 1.0, k)) * power);
+}
+void fragment() {
+	float r = length(uv_), puff = n(own + uv_ * 30.0 + vec2(t * 2.0, 0.0)) * 0.62 + n(own.yx + uv_ * 72.0 - t * 3.0) * 0.38;
+	float a = smoothstep(0.02, 0.75, (1.0 - r) * 1.25 + (puff - 0.5) * 2.1 - 0.12) * smoothstep(1.0, 0.82, r) * ink.a * thick;
+	ALPHA = a;
+	ALBEDO = laid(ink.rgb * (0.66 + 0.62 * puff + 0.30 * dot(uv_, vec2(-0.45, -0.60))), a);
+}
+"""
+## Lo que gira alrededor de una casilla y sube: granos, hojas, petalos o hilos de aire.
+const WHIRL := """
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, skip_vertex_transform, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+%s
+uniform vec3 from;
+uniform float age = 0.0;
+uniform float life = 1.0;
+uniform float spread = 0.0;
+uniform float loop = 0.0;              // vuelven a salir cada tantos segundos
+uniform vec2 ring = vec2(30.0, 44.0);  // a que distancia giran, de menos a mas
+uniform float widen = 1.0;             // y cuanto se abre ese giro al subir
+uniform float tall = 1.22;             // la casilla es mas alta que ancha
+uniform float turn = 3.0;              // radianes por segundo
+uniform vec2 climb = vec2(8.0, 26.0);
+uniform float size = 1.4;
+uniform float leaf = 0.0;              // 1: hoja o petalo que da vueltas; 0: grano
+uniform float streak = 0.0;            // grano alargado por donde va, en radianes
+uniform float power = 1.0;
+uniform vec3 one : source_color;
+uniform vec3 two : source_color;
+varying vec4 ink;
+varying vec2 uv_;
+varying float flip;
+varying float long_;
+vec3 path(vec4 s, float go, float k) {
+	float r = mix(ring.x, ring.y, s.y) * mix(1.0, widen, k), a = s.x * TAU + turn * (0.7 + 0.6 * s.w) * go;
+	return from + vec3(cos(a) * r, sin(a) * r * tall, mix(climb.x, climb.y, s.z) * go);
+}
+vec2 flat_(vec3 p) { vec3 q = to_screen * vec3(p.xy, 1.0) + up * p.z; return q.xy / q.z; }
+void vertex() {
+	vec4 s = INSTANCE_CUSTOM;
+	float span = loop > 0.0 ? loop * (0.7 + 0.6 * s.w) : life, go = age - s.w * spread;
+	if (loop > 0.0) {
+		float turns = t / span + s.z * 7.0;
+		go = fract(turns) * span;
+		s.xy = fract(s.xy + floor(turns) * vec2(0.37, 0.71));
+	}
+	float k = clamp(go / span, 0.0, 1.0);
+	vec3 p = path(s, go, k);
+	vec2 a = flat_(p), along = flat_(path(s, go + max(streak, 0.05) / max(abs(turn), 0.1), k)) - a;
+	float l = length(along);
+	along = l > 0.001 ? along / l : vec2(1.0, 0.0);
+	l *= step(0.001, streak);
+	float w = size * (0.6 + 0.8 * s.z), spin = t * (2.0 + 3.0 * s.w) * sign(s.x - 0.5) + s.y * 40.0;
+	flip = cos(t * (3.0 + 4.0 * s.z) + s.x * 50.0);
+	vec2 side = vec2(-along.y, along.x), dot_;
+	if (leaf > 0.5) dot_ = a + mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * (VERTEX.xy * vec2(1.0, 0.56 * (0.25 + 0.75 * abs(flip)))) * w;
+	else dot_ = a + along * (VERTEX.x * (w + l * 0.5)) + side * VERTEX.y * w;
+	vec4 base = seen(p);
+	VERTEX = vec3((dot_.x - 515.0) / 285.0 * aspect * -base.z, -(dot_.y - 300.0) / 300.0 * -base.z, base.z);
+	uv_ = UV * 2.0 - 1.0;
+	long_ = l * 0.5 / w;
+	ink = vec4(mix(one, two, s.w), step(0.0, go) * smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.55, 1.0, k)) * power);
+}
+void fragment() {
+	float a; vec3 c = ink.rgb;
+	if (leaf > 0.5) {
+		float wide = (1.0 - uv_.x * uv_.x) * (0.62 + 0.30 * uv_.x);
+		a = smoothstep(wide, wide - 0.25, abs(uv_.y)) * ink.a;
+		c *= (flip > 0.0 ? 1.0 : 0.62) * (0.86 + 0.30 * step(0.0, uv_.y)) + 0.35 * smoothstep(0.12, 0.0, abs(uv_.y));
+	} else {
+		float r = long_ > 0.2 ? abs(uv_.y) : length(uv_);
+		a = pow(max(1.0 - r, 0.0), 1.4) * (long_ > 0.2 ? smoothstep(1.0, 0.1, abs(uv_.x)) : 1.0) * ink.a;
+	}
+	ALPHA = a;
+	ALBEDO = laid(c, a);
 }
 """
 
@@ -235,7 +352,7 @@ func _exit_tree() -> void:
 
 ## Los shaders que conviene preparar al poner la mesa (duel_relief_kaiba.gd, _warm_up).
 func codes() -> Array:
-	var result := [whole(DROPS)]
+	var result := [whole(DROPS), whole(PUFFS), whole(WHIRL)]
 	for terrain: String in Relief.LANDS:
 		var own: RefCounted = relief.land(terrain)
 		if not own.lives: continue
@@ -312,6 +429,7 @@ func _process(delta: float) -> void:
 	_watch(delta, not _leaving and _land != "")
 	_stir(delta)
 	_soak(delta, terrain)
+	if _land != "" and not _leaving and level == "full": _own.live(self, delta)
 	_show(delta)
 
 
@@ -406,11 +524,15 @@ func _stir(delta: float) -> void:
 ## El campo se mete en las grietas de la mesa.
 func _soak(delta: float, terrain: String) -> void:
 	if damage == null or not damage.has_method("soak"): return
+	relief.hurt = 0.0
+	if level == "full":
+		for half: Dictionary in damage._halves: relief.hurt = maxf(relief.hurt, float(half["level"]) * 0.25)
 	var kind := int(relief.land(terrain).soak) if terrain != "" else 0
 	var want := 1.0 if kind > 0 and level == "full" else 0.0
 	if want == 0.0 and _soaked == 0.0: return
 	_soaked = move_toward(_soaked, want, delta / 1.4)
-	damage.soak(kind, _soaked, Relief._common("noise"))
+	damage.soak(kind, _soaked, Relief._common("noise"), relief.land(terrain).soak_tone if terrain != "" else Color.WHITE)
+
 
 
 # --- dibujo ------------------------------------------------------------------------------------
@@ -423,11 +545,6 @@ func painted(code: String, values := {}) -> ShaderMaterial:
 
 
 func burst(code: String, many: int, from: Vector3, life: float, values: Dictionary) -> void:
-	var late: float = values.get("late", 0.0)
-	var paint := painted(whole(code), values)
-	paint.set_shader_parameter("from", from)
-	paint.set_shader_parameter("life", life)
-	paint.set_shader_parameter("age", -late)
 	var node: GeometryInstance3D
 	if many == 0:                      # una lamina que el shader levanta
 		node = MeshInstance3D.new()
@@ -438,9 +555,30 @@ func burst(code: String, many: int, from: Vector3, life: float, values: Dictiona
 		node.mesh = sheet
 	else:
 		node = flock(quad(), many)
+	cast(node, code, from, life, values)
+
+
+## Lo mismo con una malla ya hecha; se retira sola al acabar.
+func cast(node: GeometryInstance3D, code: String, from: Vector3, life: float, values: Dictionary) -> void:
+	var late: float = values.get("late", 0.0)
+	var paint := painted(whole(code), values)
+	paint.set_shader_parameter("from", from)
+	paint.set_shader_parameter("life", life)
+	paint.set_shader_parameter("age", -late)
 	paint.render_priority = 1          # encima del suelo
 	relief._put(node, paint, _port)
 	_bursts.append({"node": node, "paint": paint, "age": -late, "life": life + float(values.get("spread", 0.0))})
+
+
+## La foto y el mapa del paisaje, para el suelo de una casilla o para lo que lleve su color.
+func pictures(terrain: String) -> Dictionary:
+	if not Relief._open.has(terrain): return {}
+	return {"photo": Relief._open[terrain][0], "map": Relief._open[terrain][1], "view_x": Relief.VIEW[0], "view_y": Relief.VIEW[1], "view_w": Relief.VIEW[2]}
+
+
+func pictured(cell: Dictionary, terrain: String) -> void:
+	var found := pictures(terrain)
+	for key: String in found: cell["paint"].set_shader_parameter(key, found[key])
 
 
 func flock(mesh: Mesh, many: int) -> MultiMeshInstance3D:
@@ -515,6 +653,7 @@ func _show(delta: float) -> void:
 		if cell["leaf"] == null: continue
 		cell["leaf"].set_shader_parameter("t", _time)
 		cell["leaf"].set_shader_parameter("shown", absf(cell["shown"]))
+		cell["leaf"].set_shader_parameter("gap", cell["gap"])
 		cell["leaf"].set_shader_parameter("power", absf(cell["shown"]))
 	for burst: Dictionary in _bursts:
 		burst["age"] += delta

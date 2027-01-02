@@ -33,7 +33,8 @@ uniform float seal = 0.0;            // 1 mientras las planchas vuelven
 uniform sampler2D ground : filter_linear, repeat_disable;
 uniform vec4 ground_spot;
 uniform float ground_level = 0.0;
-uniform int soak = 0;                // lo que entra del campo por las grietas: 1 agua, 2 lava
+uniform int soak = 0;                // lo que entra del campo por las grietas: 1 agua, 2 lava, 3 niebla, 4 luz, 5 plasma
+uniform vec3 soak_tone = vec3(1.0);  // y su color; al agua solo la tiñe
 uniform float soaked = 0.0;          // cuanto ha entrado, 0-1
 uniform sampler2D ripple : filter_linear_mipmap, repeat_enable;
 
@@ -75,7 +76,7 @@ vec3 filling(vec2 p, float rim) {
 	if (soak == 1) {
 		float net = smoothstep(0.34, 0.0, abs(g(p * 6.0 + clock * 7.0) + g(p * 5.0 - clock * 6.0 + 90.0) - 1.0) * 5.0);
 		vec3 c = mix(vec3(0.01, 0.09, 0.16), vec3(0.03, 0.30, 0.39), smoothstep(0.25, 0.8, g(p * 3.0 - clock * 4.0) * 0.6 + g(p * 8.0 + clock * 5.0) * 0.4));
-		c += vec3(0.30, 0.55, 0.58) * net * 0.16;
+		c = (c + vec3(0.30, 0.55, 0.58) * net * 0.16) * soak_tone;
 		return mix(c, vec3(0.72, 0.84, 0.87), smoothstep(0.42, 0.95, rim + (g(p * 17.0 + clock * 3.0) - 0.5) * 1.3) * 0.72);
 	}
 	float flow = g(p * 3.0 + vec2(clock * 4.0, clock * 3.0));
@@ -83,6 +84,28 @@ vec3 filling(vec2 p, float rim) {
 	vec3 crust = vec3(0.13, 0.085, 0.075) * (0.45 + 1.2 * g(p * 16.0));
 	vec3 c = mix(crust, lava(0.25 + 0.75 * flow), smoothstep(0.085, 0.015, split_ - 0.05 * smoothstep(0.5, 0.75, flow)));
 	return c * (1.0 - 0.45 * rim) + vec3(0.45, 0.09, 0.01) * 0.25 * smoothstep(0.16, 0.0, split_);
+}
+
+// Niebla, luz y plasma dejan ver la maquinaria: solo la tiñen. `deep_`, 0 arriba y 1 en el fondo.
+vec3 tinted(vec3 c, vec2 p, float deep_) {
+	if (soak == 3) return mix(c, soak_tone * (0.30 + 0.95 * smoothstep(0.30, 0.72, g(p * 2.2 - vec2(clock * 5.0, clock * 3.0)) * 0.6 + g(p * 5.0 + clock * 6.0) * 0.4)), clamp(deep_ * 1.1 - 0.18, 0.0, 0.66) * soaked);
+	float beat_ = 0.72 + 0.28 * sin(clock * 1.9 - (p.x + p.y) * 0.022);
+	if (soak == 4) return c * mix(vec3(1.0), soak_tone * 1.25, 0.45 * soaked) + soak_tone * (0.05 + 0.34 * deep_ * deep_) * beat_ * soaked;
+	// Pocos arcos y a ratos, aqui y alla: que no tapen la maquinaria ni las cifras.
+	float arc = smoothstep(0.020, 0.0, abs(g(p * 1.25 + vec2(clock * 7.0, -clock * 5.0)) * 0.80 + g(p * 7.0 - clock * 19.0) * 0.20 - 0.5)) * smoothstep(0.50, 0.64, g(p * 0.9 + vec2(-clock * 13.0, clock * 9.0)));
+	return c * mix(vec3(1.0), soak_tone * 0.6 + 0.45, 0.5 * soaked) + (soak_tone * (0.05 + 0.17 * deep_) + mix(soak_tone, vec3(1.0), 0.45) * arc * 0.9) * soaked;
+}
+// Y por la grieta, a `d` de su centro: `in_`, cuanta hay.
+vec4 seeped(vec4 c, vec2 p, float d, float wide, float in_, float rough) {
+	float flow = smoothstep(0.32, 0.70, g(p * 1.5 + vec2(clock * 7.0, -clock * 4.0)));
+	if (soak == 3) return over(c, soak_tone * (0.55 + 0.6 * rough), smoothstep(7.5, 0.0, d + (rough - 0.5) * 7.0) * in_ * (0.10 + 0.44 * flow));
+	if (soak == 4) {
+		c.rgb += soak_tone * (exp(-d * 0.62) * (0.10 + 0.26 * flow) + exp(-d * 0.16) * 0.045) * in_;
+		return over(c, mix(soak_tone, vec3(1.0, 0.97, 0.88), 0.30 + 0.45 * flow), smoothstep(0.30, -0.30, d - wide * 0.5) * in_ * (0.45 + 0.55 * flow));
+	}
+	float run = pow(0.5 + 0.5 * sin(g(p * 1.1) * 60.0 - clock * 9.0), 5.0);
+	c.rgb += soak_tone * (exp(-d * 0.55) * (0.12 + 0.50 * run) + exp(-d * 0.15) * 0.05) * in_;
+	return over(c, mix(soak_tone, vec3(1.0), 0.35 + 0.6 * run), smoothstep(0.30, -0.30, d - wide * 0.5) * in_ * (0.35 + 0.65 * run));
 }
 
 // Lo que se ve por el hueco del punto `w` de la mesa.
@@ -192,7 +215,8 @@ vec3 pit(vec2 w, float red, float warm) {
 	c += vec3(1.0, 0.42, 0.10) * warm * power * 0.06;
 
 	// El campo entra por las grietas y sube dentro del foso.
-	if (soaked > 0.0) {
+	if (soaked > 0.0 && soak > 2) c = tinted(c, ray(w, 46.0), deep_ / FLOOR);
+	else if (soaked > 0.0) {
 		// El agua casi lo llena y es clara; la lava se queda entre las maquinas, que asoman al rojo.
 		float top = mix(FLOOR + 6.0, soak == 1 ? 15.0 : 46.0, smoothstep(0.0, 1.0, soaked));
 		if (deep_ > top) {
@@ -305,7 +329,8 @@ void fragment() {
 			c = over(c, vec3(0.01, 0.13, 0.20), seep * 0.60);
 			c.rgb += vec3(0.55, 0.75, 0.82) * smoothstep(0.14, 0.0, abs(seep - 0.25)) * step(0.01, seep) * (0.07 + 0.30 * shine);
 			c = over(c, mix(vec3(0.03, 0.24, 0.32), vec3(0.62, 0.80, 0.85), shine * 0.8), smoothstep(0.25, -0.25, d - wide * 0.45) * in_ * 0.9);
-		} else {
+		} else if (soak > 2) c = seeped(c, at, d, wide, in_, rough);
+		else {
 			float hot = smoothstep(0.30, 0.68, g(at * 1.5 + vec2(clock * 5.0, -clock * 3.0)));
 			c = over(c, vec3(0.10, 0.06, 0.05) * (0.5 + rough), smoothstep(0.45, 0.8, seep) * 0.75);
 			c.rgb += vec3(0.80, 0.16, 0.015) * exp(-d * 0.75) * in_ * (0.10 + 0.26 * hot);
