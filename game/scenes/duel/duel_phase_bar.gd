@@ -73,7 +73,6 @@ static func tile_rect(k: int) -> Rect2:
 
 
 static func turn_rect() -> Rect2:
-	if Kaiba.style != "": return Kaiba.turn_rect()
 	if split: return SPLIT_TURN
 	var first := tile_rect(0)
 	return Rect2(first.position - Vector2(TURN_GAP + TURN_WIDTH, 0), Vector2(TURN_WIDTH, TILE.y))

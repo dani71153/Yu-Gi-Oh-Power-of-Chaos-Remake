@@ -298,6 +298,14 @@ const COPY := {
 		"Duelli di Kaiba, con la telecamera inclinata e l'immagine allargata: quell'aspetto allarga il tavolo e schiaccia le carte. 10% in meno: quelle del rivale riacquistano altezza e le tue sembrano quasi naturali. 18% in meno: quelle del rivale quasi naturali, le tue un po' allungate e il tavolo più piccolo. Intera: il tavolo a tutta larghezza.",
 		"海馬のデュエル（傾いたカメラ、画面「引き伸ばし」）：引き伸ばすとテーブルが広がり、カードがつぶれて見えます。「10%」狭くすると相手のカードの高さが戻り、自分のカードもほぼ自然です。「18%」では相手のカードがほぼ自然になり、自分のカードは少し縦長、テーブルは小さめです。「フル」はいっぱいの幅です。",
 	],
+	"table_depth": [
+		"Duelos de Kaiba, con la cámara inclinada: la mesa es un modelo en 3D. El campo de juego queda hundido y los mazos, arriba en la orilla. Por ahora la tiene la Torre KC; las demás se ven como siempre. No: la mesa plana.",
+		"Kaiba duels, with a tilted camera: the table is a 3D model. The playing field is sunken and the decks sit up on the edge. For now only KC Tower has it; the others look as usual. Off: the flat table.",
+		"Kaiba-Duelle, mit geneigter Kamera: Der Tisch ist ein 3D-Modell. Das Spielfeld liegt tiefer und die Decks stehen oben am Rand. Bisher hat ihn nur der KC-Turm; die anderen sehen aus wie immer. Aus: der flache Tisch.",
+		"Duels de Kaiba, avec la caméra inclinée : la table est un modèle en 3D. Le terrain de jeu est en contrebas et les decks sont en haut, sur le bord. Pour l'instant, seule la Tour KC en profite ; les autres ne changent pas. Non : la table plate.",
+		"Duelli di Kaiba, con la telecamera inclinata: il tavolo è un modello in 3D. Il campo di gioco è incassato e i deck stanno in alto, sul bordo. Per ora ce l'ha solo la Torre KC; gli altri restano come sempre. No: il tavolo piatto.",
+		"海馬のデュエル（傾いたカメラ）：テーブルが3Dモデルになります。プレイエリアは一段低く、デッキは縁の上に置かれます。今のところKCタワーだけが対応し、ほかのテーブルは変わりません。「オフ」は平らなテーブルです。",
+	],
 	"land_look": [
 		"Duelos de Kaiba: con una magia de campo, debajo de la mesa aparece su paisaje en 3D y se queda hasta que el campo se va. Natural: mar, lava, pradera, montañas... Hexágonos: el mismo terreno en una maqueta de Kaiba Corp que sube y baja. Original: solo el suelo dibujado. «Ambiente del campo» lo mueve o lo deja quieto.",
 		"Kaiba duels: a field spell brings its own 3D landscape under the table, and it stays until the field leaves. Natural: sea, lava, meadows, mountains... Hexagons: the same terrain as a moving Kaiba Corp model. Original: just the drawn floor. \"Field ambience\" makes it move or keeps it still.",

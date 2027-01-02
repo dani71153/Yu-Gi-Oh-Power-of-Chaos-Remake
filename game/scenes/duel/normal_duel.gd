@@ -93,6 +93,7 @@ func _init(game_id: String, start_options := -1) -> void:
 	if _modern_game() and not is_instance_valid(Game._mobile_pointer):
 		DuelGeometry.hand_style = LauncherSettings.hand_layout()
 		DuelCamera.style = LauncherSettings.camera_layout()
+		if game == "kaiba" and load(TABLE_3D).wanted(game): load(TABLE_3D).request(LauncherSettings.field)
 	_phase_layer = Node2D.new()
 	_start_options = start_options
 

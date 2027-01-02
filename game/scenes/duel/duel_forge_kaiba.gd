@@ -296,8 +296,7 @@ func _build_world() -> void:
 	_eye = Camera3D.new()
 	_eye.cull_mask = 2
 	_floor.add_child(_eye)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(60, 60)
+	var plane := _sheet()
 	for layer: int in [2, 4]:
 		var sheet := MeshInstance3D.new()
 		sheet.mesh = plane
@@ -314,6 +313,25 @@ func _build_world() -> void:
 	_sun = _light(0.5, Vector3(0.45, -1.0, 0.30), Color.WHITE, 2, true)
 	_light(0.95, Vector3(0.55, -1.0, 0.25), Color(0.94, 0.97, 1.0), 1, true)
 	_light(0.35, Vector3(-0.7, -0.35, -0.6), Color(0.45, 0.75, 1.0), 1, false)   # contraluz frio desde el jugador
+
+
+## La mesa en 3D: un plano, o con las orillas de los lados levantadas (duel_table_kaiba.gd).
+static func _sheet() -> Mesh:
+	var high: float = DuelCamera.style.get("ledge", 0.0) * S
+	if high <= 0.0:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(60, 60)
+		return plane
+	var wall := DuelCamera.WALL_BODY * S
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	var profile := [Vector2(-30, high), Vector2(-wall.y, high), Vector2(-wall.x, 0), Vector2(wall.x, 0), Vector2(wall.y, high), Vector2(30, high)]
+	for i in 5:
+		var a: Vector2 = profile[i]
+		var b: Vector2 = profile[i + 1]
+		for corner: Array in [[a, -30.0], [b, -30.0], [b, 30.0], [a, -30.0], [b, 30.0], [a, 30.0]]: tool.add_vertex(Vector3(corner[0].x, corner[0].y, corner[1]))
+	return tool.commit()
 
 
 func _light(energy: float, way: Vector3, tone: Color, layer: int, shadow: bool) -> DirectionalLight3D:
@@ -659,7 +677,7 @@ func slot(index: int) -> ShaderMaterial:
 # --- colocar -----------------------------------------------------------------------------------
 
 static func place(x: float, y: float, height := 0.0) -> Vector3:
-	return Vector3((x - CENTER_X) * S, height * S, y * S)
+	return Vector3((x - CENTER_X) * S, (height + DuelCamera.lift(Vector2(x, y), DuelCamera.WALL_BODY)) * S, y * S)
 
 
 func add(mesh: Mesh, material: Material, at := Transform3D.IDENTITY, parent: Node3D = null, shadow := true) -> MeshInstance3D:

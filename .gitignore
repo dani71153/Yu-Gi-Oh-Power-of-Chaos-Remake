@@ -34,3 +34,4 @@ android-builder.json
 !game/assets/relief/*.import
 !game/assets/shop/*.import
 !game/assets/cases/*.import
+!game/assets/tables/*.import

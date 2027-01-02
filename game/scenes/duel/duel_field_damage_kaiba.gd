@@ -4,6 +4,8 @@ extends Node2D
 ## el cristal blindado se raja y deja ver la maquinaria; con "system" a la proyeccion se le caen los
 ## hexagonos. Un golpe fuerte revienta el suelo en 3D y recuperar LP lo repara con una linea de luz. Un
 ## ataque directo en la mesa abre ademas un hueco que se cierra solo (duel_damage_gash_kaiba.gd).
+## En las mesas en 3D, «Blindaje roto» es "pit": planchas gruesas que caen y maquinaria con fondo y en marcha
+## (duel_damage_pit_kaiba.gd); ahi tambien los golpes fuertes abren su hueco (duel_damage_breach_kaiba.gd).
 ## Va encima de la mesa y debajo de las cartas, en las coordenadas del campo (570x600).
 
 const Yugi := preload("res://scenes/duel/duel_field_damage.gd")
@@ -11,13 +13,16 @@ const Forge := preload("res://scenes/duel/duel_forge_kaiba.gd")
 const Blast := preload("res://scenes/duel/duel_damage_blast_kaiba.gd")
 const Fans := preload("res://scenes/duel/duel_damage_fans_kaiba.gd")
 const Gash := preload("res://scenes/duel/duel_damage_gash_kaiba.gd")
-const LOOKS := {"armor": preload("res://scenes/duel/duel_damage_armor_kaiba.gdshader"), "system": preload("res://scenes/duel/duel_damage_system_kaiba.gdshader")}
+const Pit := preload("res://scenes/duel/duel_damage_pit_kaiba.gd")
+const Breach := preload("res://scenes/duel/duel_damage_breach_kaiba.gd")
+const LOOKS := {"armor": preload("res://scenes/duel/duel_damage_armor_kaiba.gdshader"), "pit": preload("res://scenes/duel/duel_damage_pit_kaiba.gdshader"), "system": preload("res://scenes/duel/duel_damage_system_kaiba.gdshader")}
 const PATH := "res://assets/damage/kaiba_%s.webp"
 const HALF := Vector2(570, 300)
 const CENTER := Yugi.CENTER              # la mitad del rival es la misma girada aqui
 const STRONG_HIT := Yugi.STRONG_HIT
 const COSTS := [1070, 1071, 1028, 1030]  # Confiscation, Delinquent Duo, Solemn Judgment y Seven Tools: pagarlas no es un golpe
 const GROW := 0.8
+const CRUMBLE := 1.1                     # en las mesas en 3D se ve caer cada plancha
 const MEND := 1.2
 const DARK := 0.5                        # luz de la mesa durante el golpe
 ## Impactos de cada mitad: x, y, radio, etapa. Los mapas de tools/field_damage_kaiba.py salen de los mismos.
@@ -33,7 +38,7 @@ var stage: Callable                      # () -> Forge: escenario 3D para el gol
 
 var _loader: Thread
 var _clock := 0.0
-var _halves := []                        # por jugador: {sheet, holder, level, from, to, time, kind, fans, gash}
+var _halves := []                        # por jugador: {sheet, holder, level, from, to, time, since, kind, fans, gash}
 var _blasts := []                        # {rig, hub, t}
 var _forge: Forge
 var _hub: Node3D
@@ -58,6 +63,7 @@ func _exit_tree() -> void:
 
 
 static func _read_all(which: String) -> Dictionary:
+	if which == "pit": return Pit.read()
 	if which == "system":
 		return {"births_0": _births(_blows_of(0), 71), "births_1": _births(_blows_of(1), 72), "gash": _births([[Gash.SPOT.x, Gash.SPOT.y, Gash.REACH, 1.0]], 73)}
 	var images := {}
@@ -96,6 +102,7 @@ static func _blows_of(p: int) -> Array:
 func _receive(images: Dictionary) -> void:
 	var textures := {}
 	for file: String in images: textures[file] = ImageTexture.create_from_image(images[file])
+	var works: Fans = Pit.works() if look == "pit" else null     # una sola maquinaria para las dos mitades
 	for p in 2:
 		var holder := Node2D.new()
 		var area := ColorRect.new()
@@ -108,6 +115,9 @@ func _receive(images: Dictionary) -> void:
 		sheet.set_shader_parameter("facing", 1.0 if p == 0 else -1.0)
 		sheet.set_shader_parameter("table", table)
 		if look == "system": sheet.set_shader_parameter("births", textures.get("births_%d" % p))
+		elif look == "pit":
+			Pit.dress(sheet, p, textures)
+			sheet.set_shader_parameter("cells", _dead_cells(p))
 		else:
 			sheet.set_shader_parameter("broken", textures.get("broken_%d" % p))
 			for file in ["under", "lights", "fans", "fan"]: sheet.set_shader_parameter(file, textures.get(file))
@@ -120,9 +130,9 @@ func _receive(images: Dictionary) -> void:
 			holder.position = CENTER * 2
 		holder.visible = false
 		add_child(holder)
-		var gash := Gash.new(holder, p, look, textures.get("gash"))
+		var gash: Node2D = Breach.new(holder, p, textures.get("blow")) if look == "pit" else Gash.new(holder, p, look, textures.get("gash"))
 		add_child(gash)
-		_halves.append({"sheet": sheet, "holder": holder, "level": 0.0, "from": 0.0, "to": -1, "time": 0.0, "kind": "", "fans": Fans.new() if look == "armor" else null, "gash": gash})
+		_halves.append({"sheet": sheet, "holder": holder, "level": 0.0, "from": 0.0, "to": -1, "time": 0.0, "since": 99.0, "kind": "", "fans": Fans.new() if look == "armor" else works, "gash": gash})
 
 
 func _dead_cells(p: int) -> PackedVector4Array:
@@ -153,11 +163,14 @@ func show_lp(lp: Array) -> void:
 		half["from"] = half["level"]
 		half["to"] = target
 		half["time"] = 0.0
+		half["since"] = 0.0 if half["kind"] == "grow" else 99.0
 
 
 ## Golpe fuerte en la mitad de `p`: el suelo revienta en `at` (coordenadas del campo).
 func hit(p: int, at: Vector2, damage: int) -> void:
-	_blow_up(p, at, clampf(1.0 + (damage - STRONG_HIT) / 6000.0, 1.0, 1.3), false)
+	var force := clampf(1.0 + (damage - STRONG_HIT) / 6000.0, 1.0, 1.3)
+	_blow_up(p, at, force, false)
+	if look == "pit" and not _halves.is_empty(): _halves[p]["gash"].open((force - 1.0) / 0.3, Pit.half(p, at))
 
 
 ## Ataque directo en la mesa (duel_attack_kaiba.gd): lo mismo con cualquier daño, y el hueco se queda un
@@ -189,7 +202,8 @@ func _blow_up(p: int, at: Vector2, force: float, struck: bool) -> void:
 ## Otro duelo en la misma mesa: los LP siguientes aparecen sin animacion.
 func reset() -> void:
 	for half: Dictionary in _halves:
-		half.merge({"level": 0.0, "to": -1, "kind": ""}, true)
+		half.merge({"level": 0.0, "to": -1, "kind": "", "since": 99.0}, true)
+		half["sheet"].set_shader_parameter("drop", Vector4.ZERO)
 		half["gash"].close()
 	_clear_blasts()
 
@@ -197,7 +211,7 @@ func reset() -> void:
 ## Lo que el campo mete por las grietas (duel_relief_alive_kaiba.gd): clase, cuanto ha entrado y el ruido que
 ## lo mueve. A la proyeccion no le entra nada: no tiene grietas.
 func soak(kind: int, amount: float, grain: Texture) -> void:
-	if look != "armor": return
+	if look == "system": return
 	for half: Dictionary in _halves:
 		if kind > 0: half["sheet"].set_shader_parameter("soak", kind)
 		half["sheet"].set_shader_parameter("soaked", amount)
@@ -217,8 +231,13 @@ func _process(delta: float) -> void:
 		_loader = null
 		_receive(images)
 	_clock += delta
+	if look == "pit" and _halves.any(func(half: Dictionary) -> bool: return half["holder"].visible or half["gash"].is_open()):
+		_halves[0]["fans"].step(delta, maxf(_halves[0]["level"], _halves[1]["level"]))
 	for half: Dictionary in _halves:
 		_animate(half, delta)
+		if look == "pit":
+			if half["gash"].is_open(): half["gash"].step(delta, _clock, half["fans"].turns, half["level"])
+			continue
 		if not half["gash"].is_open(): continue
 		# Con la mitad entera nadie mas mueve los ventiladores.
 		if half["fans"] != null and not half["holder"].visible: half["fans"].step(delta, Gash.DEEP[0])
@@ -242,7 +261,7 @@ func _animate(half: Dictionary, delta: float) -> void:
 	var ember := 1.0
 	if half["kind"] != "":
 		half["time"] += delta
-		var t := clampf(half["time"] / (GROW if half["kind"] == "grow" else MEND), 0.0, 1.0)
+		var t := clampf(half["time"] / ((CRUMBLE if look == "pit" else GROW) if half["kind"] == "grow" else MEND), 0.0, 1.0)
 		if half["kind"] == "mend": mend = t
 		else:
 			# Cada golpe empuja las grietas: arrancan de prisa y se van frenando.
@@ -259,7 +278,10 @@ func _animate(half: Dictionary, delta: float) -> void:
 	sheet.set_shader_parameter("after", float(half["to"]))
 	sheet.set_shader_parameter("mend", mend)
 	sheet.set_shader_parameter("clock", _clock)
-	if look != "armor": return
+	if look == "system": return
 	sheet.set_shader_parameter("power", ember)
-	half["fans"].step(delta, half["level"])
+	if look == "armor": half["fans"].step(delta, half["level"])
+	elif half["since"] < 3.0:
+		half["since"] += delta
+		sheet.set_shader_parameter("drop", Vector4(half["from"], half["to"], half["since"], CRUMBLE))
 	sheet.set_shader_parameter("turns", half["fans"].turns)

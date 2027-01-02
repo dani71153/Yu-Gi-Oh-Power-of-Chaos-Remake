@@ -23,6 +23,16 @@ static var hollow := []:
 		if value != hollow: release()
 		hollow = value
 
+## Con la mesa en 3D (duel_table_kaiba.gd) la que se ve es el modelo. Estas imagenes solo quedan para los efectos
+## que cortan trozos de mesa, y su marco es el modelo visto desde arriba.
+static var deep := false:
+	set(value):
+		if value != deep: release()
+		deep = value
+const DEEP_PATH := "res://assets/tables/%s_above.webp"
+const DEEP_PLACE := Rect2i(150, 135, 1710, 1800)
+const DEEP_BACK := Color(0.055, 0.075, 0.115)
+
 static var _textures := {}        # ruta -> ImageTexture
 static var _loading := {}         # ruta -> Thread que devuelve la Image
 ## Sin el ojo tallado: lo pone en relieve duel_millennium_eye.gd.
@@ -41,20 +51,30 @@ static func _open(file: String) -> Image:
 	return image if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(file)) == OK else null
 
 
+static func _frame(style: String) -> Image:
+	if not deep: return _open(PATH % [style, "frame"])
+	var whole := _open(DEEP_PATH % style)
+	return whole.get_region(DEEP_PLACE) if whole != null else null
+
+
 static func _read(file: String, without_eye: bool, with_deck: bool) -> Image:
 	var parts := file.get_file().get_basename().split("_")
 	if parts[0] in FRAMED:
 		if parts[1] == "frame":
-			var frame := _open(file)
+			var frame := _frame(parts[0])
 			if frame == null: return null
 			frame.convert(Image.FORMAT_RGBA8)
 			frame.fix_alpha_edges()
 			frame.generate_mipmaps()
 			return frame
-		var floor_image := _open(PATH % ["floor", parts[1]]) if parts[1] != NORMAL else _open(file)
+		var floor_image: Image
+		if deep and parts[1] == NORMAL:
+			floor_image = Image.create_empty(DEEP_PLACE.size.x, DEEP_PLACE.size.y, false, Image.FORMAT_RGBA8)
+			floor_image.fill(DEEP_BACK)
+		else: floor_image = _open(PATH % ["floor", parts[1]]) if parts[1] != NORMAL else _open(file)
 		if floor_image == null: return null
-		for part: String in (["frame"] if parts[1] != NORMAL else []) + (["deck"] if with_deck else []):
-			var layer := _open(PATH % [parts[0], part])
+		for part: String in (["frame"] if parts[1] != NORMAL or deep else []) + (["deck"] if with_deck else []):
+			var layer := _frame(parts[0]) if part == "frame" else _open(PATH % [parts[0], part])
 			if layer == null: return null
 			floor_image.convert(Image.FORMAT_RGBA8)
 			layer.convert(Image.FORMAT_RGBA8)

@@ -130,7 +130,13 @@ void fragment() {
 ## `to_screen` y `to_table` son homografias sobre (x, y, 1); `stand`, si existe, lleva a pantalla
 ## el plano vertical de la mano del rival, (x de la mesa, altura, 1), y `from_stand` es su inversa.
 ## `shadow`: esa mano proyecta sombra. `up` es lo que suma a `to_screen` cada unidad de altura.
+## `ledge`, con las mesas en 3D de Kaiba (duel_table_kaiba.gd): altura de las orillas de los lados, donde
+## estan los montones; lo que va hacia ellos sube por la pared (`lift`).
 static var style: Dictionary = {}
+## Desde el centro de la mesa: donde empieza y acaba esa pared para un punto, y para una carta entera.
+const WALL := Vector2(191, 205)
+const WALL_CARD := Vector2(160, 222)
+const WALL_BODY := Vector2(200, 207)   # las maquinas de al lado de una casilla se quedan en el suelo
 
 ## Contenedores cuyos hijos se proyectan salvo los marcados con la meta "flat".
 var board: Node2D
@@ -224,7 +230,12 @@ static func custom(tilt: float, turn: float, shadow := true) -> Dictionary:
 
 ## La misma camara con la mesa a `wide` de su ancho; su altura no cambia.
 static func narrowed(layout: Dictionary, wide: float) -> Dictionary:
-	var squeeze := Basis(Vector3(wide, 0, 0), Vector3(0, 1, 0), Vector3(CENTER_X * (1.0 - wide), 0, 1))
+	return moved(layout, wide, CENTER_X * (1.0 - wide))
+
+
+## Lo mismo, llevada ademas a `right`: x de la pantalla -> x * wide + right.
+static func moved(layout: Dictionary, wide: float, right: float) -> Dictionary:
+	var squeeze := Basis(Vector3(wide, 0, 0), Vector3(0, 1, 0), Vector3(right, 0, 1))
 	var result := layout.duplicate()
 	result["to_screen"] = squeeze * layout["to_screen"]
 	result["to_table"] = result["to_screen"].inverse()
@@ -240,21 +251,46 @@ static func map(matrix: Basis, p: Vector2) -> Vector2:
 	return Vector2(h.x, h.y) / (h.z if absf(h.z) > 1e-9 else 1e-9)
 
 
+## Altura de la mesa en `p`: cero, salvo en las orillas de una mesa hundida.
+static func lift(p: Vector2, wall := WALL) -> float:
+	var high: float = style.get("ledge", 0.0)
+	return high * smoothstep(wall.x, wall.y, absf(p.x - CENTER_X)) if high > 0.0 else 0.0
+
+
+## Pantalla -> el plano que esta a esa altura sobre la mesa.
+static func plane(height: float) -> Basis:
+	var h: Basis = style["to_screen"]
+	return Basis(h.x, h.y, h.z + style["up"] * height).inverse()
+
+
 ## Mesa plana -> pantalla.
 static func project(p: Vector2) -> Vector2:
-	return p if style.is_empty() else map(style["to_screen"], p)
+	if style.is_empty(): return p
+	return _at_height(p, lift(p)) if style.has("ledge") else map(style["to_screen"], p)
 
 
 ## Lo mismo para un punto a `height` sobre la mesa.
 static func raised(p: Vector2, height: float) -> Vector2:
-	if style.is_empty(): return p
+	return p if style.is_empty() else _at_height(p, height + lift(p))
+
+
+static func _at_height(p: Vector2, height: float) -> Vector2:
 	var h: Vector3 = style["to_screen"] * Vector3(p.x, p.y, 1.0) + style["up"] * height
 	return Vector2(h.x, h.y) / h.z
 
 
 ## Pantalla -> mesa plana.
 static func unproject(p: Vector2) -> Vector2:
-	return p if style.is_empty() else map(style["to_table"], p)
+	if style.is_empty(): return p
+	var flat := map(style["to_table"], p)
+	if not style.has("ledge"): return flat
+	# Primero lo que esta mas alto: la orilla tapa lo de detras. Entre ella y el suelo, la pared.
+	var high := map(plane(style["ledge"]), p)
+	var out := absf(high.x - CENTER_X)
+	var into := absf(flat.x - CENTER_X)
+	if out >= WALL.y: return high
+	if into <= WALL.x: return flat
+	return flat.lerp(high, clampf((into - WALL.x) / maxf(into - WALL.x + WALL.y - out, 0.001), 0.0, 1.0))
 
 
 # --- mano del rival de pie --------------------------------------------------------------------
@@ -321,9 +357,10 @@ static func affine_at(center: Vector2, on_table := false) -> Transform2D:
 	var weight := 1.0 if on_table else _weight(center)
 	var upright := weight < 1.0 and center.y < 300.0 and center.x >= FIELD.position.x and standing()
 	if weight <= 0.0 and not upright: return Transform2D.IDENTITY
-	var x := (project(center + Vector2(1, 0)) - project(center - Vector2(1, 0))) / 2.0
-	var y := (project(center + Vector2(0, 1)) - project(center - Vector2(0, 1))) / 2.0
-	var at := project(center)
+	var high := lift(center, WALL_CARD)
+	var x := (_at_height(center + Vector2(1, 0), high) - _at_height(center - Vector2(1, 0), high)) / 2.0
+	var y := (_at_height(center + Vector2(0, 1), high) - _at_height(center - Vector2(0, 1), high)) / 2.0
+	var at := _at_height(center, high)
 	if upright:
 		var pose := _stand_pose(center)
 		x = (pose[0] as Vector2).lerp(x, weight)
@@ -467,7 +504,8 @@ func _bend(sprite: Sprite2D, center: Vector2, weight: float) -> void:
 		_card_material.shader = Shader.new()
 		_card_material.shader.code = CARD_SHADER
 	var matrix: Basis = style["to_screen"]
-	var away := Vector2(matrix.x.z, matrix.y.z) / (matrix * Vector3(center.x, center.y, 1.0)).z * weight
+	var place: Vector3 = matrix * Vector3(center.x, center.y, 1.0) + style["up"] * lift(center, WALL_CARD)
+	var away := Vector2(matrix.x.z, matrix.y.z) / place.z * weight
 	var middle := sprite.get_rect().get_center()
 	var item := sprite.get_canvas_item()
 	RenderingServer.canvas_item_set_material(item, _card_material.get_rid())

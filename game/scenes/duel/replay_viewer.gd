@@ -79,6 +79,7 @@ var _preview_zone := []
 var _preview_card_id := -1
 var _preview_from_rival_hand := false
 const RIVAL_HAND_FLIP_TICKS := 8
+const TABLE_3D := "res://scenes/duel/duel_table_kaiba.gd"   # las mesas de Kaiba con modelo
 var _rival_hand_face_up := false
 var _rival_hand_flip := RIVAL_HAND_FLIP_TICKS
 var _rival_hand_flip_from := false
@@ -323,7 +324,7 @@ func _ritual_seal() -> Node2D:
 func _setup_damage() -> void:
 	if game == "kaiba":
 		if LauncherSettings.damage_look == "original": return
-		_damage = load("res://scenes/duel/duel_field_damage_kaiba.gd").new(LauncherSettings.damage_look)
+		_damage = load("res://scenes/duel/duel_field_damage_kaiba.gd").new("pit" if LauncherSettings.damage_look == "armor" and _field_visual.ModernField.deep else LauncherSettings.damage_look)
 		_damage.table = _field_visual.texture_for(game, 0)
 		_damage.stage = _damage_stage
 	elif LauncherSettings.field_damage: _damage = preload("res://scenes/duel/duel_field_damage.gd").new(LauncherSettings.field == "egyptian")
@@ -560,8 +561,11 @@ func _setup_field() -> void:
 	_field_visual = preload("res://scenes/duel/duel_field_visual.gd").new()
 	_field_visual.ModernField.decked = game == "kaiba" and not DuelCamera.enabled()
 	_setup_relief()
-	var table: Node = DuelCamera.tilt_field(_field_visual, _relief != null) if DuelCamera.enabled() else _field_visual
+	var deep: bool = _allows_modern_panel() and game == "kaiba" and load(TABLE_3D).wanted(game)
+	_field_visual.ModernField.deep = deep
+	var table: Node = DuelCamera.tilt_field(_field_visual, _relief != null or deep) if DuelCamera.enabled() else _field_visual
 	add_child(table)
+	if deep and load(TABLE_3D).dress(table, _field_visual) == null: _field_visual.ModernField.deep = false
 	if _relief != null and DuelCamera.enabled(): _relief.table = table.get_child(1).material
 	if _relief != null and LauncherSettings.field_ambient and LauncherSettings.land_life != "off":
 		_alive = load("res://scenes/duel/duel_relief_alive_kaiba.gd").new(LauncherSettings.land_life)
@@ -584,6 +588,7 @@ func _setup_field() -> void:
 	if game == "joey":
 		_blocked_zones = preload("res://scenes/duel/duel_blocked_zones.gd").new()
 		add_child(_blocked_zones)
+
 
 ## Debajo de la mesa, el paisaje de cada magia de campo de Kaiba.
 func _setup_relief() -> void:

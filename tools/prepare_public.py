@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_LICENSE_FILES = {"LICENSES/Apache-2.0.txt", "NOTICE"}
 TOP = PROJECT_LICENSE_FILES | {"docs/ANDROID_UPDATES.md", "docs/PRIVACY.md","RELEASE_NOTES.md", "README.md", "README.es.md", "THIRD_PARTY_NOTICES.md", ".gitattributes", "docs/LAUNCHER_SETTINGS.md", "docs/TRAMPAS_DE_LA_CPU.md", "docs/CARD_TRANSLATIONS.md", "docs/CUSTOM_PACKS.md", "game/translations/spanish-card-catalog.json"}
-TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/modern_fields.py", "tools/modern_fields_kaiba.py", "tools/field_decks_kaiba.py", "tools/duel_panel_kaiba.py", "tools/duel_menu_kaiba.py", "tools/panel_icons.py", "tools/field_damage.py", "tools/field_damage_kaiba.py", "tools/field_damage_kaiba.gd", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
+TOOL_TOP = {"tools/pyproject.toml", "tools/hd_textures.py", "tools/hd_labels.py", "tools/modern_cards.py", "tools/modern_fields.py", "tools/modern_fields_kaiba.py", "tools/field_decks_kaiba.py", "tools/duel_panel_kaiba.py", "tools/duel_menu_kaiba.py", "tools/shop_kaiba.py", "tools/rival_cases_kaiba.py", "tools/sunken_table_kaiba.py", "tools/table_pit_kaiba.py", "tools/panel_icons.py", "tools/field_damage.py", "tools/field_damage_kaiba.py", "tools/field_damage_kaiba.gd", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
             "tools/tests/test_public_import.py", "tools/tests/test_media_import.py",
             "tools/tests/test_compact_import.py", "tools/configure_android_builder.py", "tools/tests/test_android_builder.py", "tools/tests/test_android_toolchain.py", "tools/tests/test_updater.py", "tools/tests/test_card_translations.py", "tools/tests/test_reviewed_card_pack.py",
             "tools/prepare_android_public.py", "tools/public_android/README.md", "tools/public_android/README.es.md",
@@ -51,6 +51,9 @@ OWN_ASSETS |= {f"game/assets/damage/{name}.webp{suffix}" for suffix in ("", ".im
 # Drawn by tools/field_damage_kaiba.py and tools/field_damage_kaiba.gd.
 OWN_ASSETS |= {f"game/assets/damage/kaiba_{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ("broken_0", "broken_1", "gash", "under", "lights", "fan", "fans")}
+# Machinery under Kaiba's 3D tables: our own Blender renders and break maps, packed by tools/table_pit_kaiba.py.
+OWN_ASSETS |= {f"game/assets/damage/pit_{name}.webp{suffix}" for suffix in ("", ".import")
+               for name in ("broken_0", "broken_1", "blow", "day", "lamps", "high", "parts")}
 # Modelled in Blender from Blender's CC0 human base mesh and CC0 Poly Haven textures, exported the same way.
 OWN_ASSETS |= {f"game/assets/models/{name}{part}{suffix}" for suffix in ("", ".import") for name in ("mystic_horseman", "rabid_horseman", "battle_ox")
                for part in (".glb", "_color.webp", "_relief.jpg")}
@@ -63,6 +66,9 @@ OWN_ASSETS |= {f"game/assets/shop/{name}.webp{suffix}" for suffix in ("", ".impo
 # Kaiba's rival decks, drawn by tools/rival_cases_kaiba.py.
 OWN_ASSETS |= {f"game/assets/cases/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ("lid", "lid_out", "parts", "room", "wall")}
+# Kaiba's 3D tables: our own Blender models and renders, packed by tools/sunken_table_kaiba.py.
+OWN_ASSETS |= {f"game/assets/tables/{table}{part}{suffix}" for suffix in ("", ".import") for table in ("torre",)
+               for part in (".glb", "_shot.webp", "_above.webp", "_high.webp", "_town.webp")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",
     "game/assets/icons/launcher.ico",
@@ -132,7 +138,7 @@ def prepare(output: Path) -> dict:
               "data/\nextracted/\nsamples/\nsaves/\nimports/\nartifacts/\nre/\n"
               ".godot/\n__pycache__/\n*.pyc\n*.uid\n*.iso\n*.exe\n*.dat\n*.bin\n"
               "*.pck\n*.apk\n*.keystore\n*.jks\n.env*\n.venv/\n*.egg-info/\n"
-              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n!game/assets/models/*.import\n!game/assets/relief/*.import\n!game/assets/shop/*.import\n!game/assets/cases/*.import\n")
+              "build/\ndist/\ncontent.cfg\nPoC Data/\nandroid-builder.json\n*.import\n!game/assets/fields/*.import\n!game/assets/panel/*.import\n!game/assets/damage/*.import\n!game/assets/models/*.import\n!game/assets/relief/*.import\n!game/assets/shop/*.import\n!game/assets/cases/*.import\n!game/assets/tables/*.import\n")
     (output / ".gitignore").write_text(ignore, encoding="utf-8", newline="\n")
     manifest[".gitignore"] = hashlib.sha256((output / ".gitignore").read_bytes()).hexdigest()
     (output / ".gitattributes").write_bytes(b"* text=auto eol=lf\n")

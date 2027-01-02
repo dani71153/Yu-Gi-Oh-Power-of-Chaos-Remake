@@ -14,12 +14,14 @@ var _fans: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 
 
-func _init() -> void:
+## La maquinaria de las mesas en 3D (duel_damage_pit_kaiba.gd) trae sus modulos y a que paso va cada uno.
+func _init(cells := CELLS, grid := GRID, paces := []) -> void:
 	_rng.randomize()
-	turns.resize(GRID)
-	for cell: int in CELLS:
-		var top := _rng.randf_range(SPIN[0], SPIN[1])
-		_fans.append({"cell": cell, "angle": _rng.randf() * TAU, "top": top, "speed": top, "left": _rng.randf_range(0.6, 4.0), "stuck": 0.0, "rub": 0.0, "hops": 0})
+	turns.resize(grid)
+	for i in cells.size():
+		var pace: float = paces[i] if i < paces.size() else 1.0
+		var top := _rng.randf_range(SPIN[0], SPIN[1]) * pace
+		_fans.append({"cell": cells[i], "pace": pace, "angle": _rng.randf() * TAU, "top": top, "speed": top, "left": _rng.randf_range(0.6, 4.0), "stuck": 0.0, "rub": 0.0, "hops": 0})
 
 
 ## Un golpe fuerte los traba a todos a la vez.
@@ -39,12 +41,12 @@ func step(delta: float, level: float) -> void:
 		if fan["stuck"] > 0.0:
 			fan["stuck"] -= delta
 			# El motor sigue empujando: tiembla mas al trabarse y justo antes de soltarse.
-			shake = 0.055 * sin(fan["stuck"] * 97.0) * (0.35 + 0.65 * fan["rub"])
+			shake = 0.055 * sqrt(fan["pace"]) * sin(fan["stuck"] * 97.0) * (0.35 + 0.65 * fan["rub"])
 			fan["rub"] = move_toward(fan["rub"], 0.25, delta * 2.2)
 			if fan["hops"] > 0 and _rng.randf() < delta * 3.5:
 				fan["hops"] -= 1
 				fan["rub"] = 1.0
-				fan["speed"] = _rng.randf_range(0.6, 1.4) * BLADE / 0.09   # se le escapa un aspa y vuelve a clavarse
+				fan["speed"] = _rng.randf_range(0.6, 1.4) * BLADE / 0.09 * fan["pace"]   # se le escapa un aspa y vuelve a clavarse
 			fan["speed"] = move_toward(fan["speed"], 0.0, delta * 120.0)
 			if fan["stuck"] <= 0.0:
 				fan["speed"] = fan["top"] * 0.3

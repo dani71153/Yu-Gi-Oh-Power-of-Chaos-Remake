@@ -47,6 +47,12 @@ esquina superior; el selector redundante del panel se ha retirado.
   Las imágenes son propias, las dibuja `tools/modern_fields_kaiba.py`. Con la cámara Original un
   escenario (`tools/field_decks_kaiba.py`) llena la pantalla alrededor de la mesa. Mano, Cámara, Barra de fases,
   Panel de carta, Retratos, Daño, Ambiente y Color de atributo también funcionan con Kaiba.
+- **Mesa en 3D** (`table_depth`, solo Kaiba, pestaña Mesa; con la cámara inclinada; no en repeticiones): Sí
+  (de por defecto) o No. El campo es un modelo en 3D con el suelo de juego hundido y las orillas altas, donde
+  descansan los mazos, los cementerios y la magia de campo. Por ahora la tiene la Torre KC; las demás mesas
+  siguen planas. Con No se ve siempre la mesa plana (`duel_table_kaiba.gd`; cada mesa, en su archivo de
+  `tables_kaiba/`). Sus imágenes y su modelo son propios y los empaqueta `tools/sunken_table_kaiba.py` en
+  `game/assets/tables`.
 - **Color de atributo** (Yugi y Kaiba; no en el tutorial ni la demo): la casilla de cada monstruo boca
   arriba brilla con su atributo, con un destello al invocarlo (`duel_attribute_glow.gd`).
 - **Ambiente del campo** (Yugi y Kaiba; no en el tutorial ni la demo): con una magia de campo activa,
@@ -77,7 +83,11 @@ esquina superior; el selector redundante del panel se ha retirado.
   daña). Mismos cortes de LP que en Yugi. Un golpe de 1000 o más revienta el suelo en 3D; pagar LP por
   una carta propia no cuenta como golpe. Al recuperar LP una línea de luz lo repara
   (`duel_field_damage_kaiba.gd`). Los mapas y la maquinaria los dibujan `tools/field_damage_kaiba.py`
-  y `tools/field_damage_kaiba.gd`. Quien tenía apagado el daño empieza en Original.
+  y `tools/field_damage_kaiba.gd`. En las mesas en 3D, Blindaje roto abre el suelo de verdad: las planchas
+  caen al foso y debajo se ven ventiladores, engranajes, émbolos, placas y cables en marcha; con 1000 LP o
+  menos todo pasa a luz de emergencia. Ahí los golpes de 1000 o más y los ataques directos abren además un
+  hueco que se cierra solo (`duel_damage_pit_kaiba.gd`, `duel_damage_breach_kaiba.gd`; las imágenes las
+  empaqueta `tools/table_pit_kaiba.py`). Quien tenía apagado el daño empieza en Original.
 - **Ancho de la mesa** (`table_width`, solo Kaiba, pestaña Mesa; con la cámara inclinada y el aspecto
   Estirado): Completo (el de por defecto), 10 % menos o 18 % menos. Estirado ensancha la mesa un 33 % y
   aplasta las cartas; una mesa más estrecha les devuelve altura. La mano, los LP y los menús no cambian.
@@ -94,8 +104,9 @@ esquina superior; el selector redundante del panel se ha retirado.
   medidor de vida del juego original), Acero, Holograma o Cuántico. Cambia la columna izquierda y los
   LP (`duel_kaiba_skin.gd`); las imágenes son propias, las dibuja `tools/duel_panel_kaiba.py`.
 - **Barra de fases** (solo Kaiba, pestaña Mesa): A juego con el panel, Cápsula, Raíl, Pista de datos,
-  Separada o Junta. Las tres nuevas caben en el pasillo central sin tocar las casillas
-  (`duel_phase_kaiba.gd`). Yugi conserva la suya.
+  Separada o Junta. Las tres nuevas caben en el pasillo central sin tocar las casillas; con
+  Cápsula y Raíl el turno va abajo a la izquierda, bajo el deck de fusión, y con Pista de datos, dentro de la
+  barra (`duel_phase_kaiba.gd`). Yugi conserva la suya.
 - **Menú de fusión** (solo Kaiba, pestaña Duelo; en PC): Consola (el de por defecto: el monstruo en
   grande con sus materiales conectados y las demás fusiones debajo), Reactor (las fusiones giran como
   hologramas sobre la mesa) u Original. Con los dos nuevos, un visor arriba enseña los materiales que
@@ -176,7 +187,7 @@ esquina superior; el selector redundante del panel se ha retirado.
   (`duel_shake.gd`).
 - **Temblor al invocar** (en Yugi, pestaña Mesa; en Kaiba, pestaña Ataque): No o de 25 % a 200 %. La mesa tiembla al caer un
   monstruo boca arriba, según su nivel y su ATK (`duel_slam.gd`).
-- **Salto de las cartas** (Yugi y Kaiba, pestaña Mesa): con ese temblor, las demás cartas de la mesa dan
+- **Salto de las cartas** (en Yugi, pestaña Mesa; en Kaiba, pestaña Ataque): con ese temblor, las demás cartas de la mesa dan
   un saltito, más alto cuanto más fuerte es el monstruo (`duel_card_hop.gd`).
 - **Barra de fases** (Yugi y Kaiba, pestaña Mesa; con la barra central): Separada deja ver el ojo de la
   mesa entre M1 y BP y pone el turno a la izquierda; Junta, todo en una fila.

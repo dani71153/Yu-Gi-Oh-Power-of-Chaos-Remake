@@ -105,6 +105,12 @@ void fragment() {
 
 func _exit_tree() -> void:
 	ModernField.release()
+	ModernField.deep = false
+
+
+## Si se ve su imagen o solo lo que lleva dibujado encima: la mesa en 3D de Kaiba pone la suya (duel_table_kaiba.gd).
+func drawn(shown: bool) -> void:
+	_field.self_modulate.a = 1.0 if shown else 0.0
 
 static func terrain(duel: Duel) -> int:
 	return duel.m.u16(TERRAIN_ADDR) & 15
