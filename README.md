@@ -10,7 +10,7 @@
 
 ![A duel on the Egyptian table, with the playable cards in hand marked](docs/images/duel-table.jpg)
 
-> **Status:** beta, in development. This fork does not publish an EXE yet; for now, [run it from source](#run-from-source). If you just want to play the original remake, download it from [Johanfer12's project](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases).
+> **Status:** beta, in development. Download `PowerOfChaos.exe` for Windows from [Releases](https://github.com/dani71153/Yu-Gi-Oh-Power-of-Chaos-Remake/releases), place it in an empty folder, and import your copy of the game; you can also [run it from source](#run-from-source). If you just want to play the original remake, download it from [Johanfer12's project](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases).
 
 > **You need your own copy of the game.** This repository does not include the original card, voice, or music files; the screenshots only show the game running.
 

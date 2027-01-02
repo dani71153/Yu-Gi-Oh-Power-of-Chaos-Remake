@@ -4,6 +4,14 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v1.0.0-beta.1
+
+First Windows build of this fork, with its own version number. It includes the original project up to v0.1.0-beta.6.
+
+- **Yugi: Millennium Awakening.** Tilted camera and fanned hand, new tables and fields, 50 animated spells and traps, monster attacks by family, new windows, and more rival decks.
+- **Kaiba: Azure Protocol.** Six 3D tables that break open, twelve fields that respond to the cards, machines for every spell and trap, 3D attacks, a card shop, rival decks in briefcases, and the Strategist AI.
+- **Joey** stays as in the original project.
+
 ## v0.1.0-beta.6
 
 - **Gamepad layout, touch special summons, and duel visual polish.** Updated controller buttons to an Xbox-style layout (A to confirm, B/Start for back, X to switch card action, Y for right-click/phase menu) with Android D-pad deduplication (issue #47). Fixed touch Special Summons with multiple card actions (e.g. The Fiend Megacyber), added smooth flip animation when revealing/hiding the opponent's hand, fixed graveyard window flicker while dragging, and restored Joey's phase banner turn-change rotation (issue #50).
