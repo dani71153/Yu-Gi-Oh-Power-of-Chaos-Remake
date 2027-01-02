@@ -476,6 +476,7 @@ func _open(cell: Dictionary) -> void:
 	sheet.subdivide_depth = 60
 	rug.mesh = sheet
 	var shape: Array = HOLES.get(LauncherSettings.field, HOLES["cubo"])
+	if field.ModernField.deep: shape = load("res://scenes/duel/duel_table_kaiba.gd").TABLES[LauncherSettings.field].get_script_constant_map().get("HOLE", shape)
 	cell["paint"] = painted(RUGS % [Relief.COMMON + INK, _own.rug], {"at": cell["at"], "mid": cell["mid"], "hole": shape[0], "cut": shape[1], "hexed": 1.0 if relief.look == "hex" else 0.0})
 	relief._put(rug, cell["paint"], cell["node"])
 	_own.dress(self, cell, shape)

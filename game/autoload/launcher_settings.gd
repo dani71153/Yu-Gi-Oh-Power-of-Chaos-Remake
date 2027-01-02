@@ -336,6 +336,7 @@ func reload_preferences() -> void:
 	if fusion_style not in fusion_styles(): fusion_style = "modern"
 	field = str(config.get_value("launcher", "field", "egyptian"))
 	if field not in fields(): field = fields()[0]
+	if Paths.cmdline_value("table") in fields(): field = Paths.cmdline_value("table")   # pruebas: --table=arena, sin cambiar la elegida
 	card_panel = str(config.get_value("launcher", "card_panel", "sheet"))
 	if card_panel not in CARD_PANELS: card_panel = "sheet"
 	panel_style = str(config.get_value("launcher", "panel_style", "classic"))
@@ -482,7 +483,7 @@ func save_preferences() -> void:
 	config.set_value("launcher", "summon_marks", summon_marks)
 	config.set_value("launcher", "tribute_style", tribute_style)
 	config.set_value("launcher", "fusion_style", fusion_style)
-	config.set_value("launcher", "field", field)
+	if field != Paths.cmdline_value("table"): config.set_value("launcher", "field", field)
 	config.set_value("launcher", "card_panel", card_panel)
 	config.set_value("launcher", "panel_style", panel_style)
 	config.set_value("launcher", "portraits", portraits)

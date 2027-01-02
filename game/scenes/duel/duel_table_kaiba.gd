@@ -9,7 +9,15 @@ extends Node
 ##
 ## La altura de la orilla la sabe DuelCamera (`ledge`): lo que va a un monton sube solo.
 
-const TABLES := {"torre": preload("res://scenes/duel/tables_kaiba/torre.gd")}
+const TABLES := {
+	"arena": preload("res://scenes/duel/tables_kaiba/arena.gd"),
+	"torre": preload("res://scenes/duel/tables_kaiba/torre.gd"),
+	"virtual": preload("res://scenes/duel/tables_kaiba/virtual.gd"),
+	"orbital": preload("res://scenes/duel/tables_kaiba/orbital.gd"),
+	"cubo": preload("res://scenes/duel/tables_kaiba/cubo.gd"),
+	"steel": preload("res://scenes/duel/tables_kaiba/steel.gd"),
+}
+const Eyes := preload("res://scenes/duel/tables_kaiba/eyes.gd")
 const PATH := "res://assets/tables/%s"
 const FieldVisual := preload("res://scenes/duel/duel_field_visual.gd")
 const ModernField := preload("res://scenes/duel/duel_modern_field.gd")
@@ -62,6 +70,7 @@ uniform mat3 to_ledge;
 uniform mat3 to_town;
 uniform vec4 town_x; uniform vec4 town_y; uniform vec4 town_w;
 uniform vec3 haze : source_color;
+uniform float lamps = 2.6;
 uniform vec4 play;
 uniform vec2 kinds = vec2(0.0);    // que hay debajo, antes y ahora: 0 la ciudad, 1 un paisaje (no se pinta), 2 un suelo dibujado
 uniform vec4 wave = vec4(0.0);     // por donde va el cambio: centro, radio y 1, o 0 y cuanto lleva
@@ -100,7 +109,7 @@ void fragment() {
 		b.rgb = mix(b.rgb, top * stain.rgb, stain.a * smoothstep(0.52, 0.72, top) * smoothstep(0.10, 0.24, (top - rest) / max(top, 0.01)));
 	}
 	// Por el cristal, las luces de la ciudad se ven mas que sus tejados.
-	float lit = kinds.y < 0.5 ? 2.6 * step(0.02, b.a) : 0.0;
+	float lit = kinds.y < 0.5 ? lamps * step(0.02, b.a) : 0.0;
 	c.rgb = b.rgb + (c.rgb + lit * max(c.rgb - vec3(0.46, 0.38, 0.30), 0.0)) * (1.0 - b.a);
 	c.a = b.a + c.a * (1.0 - b.a);
 	// Lo pintado: en el suelo, en la orilla o, entre los dos, subiendo por la pared.
@@ -231,8 +240,8 @@ func _build(data: Script, pieces: Dictionary, table: Node, visual: Node2D) -> vo
 	var values := {"to_screen": h, "up": up, "eye": eye, "deep_": _depth, "low": data.LOW,
 		"shot": ImageTexture.create_from_image(pieces["shot"]), "above": ImageTexture.create_from_image(pieces["above"]), "high_": ImageTexture.create_from_image(pieces["high"])}
 	for axis in 3:
-		values["shot_" + "xyw"[axis]] = data.PHOTO[axis]
-		values["above_" + "xyw"[axis]] = data.ABOVE[axis]
+		values["shot_" + "xyw"[axis]] = Eyes.PHOTO[axis]
+		values["above_" + "xyw"[axis]] = Eyes.ABOVE[axis]
 	var model := MeshInstance3D.new()
 	model.mesh = pieces["mesh"]
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -253,8 +262,9 @@ func _build(data: Script, pieces: Dictionary, table: Node, visual: Node2D) -> vo
 	paint.set_shader_parameter("to_table", DuelCamera.style["to_table"])
 	paint.set_shader_parameter("to_ledge", DuelCamera.plane(data.LEDGE * _depth))
 	paint.set_shader_parameter("to_town", DuelCamera.plane(data.TOWN))
-	for axis in 3: paint.set_shader_parameter("town_" + "xyw"[axis], data.BELOW[axis])
+	for axis in 3: paint.set_shader_parameter("town_" + "xyw"[axis], Eyes.BELOW[axis])
 	paint.set_shader_parameter("haze", data.HAZE)
+	paint.set_shader_parameter("lamps", data.LAMPS)
 	paint.set_shader_parameter("play", data.PLAY)
 	(table.get_node("Screen") as ColorRect).material = paint
 	field.drawn(false)

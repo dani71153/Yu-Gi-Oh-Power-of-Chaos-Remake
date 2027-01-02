@@ -25,6 +25,7 @@ uniform float facing = 1.0;          // -1 en la mitad girada del rival
 uniform float power = 1.0;           // rescoldo de las placas recien caidas
 uniform vec4 drop = vec4(0.0);       // planchas que caen: de que etapa a cual, segundos que lleva y lo que tarda en abrirse
 uniform vec4 blows[12];              // x, y, radio, nivel
+uniform vec4 slab[5];                // el suelo cortado de cada mesa: cristal, blindaje, aislante, chapa y el reves de una plancha
 uniform vec4 cells[4];               // casillas con el circuito apagado: x, y, nivel, semilla
 // Un golpe suelto (duel_damage_breach_kaiba.gd): solo pinta su trozo, y cuenta con lo que ya falta debajo.
 uniform bool lone = false;
@@ -91,7 +92,7 @@ vec3 pit(vec2 w, float red, float warm) {
 		vec2 q = ray(w, i);
 		if (gone(q) > 0.5) continue;
 		float k = i / THICK;
-		vec3 c = k < 0.16 ? vec3(0.40, 0.62, 0.74) : k < 0.50 ? vec3(0.20, 0.23, 0.28) : k < 0.66 ? vec3(0.42, 0.22, 0.07) : k < 0.72 ? vec3(0.03) : vec3(0.27, 0.30, 0.35);
+		vec3 c = k < 0.16 ? slab[0].rgb : k < 0.50 ? slab[1].rgb : k < 0.66 ? slab[2].rgb : k < 0.72 ? vec3(0.03) : slab[3].rgb;
 		float cut = h(floor(q * 1.6));
 		c *= 0.62 + 0.30 * cut + 0.25 * smoothstep(0.9, 0.0, k);
 		return c * mix(vec3(1.0), vec3(1.0, 0.55, 0.45), red * 0.6) + vec3(1.0, 0.42, 0.10) * warm * power * 0.25 * (1.0 - k);
@@ -223,9 +224,9 @@ vec3 pit(vec2 w, float red, float warm) {
 			top = t;
 			vec4 paint = textureLod(table, p / vec2(570.0, 600.0), 0.0);
 			float tumble = 0.62 + 0.50 * sin(piece.a * 40.0 + drop.z * (6.0 + 8.0 * piece.a));
-			vec3 slab = mix(vec3(0.13, 0.18, 0.23), paint.rgb, 0.35 + 0.5 * step(0.7, paint.a)) * tumble;
-			slab += vec3(0.45, 0.70, 0.82) * smoothstep(0.9, 0.2, here.r * 12.0) * 0.30 + vec3(0.5, 0.65, 0.75) * smoothstep(0.96, 1.10, tumble) * 0.35;
-			c = mix(slab * mix(1.1, 0.30, t / 66.0), c, smoothstep(46.0, 66.0, t));
+			vec3 lid = mix(slab[4].rgb, paint.rgb, 0.35 + 0.5 * step(0.7, paint.a)) * tumble;
+			lid += vec3(0.45, 0.70, 0.82) * smoothstep(0.9, 0.2, here.r * 12.0) * 0.30 + vec3(0.5, 0.65, 0.75) * smoothstep(0.96, 1.10, tumble) * 0.35;
+			c = mix(lid * mix(1.1, 0.30, t / 66.0), c, smoothstep(46.0, 66.0, t));
 		}
 	}
 	return c;

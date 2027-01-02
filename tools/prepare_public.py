@@ -67,7 +67,7 @@ OWN_ASSETS |= {f"game/assets/shop/{name}.webp{suffix}" for suffix in ("", ".impo
 OWN_ASSETS |= {f"game/assets/cases/{name}.webp{suffix}" for suffix in ("", ".import")
                for name in ("lid", "lid_out", "parts", "room", "wall")}
 # Kaiba's 3D tables: our own Blender models and renders, packed by tools/sunken_table_kaiba.py.
-OWN_ASSETS |= {f"game/assets/tables/{table}{part}{suffix}" for suffix in ("", ".import") for table in ("torre",)
+OWN_ASSETS |= {f"game/assets/tables/{table}{part}{suffix}" for suffix in ("", ".import") for table in ("arena", "torre", "virtual", "orbital", "cubo", "steel")
                for part in (".glb", "_shot.webp", "_above.webp", "_high.webp", "_town.webp")}
 LAUNCHER_ART = {
     "game/assets/icons/launcher.svg",

@@ -59,6 +59,10 @@ static func dress(sheet: ShaderMaterial, p: int, textures: Dictionary) -> void:
 	var kinds := PackedInt32Array()
 	for letter in MODULES: kinds.append(KINDS.get(letter, 0))
 	values["kinds"] = kinds
+	var slab := PackedVector4Array()
+	var table: String = (Engine.get_main_loop() as SceneTree).root.get_node("LauncherSettings").field
+	for tone: Color in load("res://scenes/duel/duel_table_kaiba.gd").TABLES[table].SLAB: slab.append(Vector4(tone.r, tone.g, tone.b, 1.0))
+	values["slab"] = slab
 	var blows := PackedVector4Array()
 	for hole: Array in HOLES[p]:
 		var at := half(p, Vector2(hole[0], hole[1]))

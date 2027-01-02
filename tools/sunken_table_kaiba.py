@@ -1,8 +1,9 @@
-"""Packs a 3D Kaiba table for the game: python tools/sunken_table_kaiba.py <folder with the Blender output> <table>
+"""Packs a 3D Kaiba table for the game: python tools/sunken_table_kaiba.py <folder with the Blender output> <table> [sharp]
 
 The folder holds what the Blender script leaves there: s_foto.png (the table alone, from the duel camera), s_alto.png
 (height of every point of that photo), s_cenital.png (the table from above), s_ciudad.png (what lies below it) and
-malla.npz (the simplified model). Writes game/assets/tables/<table>_*.webp and <table>.glb, read by duel_table_kaiba.gd.
+malla.npz (the simplified model). With "sharp", what lies below keeps its full size (the Earth, the
+stands). Writes game/assets/tables/<table>_*.webp and <table>.glb, read by duel_table_kaiba.gd.
 """
 import json
 import struct
@@ -71,9 +72,11 @@ def main() -> None:
     high = cv2.imread(str(source / "s_alto.png"), cv2.IMREAD_UNCHANGED)[..., 2].astype(np.float32) / 257
     high = cv2.resize(np.round(high).astype(np.uint8), (high.shape[1] // 2, high.shape[0] // 2), interpolation=cv2.INTER_NEAREST)
     save(f"{table}_high.webp", cv2.cvtColor(high, cv2.COLOR_GRAY2BGR), 101)     # over 100: lossless
-    # Out of focus, so half the size is enough: what matters is the table.
+    # Out of focus, so half the size is usually enough: what matters is the table.
     town = cv2.imread(str(source / "s_ciudad.png"))[..., :3]
-    save(f"{table}_town.webp", cv2.GaussianBlur(cv2.resize(town, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA), (0, 0), 0.8), 90)
+    if sys.argv[3:] != ["sharp"]:
+        town = cv2.GaussianBlur(cv2.resize(town, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA), (0, 0), 0.8)
+    save(f"{table}_town.webp", town, 90)
     mesh = np.load(source / "malla.npz")
     points, corners, kind = (np.round(mesh["v"] * 8) / 8).astype("<f4"), mesh["i"].reshape(-1, 3), mesh["k"]
     glass = kind[corners[:, 0]] == 1

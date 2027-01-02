@@ -7,20 +7,12 @@ extends RefCounted
 const FILES := "torre"             # assets/tables/torre_*.webp y torre.glb, de tools/sunken_table_kaiba.py
 const PLAY := Vector4(296.5, 300.0, 198.0, 216.0)   # el suelo de juego, en la imagen de la mesa: centro y semilados
 const LEDGE := 44.0                # altura de la orilla donde van los montones
-const ROOF := 74.0                 # y del borde de fuera
 const LIPS := [Vector2(524, 44), Vector2(558, 74)]   # lo mas alto que queda delante de las cartas: y de la mesa, altura
 const LOW := Vector2(-64.0, 168.0) # altura de un cero de torre_high, y lo que mide entera
 const GLASS := 0.80                # cuanto tapan las casillas lo de debajo...
 const CLEAR := 0.42                # ...y con el paisaje de una magia de campo
+const LAMPS := 2.6                 # cuanto mas se ven por el cristal las luces de debajo que lo demas
 const TOWN := -1100.0              # altura a la que se ve la foto de la ciudad
 const HAZE := Color(0.030, 0.042, 0.066)
-## (x mesa, y mesa, altura, 1) -> (u*w, v*w, w) de cada foto: las camaras de Blender.
-const PHOTO := [Vector4(0.011803176254, -0.004145188257, -0.002795964479, 0.096266269684),
-	Vector4(0.0, 0.008785602637, -0.007689616643, 1.680995941162),
-	Vector4(0.0, -0.008290376514, -0.005591928959, 12.574064254761)]
-const ABOVE := [Vector4(0.001449275296, 0.0, 0.0, -0.260869562626),
-	Vector4(0.0, 0.001449275296, 0.0, 0.065217405558),
-	Vector4(0.0, 0.0, 0.0, 1.0)]
-const BELOW := [Vector4(0.006463190541, -0.004145188257, -0.002795964479, 2.897088527679),
-	Vector4(0.0, 0.002686728258, -0.006380204577, 4.954161643982),
-	Vector4(0.0, -0.008290376514, -0.005591928959, 12.574064254761)]
+## El suelo cortado, cuando se rompe: cristal, blindaje, aislante, chapa de abajo y el reves de la plancha que cae.
+const SLAB := [Color(0.40, 0.62, 0.74), Color(0.20, 0.23, 0.28), Color(0.42, 0.22, 0.07), Color(0.27, 0.30, 0.35), Color(0.13, 0.18, 0.23)]

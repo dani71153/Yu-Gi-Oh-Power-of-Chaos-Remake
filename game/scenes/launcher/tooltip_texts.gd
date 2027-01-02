@@ -299,12 +299,12 @@ const COPY := {
 		"海馬のデュエル（傾いたカメラ、画面「引き伸ばし」）：引き伸ばすとテーブルが広がり、カードがつぶれて見えます。「10%」狭くすると相手のカードの高さが戻り、自分のカードもほぼ自然です。「18%」では相手のカードがほぼ自然になり、自分のカードは少し縦長、テーブルは小さめです。「フル」はいっぱいの幅です。",
 	],
 	"table_depth": [
-		"Duelos de Kaiba, con la cámara inclinada: la mesa es un modelo en 3D. El campo de juego queda hundido y los mazos, arriba en la orilla. Por ahora la tiene la Torre KC; las demás se ven como siempre. No: la mesa plana.",
-		"Kaiba duels, with a tilted camera: the table is a 3D model. The playing field is sunken and the decks sit up on the edge. For now only KC Tower has it; the others look as usual. Off: the flat table.",
-		"Kaiba-Duelle, mit geneigter Kamera: Der Tisch ist ein 3D-Modell. Das Spielfeld liegt tiefer und die Decks stehen oben am Rand. Bisher hat ihn nur der KC-Turm; die anderen sehen aus wie immer. Aus: der flache Tisch.",
-		"Duels de Kaiba, avec la caméra inclinée : la table est un modèle en 3D. Le terrain de jeu est en contrebas et les decks sont en haut, sur le bord. Pour l'instant, seule la Tour KC en profite ; les autres ne changent pas. Non : la table plate.",
-		"Duelli di Kaiba, con la telecamera inclinata: il tavolo è un modello in 3D. Il campo di gioco è incassato e i deck stanno in alto, sul bordo. Per ora ce l'ha solo la Torre KC; gli altri restano come sempre. No: il tavolo piatto.",
-		"海馬のデュエル（傾いたカメラ）：テーブルが3Dモデルになります。プレイエリアは一段低く、デッキは縁の上に置かれます。今のところKCタワーだけが対応し、ほかのテーブルは変わりません。「オフ」は平らなテーブルです。",
+		"Duelos de Kaiba, con la cámara inclinada: la mesa es un modelo en 3D. El campo de juego queda hundido y los mazos, arriba en la orilla. La tienen las seis mesas modernas; la Original sigue plana. No: la mesa plana.",
+		"Kaiba duels, with a tilted camera: the table is a 3D model. The playing field is sunken and the decks sit up on the edge. All six modern tables have it; Original stays flat. Off: the flat table.",
+		"Kaiba-Duelle, mit geneigter Kamera: Der Tisch ist ein 3D-Modell. Das Spielfeld liegt tiefer und die Decks stehen oben am Rand. Alle sechs modernen Tische haben ihn; Original bleibt flach. Aus: der flache Tisch.",
+		"Duels de Kaiba, avec la caméra inclinée : la table est un modèle en 3D. Le terrain de jeu est en contrebas et les decks sont en haut, sur le bord. Les six tables modernes en profitent ; l'Original reste plate. Non : la table plate.",
+		"Duelli di Kaiba, con la telecamera inclinata: il tavolo è un modello in 3D. Il campo di gioco è incassato e i deck stanno in alto, sul bordo. Ce l'hanno tutti e sei i tavoli moderni; l'Originale resta piatto. No: il tavolo piatto.",
+		"海馬のデュエル（傾いたカメラ）：テーブルが3Dモデルになります。プレイエリアは一段低く、デッキは縁の上に置かれます。新しい6種類のテーブルすべてが対応し、「オリジナル」は平らなままです。「オフ」は平らなテーブルです。",
 	],
 	"land_look": [
 		"Duelos de Kaiba: con una magia de campo, debajo de la mesa aparece su paisaje en 3D y se queda hasta que el campo se va. Natural: mar, lava, pradera, montañas... Hexágonos: el mismo terreno en una maqueta de Kaiba Corp que sube y baja. Original: solo el suelo dibujado. «Ambiente del campo» lo mueve o lo deja quieto.",

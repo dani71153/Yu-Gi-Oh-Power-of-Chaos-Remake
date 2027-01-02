@@ -49,8 +49,8 @@ esquina superior; el selector redundante del panel se ha retirado.
   Panel de carta, Retratos, Daño, Ambiente y Color de atributo también funcionan con Kaiba.
 - **Mesa en 3D** (`table_depth`, solo Kaiba, pestaña Mesa; con la cámara inclinada; no en repeticiones): Sí
   (de por defecto) o No. El campo es un modelo en 3D con el suelo de juego hundido y las orillas altas, donde
-  descansan los mazos, los cementerios y la magia de campo. Por ahora la tiene la Torre KC; las demás mesas
-  siguen planas. Con No se ve siempre la mesa plana (`duel_table_kaiba.gd`; cada mesa, en su archivo de
+  descansan los mazos, los cementerios y la magia de campo. La tienen Arena KC, Torre KC, Mundo virtual,
+  Estación orbital, Cubo cuántico y Limpio; la Original sigue plana. Con No se ve siempre la mesa plana (`duel_table_kaiba.gd`; cada mesa, en su archivo de
   `tables_kaiba/`). Sus imágenes y su modelo son propios y los empaqueta `tools/sunken_table_kaiba.py` en
   `game/assets/tables`.
 - **Color de atributo** (Yugi y Kaiba; no en el tutorial ni la demo): la casilla de cada monstruo boca
